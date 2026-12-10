@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  shotsy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shotsy-app
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - NODE_ENV=production
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-change-me-in-production}
+      - JWT_SECRET=${JWT_SECRET:-generate-strong-secret}
+      - DATABASE_URL=${DATABASE_URL:-file:/data/shotsy.db}
+      - EXPO_PUBLIC_API_URL=https://shotsy.app/api
+    volumes:
+      - shotsy-data:/data
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - shotsy-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: PostgreSQL for multi-user mode
+  postgres:
+    image: postgres:16-alpine
+    container_name: shotsy-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=shotsy
+      - POSTGRES_USER=shotsy
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-secure-password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - shotsy-network
+    profiles:
+      - multiuser
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shotsy -d shotsy"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional: Redis for caching/sessions
+  redis:
+    image: redis:7-alpine
+    container_name: shotsy-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    networks:
+      - shotsy-network
+    profiles:
+      - multiuser
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  shotsy-data:
+  postgres-data:
+  redis-data:
+
+networks:
+  shotsy-network:
+    driver: bridge

@@ -1,0 +1,322 @@
+'use client';
+
+import { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, FlatList } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Card, Button, Input, Badge } from '@/components/ui';
+import { formatDate, generateId } from '@/utils/format';
+import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
+
+const SEVERITY_COLORS = {
+  mild: { bg: '#dcfce7', text: '#166534', label: 'Leve' },
+  moderate: { bg: '#fff7ed', text: '#9a3412', label: 'Moderado' },
+  severe: { bg: '#fef2f2', text: '#991b1b', label: 'Severo' },
+};
+
+export default function SideEffectsScreen() {
+  const router = useRouter();
+  const { data: activeMed } = useActiveMedication();
+  const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
+  const { data: activeSE = [] } = useActiveSideEffects(activeMed?.id);
+  const { data: commonEffects } = useCommonSideEffects();
+  const createSE = useCreateSideEffect();
+  const updateSE = useUpdateSideEffect();
+  const resolveSE = useResolveSideEffect();
+
+  const [showModal, setShowModal] = useState(false);
+  const [editingSE, setEditingSE] = useState<typeof sideEffects[0] | null>(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    severity: 'mild' as 'mild' | 'moderate' | 'severe',
+    notes: '',
+  });
+
+  const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => b.endedAt - a.endedAt);
+  const ongoingEffects = sideEffects.filter(se => !se.endedAt).sort((a, b) => b.startedAt - a.startedAt);
+
+  const resetForm = () => {
+    setFormData({ name: '', severity: 'mild', notes: '' });
+    setEditingSE(null);
+  };
+
+  const handleSave = async () => {
+    if (!formData.name.trim() || !activeMed) return;
+    
+    if (editingSE) {
+      await updateSE.mutateAsync({ id: editingSE.id, data: formData });
+    } else {
+      await createSE.mutateAsync({
+        id: generateId(),
+        userMedicationId: activeMed.id,
+        injectionId: null,
+        name: formData.name.trim(),
+        severity: formData.severity,
+        startedAt: Date.now(),
+        endedAt: null,
+        notes: formData.notes || null,
+      });
+    }
+    setShowModal(false);
+    resetForm();
+  };
+
+  const handleResolve = (se: typeof sideEffects[0]) => {
+    Alert.alert('Resolver efeito', `Marcar "${se.name}" como resolvido?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Resolver', onPress: () => resolveSE.mutate(se.id), style: 'destructive' },
+    ]);
+  };
+
+  const handleDelete = (se: typeof sideEffects[0]) => {
+    Alert.alert('Excluir', `Excluir "${se.name}" permanentemente?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', onPress: () => { /* delete mutation */ }, style: 'destructive' },
+    ]);
+  };
+
+  const openEditModal = (se: typeof sideEffects[0]) => {
+    setEditingSE(se);
+    setFormData({ name: se.name, severity: se.severity, notes: se.notes || '' });
+    setShowModal(true);
+  };
+
+  if (!activeMed) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={styles.emptyIcon}>⚠️</Text>
+        <Text style={styles.emptyTitle}>Nenhum medicamento ativo</Text>
+        <Text style={styles.emptyDesc}>Configure seu medicamento em Ajustes</Text>
+        <Button variant="primary" onPress={() => router.push('/settings')}>
+          Ir para Ajustes
+        </Button>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.pageTitle}>Efeitos Colaterais</Text>
+          <Text style={styles.pageSubtitle}>Registre e acompanhe sintomas</Text>
+        </View>
+        <Button variant="primary" onPress={() => setShowModal(true)}>
+          <Ionicons name="add-outline" size={18} color="#fff" />
+          <Text> Novo</Text>
+        </Button>
+      </View>
+
+      {/* Efeitos Ativos */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Ativos ({activeSE.length})</Text>
+        </View>
+        {activeSE.length === 0 ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>✅</Text>
+            <Text style={styles.emptyText}>Nenhum efeito ativo no momento</Text>
+            <Text style={styles.emptyDesc}>Ótimo! Continue acompanhando</Text>
+          </Card>
+        ) : (
+          <View style={styles.list}>
+            {activeSE.map(se => (
+              <Card key={se.id} style={styles.seCard}>
+                <View style={styles.seHeader}>
+                  <View style={styles.seInfo}>
+                    <Text style={styles.seName}>{se.name}</Text>
+                    <Text style={styles.seDate}>Iniciado: {formatDate(se.startedAt)}</Text>
+                  </View>
+                  <Badge variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} size="medium">
+                    {SEVERITY_COLORS[se.severity].label}
+                  </Badge>
+                </View>
+                {se.notes && <Text style={styles.seNotes}>{se.notes}</Text>}
+                <View style={styles.seActions}>
+                  <Button variant="outline" size="small" onPress={() => handleResolve(se)}>
+                    <Ionicons name="checkmark-circle-outline" size={16} color="#16a34a" />
+                    <Text> Resolver</Text>
+                  </Button>
+                  <Button variant="outline" size="small" onPress={() => openEditModal(se)}>
+                    <Ionicons name="create-outline" size={16} color="#3b82f6" />
+                    <Text> Editar</Text>
+                  </Button>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {/* Efeitos Resolvidos */}
+      {resolvedEffects.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Resolvidos ({resolvedEffects.length})</Text>
+          <View style={styles.list}>
+            {resolvedEffects.slice(0, 10).map(se => (
+              <Card key={se.id} style={styles.seCardResolved}>
+                <View style={styles.seResolvedRow}>
+                  <View style={styles.seInfo}>
+                    <Text style={styles.seNameResolved}>{se.name}</Text>
+                    <View style={styles.seMeta}>
+                      <Text style={styles.seDate}>Início: {formatDate(se.startedAt)}</Text>
+                      <Text style={styles.seDate}>Fim: {formatDate(se.endedAt || 0)}</Text>
+                      {se.durationHours && <Text style={styles.seDate}>Duração: {se.durationHours}h</Text>}
+                    </View>
+                  </View>
+                  <Badge variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} size="small">
+                    {SEVERITY_COLORS[se.severity].label}
+                  </Badge>
+                </View>
+              </Card>
+            ))}
+            {resolvedEffects.length > 10 && (
+              <Button variant="ghost" size="small" onPress={() => {}}>
+                Ver mais ({resolvedEffects.length})
+              </Button>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* Efeitos Comuns Sugeridos */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Efeitos Comuns (toque para adicionar)</Text>
+        <View style={styles.commonGrid}>
+          {commonEffects.map(effect => (
+            <TouchableOpacity
+              key={effect}
+              style={styles.commonChip}
+              onPress={() => {
+                setFormData({ name: effect, severity: 'mild', notes: '' });
+                setShowModal(true);
+              }}
+            >
+              <Text style={styles.commonChipText}>{effect}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      {/* Modal Novo/Editar */}
+      <Modal visible={showModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay} onTouchStart={() => { setShowModal(false); resetForm(); }}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{editingSE ? 'Editar Efeito' : 'Novo Efeito Colateral'}</Text>
+              <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <Input
+                label="Nome do efeito"
+                value={formData.name}
+                onChangeText={v => setFormData({ ...formData, name: v })}
+                placeholder="Ex: Náusea, Dor de cabeça..."
+                autoCapitalize="words"
+              />
+
+              <Text style={styles.modalSectionTitle}>Severidade</Text>
+              <View style={styles.severityOptions}>
+                {(['mild', 'moderate', 'severe'] as const).map(sev => (
+                  <TouchableOpacity
+                    key={sev}
+                    style={[
+                      styles.severityOption,
+                      formData.severity === sev && styles.severityOptionSelected,
+                    ]}
+                    onPress={() => setFormData({ ...formData, severity: sev })}
+                  >
+                    <View style={[styles.severityDot, { backgroundColor: SEVERITY_COLORS[sev].text }]} />
+                    <Text style={[
+                      styles.severityLabel,
+                      formData.severity === sev && styles.severityLabelSelected,
+                    ]}>
+                      {SEVERITY_COLORS[sev].label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Input
+                label="Observações (opcional)"
+                value={formData.notes}
+                onChangeText={v => setFormData({ ...formData, notes: v })}
+                placeholder="Detalhes, horário, intensidade..."
+                multiline
+                numberOfLines={4}
+              />
+            </View>
+
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => { setShowModal(false); resetForm(); }}>
+                Cancelar
+              </Button>
+              <Button variant="primary" onPress={handleSave} loading={createSE.isPending || updateSE.isPending}>
+                {editingSE ? 'Salvar' : 'Adicionar'}
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyIcon: { fontSize: 64, marginBottom: 16 },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
+  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
+  pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  emptyCard: { padding: 30, alignItems: 'center' },
+  emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginTop: 8, marginBottom: 4 },
+  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
+  list: { gap: 10 },
+  seCard: { padding: 16 },
+  seHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  seInfo: { flex: 1 },
+  seName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  seDate: { fontSize: 12, color: '#71717a', marginTop: 2 },
+  seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
+  seActions: { flexDirection: 'row', gap: 8 },
+  seCardResolved: { padding: 16, backgroundColor: '#fafafa' },
+  seResolvedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  seNameResolved: { fontSize: 15, fontWeight: '600', color: '#52525b' },
+  seMeta: { flexDirection: 'row', gap: 12, marginTop: 4, flexWrap: 'wrap' },
+  commonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  commonChip: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 20 },
+  commonChipText: { fontSize: 13, color: '#3f3f46' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalBody: { padding: 20, gap: 16 },
+  modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
+  severityOptions: { flexDirection: 'row', gap: 12 },
+  severityOption: { 
+    flex: 1, 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    gap: 8, 
+    padding: 16, 
+    borderWidth: 2, 
+    borderColor: '#e4e4e7', 
+    borderRadius: 12,
+  },
+  severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  severityDot: { width: 12, height: 12, borderRadius: 6 },
+  severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
+  severityLabelSelected: { color: '#16a34a' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+});

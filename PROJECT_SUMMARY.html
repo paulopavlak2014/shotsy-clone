@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shotsy Clone - Project Summary</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .file-tree { font-family: 'Monaco', 'Menlo', monospace; font-size: 13px; line-height: 1.6; }
+    .file-tree .folder { color: #3b82f6; font-weight: 600; }
+    .file-tree .file { color: #3f3f46; }
+    .file-tree .indent { padding-left: 20px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-orange { background: #fff7ed; color: #9a3412; }
+    .badge-purple { background: #f3e8ff; color: #6b21a8; }
+    .badge-red { background: #fef2f2; color: #991b1b; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div class="max-w-6xl mx-auto p-8">
+    <!-- Header -->
+    <header class="mb-12 text-center">
+      <div class="inline-flex items-center gap-3 mb-4">
+        <span class="text-5xl">💉</span>
+        <h1 class="text-4xl font-bold text-gray-900">Shotsy Clone</h1>
+      </div>
+      <p class="text-xl text-gray-600 max-w-2xl mx-auto">
+        App completo de acompanhamento de terapia GLP-1 (Ozempic, Wegovy, Mounjaro, Zepbound) 
+        com painel admin, deploy Docker e arquitetura local-first.
+      </p>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <span class="badge badge-green">Expo + React Native</span>
+        <span class="badge badge-blue">TypeScript Strict</span>
+        <span class="badge badge-orange">Expo Router</span>
+        <span class="badge badge-purple">Drizzle ORM</span>
+        <span class="badge badge-red">SQLite Local</span>
+        <span class="badge badge-green">Docker Ready</span>
+        <span class="badge badge-blue">Admin Dashboard</span>
+      </div>
+    </header>
+
+    <!-- Stack -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">🏗️ Stack Tecnológica</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3 flex items-center gap-2">📱 Frontend</h3>
+          <ul class="space-y-2 text-gray-600">
+            <li>• Expo 50 (React Native 0.73)</li>
+            <li>• Expo Router v3 (file-based routing)</li>
+            <li>• TypeScript strict mode</li>
+            <li>• NativeWind (Tailwind no RN)</li>
+            <li>• React Query v5 (cache)</li>
+            <li>• Zustand (estado global)</li>
+            <li>• Victory Native (gráficos)</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3 flex items-center gap-2">🗄️ Banco de Dados</h3>
+          <ul class="space-y-2 text-gray-600">
+            <li>• expo-sqlite (SQLite nativo)</li>
+            <li>• Drizzle ORM (type-safe)</li>
+            <li>• WAL mode (concorrência)</li>
+            <li>• Migrações versionadas</li>
+            <li>• Seeds de medicamentos</li>
+            <li>• Índices otimizados</li>
+            <li>• PostgreSQL opcional (multi-user)</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3 flex items-center gap-2">🔧 Backend & DevOps</h3>
+          <ul class="space-y-2 text-gray-600">
+            <li>• Express.js API (porta 3000)</li>
+            <li>• Nginx reverse proxy (porta 80/443)</li>
+            <li>• Docker multi-stage build</li>
+            <li>• Docker Compose (app + PG + Redis)</li>
+            <li>• Health checks & rate limiting</li>
+            <li>• Admin JWT auth (24h)</li>
+            <li>• SSL ready (Let's Encrypt)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">✨ Funcionalidades do App (Paciente)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">💉 Gerenciamento de Injeções</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Histórico completo com status (pendente, realizada, pulada, perdida)</li>
+            <li>• Registro de dose, local, horário, notas</li>
+            <li>• Rotação visual de locais (abdômen, coxas, braços)</li>
+            <li>• Lembretes push (expo-notifications)</li>
+            <li>• Planejamento de titulação automático</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">⚠️ Efeitos Colaterais</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Registro por injeção ou avulso</li>
+            <li>• Severidade: leve, moderado, severo</li>
+            <li>• Duração automática (início/fim)</li>
+            <li>• Padrões entre doses</li>
+            <li>• Lista pré-definida + customizada</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">📊 Progresso & Gráficos</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Peso, IMC, % gordura, massa muscular</li>
+            <li>• Gráficos de tendência (Victory Native)</li>
+            <li>• Exportar PDF para médico</li>
+            <li>• Metas e marcos visuais</li>
+            <li>• Integração HealthKit/Google Fit (futuro)</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">💊 Medicamentos Suportados</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Ozempic (semaglutida)</li>
+            <li>• Wegovy (semaglutida)</li>
+            <li>• Mounjaro (tirzepatida)</li>
+            <li>• Zepbound (tirzepatida)</li>
+            <li>• Genéricos e manipulados</li>
+            <li>• Injetáveis e orais</li>
+            <li>• Cadastro de customizados</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">🛡️ Painel Admin (Web-only /admin)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">📈 Dashboard</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Usuários totais, ativos 24h/7d/30d</li>
+            <li>• Injeções registradas, aderência</li>
+            <li>• MRR, churn, receita</li>
+            <li>• Retenção D1, D7, D30</li>
+            <li>• Health check do sistema</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">👥 Gestão de Usuários</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Lista paginada com busca</li>
+            <li>• Filtros: plano, status, data</li>
+            <li>• Ações: editar, banir, ver detalhes</li>
+            <li>• Contagem de injeções por usuário</li>
+            <li>• Última atividade</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">📊 Analytics</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Funil de conversão</li>
+            <li>• Medicamentos mais usados</li>
+            <li>• Efeitos colaterais top (por severidade)</li>
+            <li>• Retenção por coorte (D1-D30)</li>
+            <li>• Períodos: 7d, 30d, 90d</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">📥 Exportação & Config</h3>
+          <ul class="space-y-1 text-gray-600 text-sm">
+            <li>• Export JSON/CSV (users, injections, etc)</li>
+            <li>• Histórico de exports com download</li>
+            <li>• Config: geral, API, segurança, notifs</li>
+            <li>• Rate limit, CORS, webhooks</li>
+            <li>• 2FA, IP whitelist, zona de perigo</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- File Structure -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">📁 Estrutura de Arquivos</h2>
+      <div class="bg-gray-900 rounded-xl p-6 overflow-x-auto file-tree text-green-300">
+        <pre>shotsy-clone/
+├── 📁 app/                          <span class="text-gray-500"># Expo Router pages</span>
+│   ├── 📁 (tabs)/                   <span class="text-gray-500"># Tab layout principal</span>
+│   │   ├── index.tsx                <span class="text-gray-500"># Dashboard</span>
+│   │   ├── injections.tsx           <span class="text-gray-500"># Histórico + registrar</span>
+│   │   ├── side-effects.tsx         <span class="text-gray-500"># Efeitos colaterais</span>
+│   │   ├── progress.tsx             <span class="text-gray-500"># Gráficos + exportar PDF</span>
+│   │   └── settings.tsx             <span class="text-gray-500"># Medicamento, dose, lembretes</span>
+│   ├── 📁 admin/                    <span class="text-gray-500"># 🆕 Admin Dashboard (web)</span>
+│   │   ├── _layout.tsx              <span class="text-gray-500"># Auth guard</span>
+│   │   ├── index.tsx                <span class="text-gray-500"># Login</span>
+│   │   ├── dashboard.tsx            <span class="text-gray-500"># Overview</span>
+│   │   ├── users.tsx                <span class="text-gray-500"># Gestão usuários</span>
+│   │   ├── analytics.tsx            <span class="text-gray-500"># Analytics</span>
+│   │   ├── exports.tsx              <span class="text-gray-500"># Exportar dados</span>
+│   │   └── settings.tsx             <span class="text-gray-500"># Config sistema</span>
+│   ├── 📁 api/                      <span class="text-gray-500"># 🆕 API REST</span>
+│   │   ├── health.ts                <span class="text-gray-500"># GET /api/health</span>
+│   │   ├── metrics.ts               <span class="text-gray-500"># GET /api/metrics</span>
+│   │   └── admin/                   <span class="text-gray-500"># Rotas admin</span>
+│   ├── injection/[id].tsx           <span class="text-gray-500"># Detalhe/edição</span>
+│   ├── dose-planner.tsx             <span class="text-gray-500"># Titulação</span>
+│   ├── injection-sites.tsx          <span class="text-gray-500"># Mapa rotação</span>
+│   └── _layout.tsx                  <span class="text-gray-500"># Root + providers</span>
+├── 📁 src/
+│   ├── 📁 db/                       <span class="text-gray-500"># Drizzle + SQLite</span>
+│   │   ├── schema.ts                <span class="text-gray-500"># 9 tabelas tipadas</span>
+│   │   ├── index.ts                 <span class="text-gray-500"># Conexão + seeds + migrações</span>
+│   │   └── migrate.ts               <span class="text-gray-500"># Script migração</span>
+│   ├── 📁 features/                 <span class="text-gray-500"># Domain-driven modules</span>
+│   │   ├── injections/
+│   │   ├── sideEffects/
+│   │   ├── progress/
+│   │   ├── medication/
+│   │   └── settings/
+│   ├── 📁 components/
+│   │   ├── 📁 ui/                   <span class="text-gray-500"># Button, Card, Input, Badge, Switch</span>
+│   │   ├── 📁 charts/               <span class="text-gray-500"># Victory wrappers</span>
+│   │   └── 📁 forms/                <span class="text-gray-500"># Formulários reutilizáveis</span>
+│   ├── 📁 hooks/                    <span class="text-gray-500"># Custom hooks</span>
+│   ├── 📁 utils/                    <span class="text-gray-500"># format, date, calc, pdf, notifs</span>
+│   ├── 📁 store/                    <span class="text-gray-500"># Zustand stores</span>
+│   ├── 📁 types/                    <span class="text-gray-500"># Tipos globais</span>
+│   └── 📁 providers/                <span class="text-gray-500"># QueryClient, Theme</span>
+├── 📁 assets/                       <span class="text-gray-500"># Fontes, ícones, splash</span>
+├── 🐳 Dockerfile                    <span class="text-gray-500"># Multi-stage build</span>
+├── 🐳 docker-compose.yml            <span class="text-gray-500"># App + PostgreSQL + Redis</span>
+├── 🌐 nginx.conf                    <span class="text-gray-500"># Reverse proxy + rate limit</span>
+├── 📄 package.json
+├── 📄 tsconfig.json
+├── 📄 tailwind.config.js
+├── 📄 drizzle.config.ts
+└── 📄 app.json</pre>
+      </div>
+    </section>
+
+    <!-- Database Schema -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">🗄️ Schema do Banco (9 tabelas)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full bg-white rounded-xl shadow-sm border border-gray-100">
+          <thead class="bg-gray-50 border-b border-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-900">Tabela</th>
+              <th class="px-4 py-3 text-left font-semibold text-gray-900">Descrição</th>
+              <th class="px-4 py-3 text-left font-semibold text-gray-900">Principais Campos</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">medications</td>
+              <td class="px-4 py-3 text-gray-600">Catálogo de medicamentos (seeds + custom)</td>
+              <td class="px-4 py-3 text-sm text-gray-500">id, name, active_ingredient, concentration, form, frequency, titration_schedule, injection_sites</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">user_medications</td>
+              <td class="px-4 py-3 text-gray-600">Medicamento ativo do usuário + dose atual</td>
+              <td class="px-4 py-3 text-sm text-gray-500">medication_id, current_dose, frequency, injection_day, titration_step, start_date</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">injections</td>
+              <td class="px-4 py-3 text-gray-600">Registro de cada injeção agendada/realizada</td>
+              <td class="px-4 py-3 text-sm text-gray-500">user_medication_id, scheduled_at, administered_at, dose, site, status, side_effects</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">side_effects</td>
+              <td class="px-4 py-3 text-gray-600">Efeitos colaterais vinculados a injeção/med</td>
+              <td class="px-4 py-3 text-sm text-gray-500">injection_id, user_medication_id, name, severity, started_at, ended_at</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">weight_entries</td>
+              <td class="px-4 py-3 text-gray-600">Peso, IMC, composição corporal</td>
+              <td class="px-4 py-3 text-sm text-gray-500">weight, height, bmi, body_fat, muscle_mass, measured_at, source</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">settings</td>
+              <td class="px-4 py-3 text-gray-600">Key-value para configurações do app</td>
+              <td class="px-4 py-3 text-sm text-gray-500">key, value, type (string/number/boolean/json)</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">reminders</td>
+              <td class="px-4 py-3 text-gray-600">Lembretes push agendados</td>
+              <td class="px-4 py-3 text-sm text-gray-500">user_medication_id, type, trigger_at, title, body, notification_id</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">exports</td>
+              <td class="px-4 py-3 text-gray-600">Histórico de exportações de dados</td>
+              <td class="px-4 py-3 text-sm text-gray-500">type, format, status, file_path, file_size, error</td>
+            </tr>
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-3 font-mono text-green-600">admin_sessions</td>
+              <td class="px-4 py-3 text-gray-600">Sessões admin (JWT 24h)</td>
+              <td class="px-4 py-3 text-sm text-gray-500">token, created_at, expires_at</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Deploy Instructions -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">🚀 Deploy na VPS (179.188.57.50)</h2>
+      <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+        <h3 class="font-semibold text-gray-900 mb-4">Comandos para executar na VPS:</h3>
+        <div class="bg-gray-900 rounded-lg p-4 text-green-300 font-mono text-sm overflow-x-auto">
+          <pre># 1. Clone o repositório
+git clone <seu-repo> shotsy-clone
+cd shotsy-clone
+
+# 2. Configure variáveis de ambiente
+cp .env.example .env
+# Edite .env com suas senhas:
+# ADMIN_PASSWORD=sua_senha_forte
+# JWT_SECRET=gere_um_secreto_forte
+# POSTGRES_PASSWORD=senha_postgres (se usar multi-user)
+
+# 3. Suba com Docker Compose
+# Modo single-user (SQLite local):
+docker compose up -d --build
+
+# Modo multi-user (com PostgreSQL):
+docker compose --profile multiuser up -d --build
+
+# 4. Verifique logs
+docker compose logs -f shotsy
+
+# 5. Configure Nginx + SSL (Let's Encrypt)
+# O nginx.conf já está pronto para proxy reverso
+# Aponte shotsy.app para 179.188.57.50
+# Rode: certbot --nginx -d shotsy.app -d www.shotsy.app</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Next Steps -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">📋 Próximos Passos para Concluir</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">✅ Já Implementado</h3>
+          <ul class="space-y-2 text-gray-600">
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Estrutura completa de pastas</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Config: package.json, tsconfig, tailwind, drizzle</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Schema Drizzle (9 tabelas + seeds)</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Dockerfile + docker-compose + nginx.conf</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> API Express (health, metrics, admin auth)</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Admin Dashboard (5 páginas)</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> UI Components (Button, Card, Input, Badge, Switch)</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Utils (format, date, number)</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Root layout + providers</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Tabs layout + navegação</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h3 class="font-semibold text-gray-900 mb-3">🔄 Para Implementar</h3>
+          <ul class="space-y-2 text-gray-600">
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Telas do app mobile (dashboard, injeções, efeitos, progresso, settings)</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Hooks de dados (useInjections, useSideEffects, useWeight, useMedications)</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Formulários: nova injeção, novo efeito, novo peso, config medicação</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Gráficos Victory Native (peso/IMC, aderência, efeitos)</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> PDF export (expo-print + expo-sharing)</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Notificações push (expo-notifications)</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Rotação visual de locais de injeção</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Planejador de titulação interativo</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Testes + build de produção</li>
+            <li class="flex items-center gap-2"><span class="text-orange-500">◐</span> Deploy na VPS + SSL</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-gray-500 border-t border-gray-100 pt-8">
+      <p>Shotsy Clone — Construído com Expo, TypeScript, Drizzle, Docker ❤️</p>
+      <p class="text-sm mt-2">Para rodar localmente: <code class="bg-gray-100 px-2 py-1 rounded">pnpm install && pnpm dev</code></p>
+    </footer>
+  </div>
+</body>
+</html>

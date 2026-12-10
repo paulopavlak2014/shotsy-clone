@@ -1,0 +1,378 @@
+'use client';
+
+import { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, Platform } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Card, Button, Input, StatCard } from '@/components/ui';
+import { formatDate, formatNumber } from '@/utils/format';
+import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useDeleteWeightEntry } from '@/hooks';
+
+export default function ProgressScreen() {
+  const router = useRouter();
+  const { data: entries = [] } = useWeightEntries();
+  const { data: latestWeight } = useLatestWeight();
+  const { data: stats } = useWeightStats();
+  const createEntry = useCreateWeightEntry();
+  const deleteEntry = useDeleteWeightEntry();
+
+  const [showModal, setShowModal] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<typeof entries[0] | null>(null);
+  const [formData, setFormData] = useState({
+    weight: '',
+    height: '',
+    bodyFat: '',
+    muscleMass: '',
+    measuredAt: Date.now(),
+    notes: '',
+  });
+
+  const resetForm = () => {
+    setFormData({ weight: '', height: '', bodyFat: '', muscleMass: '', measuredAt: Date.now(), notes: '' });
+    setEditingEntry(null);
+  };
+
+  const handleSave = async () => {
+    if (!formData.weight) {
+      Alert.alert('Erro', 'Informe o peso');
+      return;
+    }
+    
+    const weight = parseFloat(formData.weight);
+    const height = formData.height ? parseFloat(formData.height) : null;
+    const bmi = height && weight ? Math.round((weight / Math.pow(height / 100, 2)) * 10) / 10 : null;
+
+    if (editingEntry) {
+      // update would go here
+    } else {
+      await createEntry.mutateAsync({
+        id: `weight_${Date.now()}`,
+        weight,
+        height,
+        bmi,
+        bodyFat: formData.bodyFat ? parseFloat(formData.bodyFat) : null,
+        muscleMass: formData.muscleMass ? parseFloat(formData.muscleMass) : null,
+        measuredAt: formData.measuredAt,
+        source: 'manual',
+        notes: formData.notes || null,
+      });
+    }
+    setShowModal(false);
+    resetForm();
+  };
+
+  const handleDelete = (entry: typeof entries[0]) => {
+    Alert.alert('Excluir', `Excluir registro de ${entry.weight} kg?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', onPress: () => deleteEntry.mutate(entry.id), style: 'destructive' },
+    ]);
+  };
+
+  const openEditModal = (entry: typeof entries[0]) => {
+    setEditingEntry(entry);
+    setFormData({
+      weight: String(entry.weight),
+      height: entry.height ? String(entry.height) : '',
+      bodyFat: entry.bodyFat ? String(entry.bodyFat) : '',
+      muscleMass: entry.muscleMass ? String(entry.muscleMass) : '',
+      measuredAt: entry.measuredAt,
+      notes: entry.notes || '',
+    });
+    setShowModal(true);
+  };
+
+  // Calculate weekly change
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const weekEntry = entries.find(e => e.measuredAt <= weekAgo);
+  const weekChange = weekEntry && latestWeight ? latestWeight.weight - weekEntry.weight : 0;
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.pageTitle}>Progresso</Text>
+          <Text style={styles.pageSubtitle}>Acompanhe sua evolução</Text>
+        </View>
+        <Button variant="primary" onPress={() => setShowModal(true)}>
+          <Ionicons name="add-outline" size={18} color="#fff" />
+          <Text> Registrar</Text>
+        </Button>
+      </View>
+
+      {/* Stats Cards */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Resumo</Text>
+        <View style={styles.grid}>
+          <StatCard
+            title="Peso Atual"
+            value={latestWeight ? `${latestWeight.weight} kg` : '—'}
+            delta={weekChange}
+            deltaLabel="vs 7 dias"
+            deltaColor={weekChange < 0 ? '#16a34a' : weekChange > 0 ? '#ef4444' : '#71717a'}
+            icon="⚖️"
+            color="#3b82f6"
+          />
+          <StatCard
+            title="IMC"
+            value={latestWeight?.bmi ? latestWeight.bmi.toFixed(1) : '—'}
+            icon="📊"
+            color="#f97316"
+          />
+          <StatCard
+            title="Total Perdido"
+            value={stats?.totalLost ? `${stats.totalLost} kg` : '—'}
+            delta={stats?.totalLostPercent}
+            deltaLabel="% do inicial"
+            icon="📉"
+            color="#16a34a"
+          />
+          <StatCard
+            title="Registros"
+            value={stats?.entriesCount || 0}
+            icon="📝"
+            color="#8b5cf6"
+          />
+        </View>
+      </View>
+
+      {/* Gráfico de Peso */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Evolução do Peso</Text>
+        <Card style={styles.chartCard}>
+          {stats && stats.trend.length > 1 ? (
+            <View style={styles.chartWrapper}>
+              <Text style={styles.chartPlaceholder}>📈 Gráfico de Linha (Victory Native)</Text>
+              <Text style={styles.chartDesc}>
+                {stats.trend.length} pontos • {stats.trend[0] ? formatDate(stats.trend[0].date) : ''} a {formatDate(stats.trend[stats.trend.length - 1].date)}
+              </Text>
+              <View style={styles.miniChart}>
+                {stats.trend.slice(-7).map((point, idx) => (
+                  <View key={idx} style={styles.miniBar} />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.emptyChart}>
+              <Text style={styles.emptyChartIcon}>📊</Text>
+              <Text style={styles.emptyChartText}>Adicione medições para ver o gráfico</Text>
+              <Text style={styles.emptyChartDesc}>Mínimo 2 pontos para tendência</Text>
+            </View>
+          )}
+        </Card>
+      </View>
+
+      {/* Composição Corporal */}
+      {(latestWeight?.bodyFat || latestWeight?.muscleMass) && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Composição Corporal</Text>
+          <View style={styles.grid}>
+            {latestWeight?.bodyFat && (
+              <StatCard
+                title="% Gordura"
+                value={`${latestWeight.bodyFat}%`}
+                icon="🔥"
+                color="#f97316"
+              />
+            )}
+            {latestWeight?.muscleMass && (
+              <StatCard
+                title="Massa Muscular"
+                value={`${latestWeight.muscleMass} kg`}
+                icon="💪"
+                color="#8b5cf6"
+              />
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* Histórico */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Histórico ({entries.length})</Text>
+        </View>
+        {entries.length === 0 ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>⚖️</Text>
+            <Text style={styles.emptyText}>Nenhum registro de peso</Text>
+            <Text style={styles.emptyDesc}>Toque em "Registrar" para começar</Text>
+          </Card>
+        ) : (
+          <View style={styles.list}>
+            {entries.map(entry => (
+              <Card key={entry.id} style={styles.entryCard}>
+                <View style={styles.entryRow}>
+                  <View style={styles.entryDate}>
+                    <Text style={styles.entryDay}>{new Date(entry.measuredAt).getDate()}</Text>
+                    <Text style={styles.entryMonth}>{new Date(entry.measuredAt).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
+                  </View>
+                  <View style={styles.entryInfo}>
+                    <View style={styles.entryMain}>
+                      <Text style={styles.entryWeight}>{entry.weight} kg</Text>
+                      {entry.bmi && <Text style={styles.entryBMI}>IMC: {entry.bmi}</Text>}
+                    </View>
+                    <View style={styles.entryMeta}>
+                      {entry.bodyFat && <Badge variant="default" size="small">🔥 {entry.bodyFat}%</Badge>}
+                      {entry.muscleMass && <Badge variant="default" size="small">💪 {entry.muscleMass}kg</Badge>}
+                    </View>
+                    {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
+                  </View>
+                  <View style={styles.entryActions}>
+                    <Button variant="outline" size="small" onPress={() => openEditModal(entry)}>
+                      <Ionicons name="create-outline" size={16} color="#3b82f6" />
+                    </Button>
+                    <Button variant="outline" size="small" onPress={() => handleDelete(entry)}>
+                      <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                    </Button>
+                  </View>
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+
+      {/* Export / PDF */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Relatórios</Text>
+        <View style={styles.grid}>
+          <Card onPress={() => Alert.alert('Exportar', 'Funcionalidade de PDF será implementada')} style={styles.actionCard}>
+            <Text style={styles.actionIcon}>📄</Text>
+            <Text style={styles.actionTitle}>Exportar PDF</Text>
+            <Text style={styles.actionDesc}>Para levar ao médico</Text>
+          </Card>
+          <Card onPress={() => Alert.alert('Exportar', 'Funcionalidade CSV será implementada')} style={styles.actionCard}>
+            <Text style={styles.actionIcon}>📊</Text>
+            <Text style={styles.actionTitle}>Exportar CSV</Text>
+            <Text style={styles.actionDesc}>Para planilhas</Text>
+          </Card>
+        </View>
+      </View>
+
+      {/* Modal Registrar Peso */}
+      <Modal visible={showModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay} onTouchStart={() => { setShowModal(false); resetForm(); }}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{editingEntry ? 'Editar Peso' : 'Registrar Peso'}</Text>
+              <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <View style={styles.formRow}>
+                <Input
+                  label="Peso (kg) *"
+                  value={formData.weight}
+                  onChangeText={v => setFormData({ ...formData, weight: v })}
+                  placeholder="Ex: 75.5"
+                  keyboardType="decimal-pad"
+                />
+                <Input
+                  label="Altura (cm)"
+                  value={formData.height}
+                  onChangeText={v => setFormData({ ...formData, height: v })}
+                  placeholder="Ex: 175"
+                  keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.formRow}>
+                <Input
+                  label="% Gordura"
+                  value={formData.bodyFat}
+                  onChangeText={v => setFormData({ ...formData, bodyFat: v })}
+                  placeholder="Ex: 25"
+                  keyboardType="decimal-pad"
+                />
+                <Input
+                  label="Massa Muscular (kg)"
+                  value={formData.muscleMass}
+                  onChangeText={v => setFormData({ ...formData, muscleMass: v })}
+                  placeholder="Ex: 55"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+
+              <Input
+                label="Data/Hora"
+                value={formatDate(formData.measuredAt)}
+                onChangeText={() => {}}
+                editable={false}
+              />
+
+              <Input
+                label="Observações"
+                value={formData.notes}
+                onChangeText={v => setFormData({ ...formData, notes: v })}
+                placeholder="Como você se sente, notas..."
+                multiline
+                numberOfLines={3}
+              />
+            </View>
+
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => { setShowModal(false); resetForm(); }}>
+                Cancelar
+              </Button>
+              <Button variant="primary" onPress={handleSave} loading={createEntry.isPending}>
+                {editingEntry ? 'Salvar' : 'Registrar'}
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
+  pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  chartCard: { padding: 20 },
+  chartWrapper: { alignItems: 'center' },
+  chartPlaceholder: { fontSize: 16, color: '#a1a1aa', marginBottom: 8 },
+  chartDesc: { fontSize: 12, color: '#71717a', textAlign: 'center', marginBottom: 16 },
+  miniChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 60 },
+  miniBar: { flex: 1, backgroundColor: '#16a34a', borderRadius: 2 },
+  emptyChart: { padding: 40, alignItems: 'center' },
+  emptyChartIcon: { fontSize: 48, marginBottom: 12 },
+  emptyChartText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginBottom: 4 },
+  emptyChartDesc: { fontSize: 14, color: '#71717a' },
+  emptyCard: { padding: 30, alignItems: 'center' },
+  emptyIcon: { fontSize: 48, marginBottom: 12 },
+  emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginBottom: 4 },
+  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
+  list: { gap: 10 },
+  entryCard: { padding: 16 },
+  entryRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  entryDate: { alignItems: 'center', paddingVertical: 8, minWidth: 50 },
+  entryDay: { fontSize: 20, fontWeight: '700', color: '#18181b' },
+  entryMonth: { fontSize: 11, color: '#71717a', textTransform: 'uppercase' },
+  entryInfo: { flex: 1 },
+  entryMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  entryWeight: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  entryBMI: { fontSize: 13, color: '#71717a' },
+  entryMeta: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  entryNotes: { fontSize: 12, color: '#71717a', marginTop: 4, fontStyle: 'italic' },
+  entryActions: { flexDirection: 'row', gap: 8 },
+  actionCard: { flex: 1, minWidth: 150, alignItems: 'center', padding: 20, gap: 8 },
+  actionIcon: { fontSize: 28 },
+  actionTitle: { fontSize: 14, fontWeight: '600', color: '#18181b', textAlign: 'center' },
+  actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
+  formRow: { flexDirection: 'row', gap: 12 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalBody: { padding: 20, gap: 16 },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+});

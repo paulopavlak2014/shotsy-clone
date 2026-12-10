@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1242 2436" width="1242" height="2436">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#16a34a" />
+      <stop offset="100%" style="stop-color:#15803d" />
+    </linearGradient>
+  </defs>
+  <rect width="1242" height="2436" fill="url(#bg)"/>
+  <circle cx="621" cy="1000" r="200" fill="rgba(255,255,255,0.15)"/>
+  <text x="621" y="1020" font-family="system-ui" font-size="200" fill="white" text-anchor="middle">💉</text>
+  <text x="621" y="1250" font-family="system-ui" font-size="72" font-weight="bold" fill="white" text-anchor="middle">Shotsy</text>
+  <text x="621" y="1340" font-family="system-ui" font-size="36" fill="rgba(255,255,255,0.8)" text-anchor="middle">Acompanhamento GLP-1</text>
+  <text x="621" y="2000" font-family="system-ui" font-size="28" fill="rgba(255,255,255,0.6)" text-anchor="middle">Carregando...</text>
+</svg>

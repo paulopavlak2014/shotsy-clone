@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
+  <circle cx="216" cy="216" r="216" fill="#16a34a"/>
+  <circle cx="216" cy="160" r="80" fill="rgba(255,255,255,0.2)"/>
+  <path d="M216 100 L216 140 M176 120 L256 120" stroke="white" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="216" cy="300" r="60" fill="rgba(255,255,255,0.3)"/>
+  <text x="216" y="310" font-family="system-ui" font-size="80" fill="white" text-anchor="middle">💉</text>
+</svg>

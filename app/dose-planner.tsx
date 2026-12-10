@@ -1,0 +1,411 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Card, Button, Input, Badge } from '@/components/ui';
+import { formatDate, generateId } from '@/utils/format';
+import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection } from '@/hooks';
+
+export default function DosePlannerScreen() {
+  const router = useRouter();
+  const { data: activeMed } = useActiveMedication();
+  const { data: userMeds = [] } = useUserMedications();
+  const { data: injections = [] } = useInjections(activeMed?.id);
+  const generateSchedule = useGenerateInjectionSchedule();
+  const createInjection = useCreateInjection();
+
+  const [selectedMed, setSelectedMed] = useState<typeof userMeds[0] | null>(activeMed || userMeds[0] || null);
+  const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState({
+    startDate: Date.now(),
+    endDate: '',
+    frequency: 'weekly',
+    injectionDay: 0,
+    injectionTime: '09:00',
+    dose: '',
+  });
+  const [previewSchedule, setPreviewSchedule] = useState<{ date: number; dose: number }[]>([]);
+
+  useEffect(() => {
+    if (selectedMed) {
+      setFormData(prev => ({
+        ...prev,
+        frequency: selectedMed.frequency,
+        injectionDay: selectedMed.injectionDay || 0,
+        injectionTime: selectedMed.injectionTime || '09:00',
+        dose: String(selectedMed.currentDose),
+      }));
+      generatePreview();
+    }
+  }, [selectedMed]);
+
+  const generatePreview = () => {
+    if (!selectedMed) return;
+    const { frequency, injectionDay, injectionTime, dose, startDate, endDate } = formData;
+    const [hour, minute] = injectionTime.split(':').map(Number);
+    let current = new Date(startDate);
+    current.setHours(hour, minute, 0, 0);
+    const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
+    
+    const schedule = [];
+    let titrationStep = selectedMed.titrationStep || 0;
+    const medInfo = { titrationSchedule: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [] };
+    
+    while (current <= end && schedule.length < 52) {
+      if (frequency === 'weekly') {
+        if (injectionDay !== undefined && current.getDay() !== injectionDay) {
+          current.setDate(current.getDate() + 1);
+          continue;
+        }
+        // Calculate dose based on titration
+        let currentDose = parseFloat(dose);
+        if (medInfo.titrationSchedule.length > 0 && titrationStep < medInfo.titrationSchedule.length) {
+          currentDose = medInfo.titrationSchedule[titrationStep].dose;
+        }
+        schedule.push({ date: current.getTime(), dose: currentDose });
+        titrationStep++;
+        current.setDate(current.getDate() + 7);
+      } else if (frequency === 'daily') {
+        schedule.push({ date: current.getTime(), dose: parseFloat(dose) });
+        current.setDate(current.getDate() + 1);
+      }
+    }
+    setPreviewSchedule(schedule);
+  };
+
+  const handleGenerate = async () => {
+    if (!selectedMed) return;
+    await generateSchedule.mutateAsync({
+      userMedicationId: selectedMed.id,
+      startDate: formData.startDate,
+      endDate: formData.endDate ? new Date(formData.endDate).getTime() : undefined,
+      frequency: formData.frequency,
+      injectionDay: formData.frequency === 'weekly' ? formData.injectionDay : undefined,
+      injectionTime: formData.injectionTime,
+    });
+    setShowModal(false);
+    Alert.alert('Sucesso', `${previewSchedule.length} injeções agendadas!`);
+  };
+
+  const handleSingleAdd = async () => {
+    if (!selectedMed || !formData.dose) {
+      Alert.alert('Erro', 'Informe a dose');
+      return;
+    }
+    await createInjection.mutateAsync({
+      id: generateId(),
+      userMedicationId: selectedMed.id,
+      scheduledAt: formData.startDate,
+      dose: parseFloat(formData.dose),
+      doseUnit: selectedMed.doseUnit,
+      status: 'pending',
+    });
+    setShowModal(false);
+    Alert.alert('Sucesso', 'Injeção única adicionada!');
+  };
+
+  if (!selectedMed && userMeds.length === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={styles.emptyIcon}>📅</Text>
+        <Text style={styles.emptyTitle}>Nenhum medicamento configurado</Text>
+        <Text style={styles.emptyDesc}>Adicione um medicamento em Ajustes primeiro</Text>
+        <Button variant="primary" onPress={() => router.push('/settings')}>
+          Ir para Ajustes
+        </Button>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.pageTitle}>Planejador de Doses</Text>
+        <Text style={styles.pageSubtitle}>Crie agendamentos automáticos de injeções</Text>
+      </View>
+
+      {/* Medicamento Selector */}
+      <Card style={styles.medSelector}>
+        <Text style={styles.medSelectorLabel}>Medicamento</Text>
+        <View style={styles.medOptions}>
+          {userMeds.map(med => (
+            <TouchableOpacity
+              key={med.id}
+              style={[
+                styles.medOption,
+                selectedMed?.id === med.id && styles.medOptionSelected,
+              ]}
+              onPress={() => setSelectedMed(med)}
+            >
+              <Text style={styles.medOptionName}>{med.name}</Text>
+              <Text style={styles.medOptionDetail}>{med.currentDose} {med.doseUnit} • {med.frequency === 'weekly' ? 'Semanal' : 'Diário'}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Card>
+
+      {selectedMed && (
+        <>
+          {/* Titulação Atual */}
+          {selectedMed.titrationSchedule && (
+            <Card style={styles.titrationCard}>
+              <Text style={styles.sectionTitle}>Titulação Atual</Text>
+              <View style={styles.titrationSteps}>
+                {JSON.parse(selectedMed.titrationSchedule).map((step: any, idx: number) => (
+                  <View key={idx} style={[
+                    styles.titrationStep,
+                    idx === selectedMed.titrationStep && styles.titrationStepActive,
+                    idx < selectedMed.titrationStep && styles.titrationStepDone,
+                  ]}>
+                    <Text style={[
+                      styles.titrationStepNum,
+                      idx === selectedMed.titrationStep ? styles.titrationStepNumActive : idx < selectedMed.titrationStep ? styles.titrationStepNumDone : '',
+                    ]}>
+                      {idx + 1}
+                    </Text>
+                    <View style={styles.titrationStepInfo}>
+                      <Text style={styles.titrationWeek}>Semana {step.week}</Text>
+                      <Text style={styles.titrationDose}>{step.dose} {selectedMed.doseUnit}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.titrationNote}>
+                Etapa atual: {selectedMed.titrationStep + 1} de {JSON.parse(selectedMed.titrationSchedule).length}
+              </Text>
+            </Card>
+          )}
+
+          {/* Configuração do Agendamento */}
+          <Card style={styles.configCard}>
+            <Text style={styles.sectionTitle}>Novo Agendamento</Text>
+            
+            <Input
+              label="Dose Base"
+              value={formData.dose}
+              onChangeText={v => { setFormData({ ...formData, dose: v }); generatePreview(); }}
+              placeholder={`${selectedMed.currentDose} ${selectedMed.doseUnit}`}
+              keyboardType="decimal-pad"
+            />
+
+            <View style={styles.formRow}>
+              <Input
+                label="Início"
+                value={formatDate(formData.startDate).split(' ')[0]}
+                onChangeText={() => {}}
+                editable={false}
+                style={{ flex: 1 }}
+              />
+              <Input
+                label="Fim (opcional)"
+                value={formData.endDate ? formatDate(new Date(formData.endDate).getTime()).split(' ')[0] : ''}
+                onChangeText={v => { setFormData({ ...formData, endDate: v }); generatePreview(); }}
+                placeholder="Deixe vazio para 1 ano"
+                style={{ flex: 1 }}
+              />
+            </View>
+
+            <View style={styles.formRow}>
+              <View style={styles.frequencySelector} style={{ flex: 1 }}>
+                <Text style={styles.modalSectionTitle}>Frequência</Text>
+                <View style={styles.freqOptions}>
+                  {['weekly', 'daily'].map(opt => (
+                    <TouchableOpacity
+                      key={opt}
+                      style={[
+                        styles.freqOpt,
+                        formData.frequency === opt && styles.freqOptSelected,
+                      ]}
+                      onPress={() => { setFormData({ ...formData, frequency: opt }); generatePreview(); }}
+                    >
+                      <Text style={[
+                        styles.freqOptLabel,
+                        formData.frequency === opt && styles.freqOptLabelSelected,
+                      ]}>
+                        {opt === 'weekly' ? 'Semanal' : 'Diária'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              
+              {formData.frequency === 'weekly' && (
+                <View style={styles.daySelector} style={{ flex: 1 }}>
+                  <Text style={styles.modalSectionTitle}>Dia da Semana</Text>
+                  <View style={styles.dayOptions}>
+                    {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, idx) => (
+                      <TouchableOpacity
+                        key={idx}
+                        style={[
+                          styles.dayOpt,
+                          formData.injectionDay === idx && styles.dayOptSelected,
+                        ]}
+                        onPress={() => { setFormData({ ...formData, injectionDay: idx }); generatePreview(); }}
+                      >
+                        <Text style={[
+                          styles.dayOptLabel,
+                          formData.injectionDay === idx && styles.dayOptLabelSelected,
+                        ]}>{day}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+
+            <Input
+              label="Horário"
+              value={formData.injectionTime}
+              onChangeText={v => { setFormData({ ...formData, injectionTime: v }); generatePreview(); }}
+              placeholder="09:00"
+              keyboardType="numeric"
+            />
+          </Card>
+
+          {/* Preview */}
+          <Card style={styles.previewCard}>
+            <View style={styles.previewHeader}>
+              <Text style={styles.sectionTitle}>Prévia ({previewSchedule.length} injeções)</Text>
+            </View>
+            <View style={styles.previewList}>
+              {previewSchedule.slice(0, 10).map((item, idx) => (
+                <View key={idx} style={styles.previewItem}>
+                  <Text style={styles.previewDate}>{formatDate(item.date)}</Text>
+                  <Text style={styles.previewDose}>{item.dose} {selectedMed.doseUnit}</Text>
+                </View>
+              ))}
+              {previewSchedule.length > 10 && (
+                <Text style={styles.previewMore}>... e mais {previewSchedule.length - 10} injeções</Text>
+              )}
+            </View>
+          </Card>
+
+          {/* Actions */}
+          <View style={styles.actions}>
+            <Button variant="primary" onPress={handleGenerate} loading={generateSchedule.isPending} style={styles.actionBtn}>
+              <Ionicons name="calendar-outline" size={18} color="#fff" />
+              <Text> Criar Agendamento ({previewSchedule.length})</Text>
+            </Button>
+            <Button variant="outline" onPress={handleSingleAdd} style={styles.actionBtn}>
+              <Ionicons name="add-circle-outline" size={18} color="#16a34a" />
+              <Text> Adicionar Injeção Única</Text>
+            </Button>
+          </View>
+        </>
+      )}
+
+      {/* Injeções Agendadas Existentes */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Injeções Agendadas</Text>
+        {injections.filter(i => i.status === 'pending').length === 0 ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyText}>Nenhuma injeção agendada</Text>
+            <Text style={styles.emptyDesc}>Use o planejador acima para criar agendamentos</Text>
+          </Card>
+        ) : (
+          <View style={styles.list}>
+            {injections.filter(i => i.status === 'pending')
+              .sort((a, b) => a.scheduledAt - b.scheduledAt)
+              .slice(0, 20)
+              .map(inj => (
+                <Card key={inj.id} style={styles.scheduledCard}>
+                  <View style={styles.scheduledRow}>
+                    <View style={styles.scheduledDate}>
+                      <Text style={styles.scheduledDay}>{new Date(inj.scheduledAt).getDate()}</Text>
+                      <Text style={styles.scheduledMonth}>{new Date(inj.scheduledAt).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
+                    </View>
+                    <View style={styles.scheduledInfo}>
+                      <Text style={styles.scheduledTime}>{new Date(inj.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+                      <Badge variant="warning" size="small">Pendente</Badge>
+                    </View>
+                    <View style={styles.scheduledActions}>
+                      <Button variant="outline" size="small" onPress={() => router.push(`/injection/${inj.id}`)}>
+                        <Ionicons name="create-outline" size={16} color="#3b82f6" />
+                      </Button>
+                      <Button variant="destructive" size="small" onPress={() => Alert.alert('Excluir', 'Remover esta injeção agendada?', [
+                        { text: 'Cancelar', style: 'cancel' },
+                        { text: 'Excluir', style: 'destructive' },
+                      ])}>
+                        <Ionicons name="trash-outline" size={16} color="#fff" />
+                      </Button>
+                    </View>
+                  </View>
+                </Card>
+              ))}
+          </View>
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyIcon: { fontSize: 64, marginBottom: 16 },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
+  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
+  header: { gap: 4 },
+  pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
+  pageSubtitle: { fontSize: 14, color: '#71717a' },
+  medSelector: { padding: 16 },
+  medSelectorLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 12 },
+  medOptions: { gap: 8 },
+  medOption: { padding: 16, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 12 },
+  medOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  medOptionName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  medOptionDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
+  titrationCard: { padding: 16 },
+  titrationSteps: { flexDirection: 'row', gap: 8, overflow: 'hidden', marginBottom: 12 },
+  titrationStep: { flex: 1, minWidth: 80, alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e4e7' },
+  titrationStepDone: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
+  titrationStepActive: { backgroundColor: '#fff', borderColor: '#16a34a', borderWidth: 2 },
+  titrationStepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#e4e4e7', justifyContent: 'center', alignItems: 'center' },
+  titrationStepNumDone: { backgroundColor: '#16a34a' },
+  titrationStepNumActive: { backgroundColor: '#16a34a' },
+  titrationStepInfo: { alignItems: 'center' },
+  titrationWeek: { fontSize: 11, color: '#71717a' },
+  titrationDose: { fontSize: 13, fontWeight: '600', color: '#18181b' },
+  titrationNote: { fontSize: 12, color: '#71717a', textAlign: 'center' },
+  configCard: { padding: 16 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 16 },
+  formRow: { flexDirection: 'row', gap: 12 },
+  frequencySelector: { flex: 1 },
+  modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
+  freqOptions: { flexDirection: 'row', gap: 8 },
+  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
+  freqOptLabelSelected: { color: '#16a34a' },
+  daySelector: { flex: 1 },
+  dayOptions: { flexDirection: 'row', gap: 6 },
+  dayOpt: { flex: 1, padding: 10, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
+  dayOptLabelSelected: { color: '#16a34a' },
+  previewCard: { padding: 16 },
+  previewHeader: { marginBottom: 12 },
+  previewList: { gap: 8 },
+  previewItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f4f4f5' },
+  previewDate: { fontSize: 14, color: '#52525b' },
+  previewDose: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  previewMore: { textAlign: 'center', color: '#71717a', marginTop: 8, fontSize: 13 },
+  actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  actionBtn: { flex: 1 },
+  list: { gap: 8 },
+  scheduledCard: { padding: 16 },
+  scheduledRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  scheduledDate: { alignItems: 'center', paddingVertical: 8, minWidth: 50 },
+  scheduledDay: { fontSize: 20, fontWeight: '700', color: '#18181b' },
+  scheduledMonth: { fontSize: 11, color: '#71717a', textTransform: 'uppercase' },
+  scheduledInfo: { flex: 1 },
+  scheduledTime: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  scheduledActions: { flexDirection: 'row', gap: 8 },
+  emptyCard: { padding: 30, alignItems: 'center' },
+  emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginBottom: 4 },
+  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
+});

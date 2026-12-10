@@ -1,0 +1,513 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, Platform } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Card, Button, Input, Badge } from '@/components/ui';
+import { formatDate, generateId } from '@/utils/format';
+import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect, useUpdateInjection, useAdministerInjection, useSkipInjection } from '@/hooks';
+import { db } from '@/db';
+import { injections, eq } from '@/db/schema';
+
+const INJECTION_SITES = [
+  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍' },
+  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍' },
+  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍' },
+  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍' },
+  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍' },
+  { id: 'arm_right', label: 'Braço Direito', icon: '📍' },
+];
+
+const STATUS_CONFIG = {
+  pending: { label: 'Pendente', color: '#f97316', bg: '#fff7ed' },
+  administered: { label: 'Realizada', color: '#16a34a', bg: '#dcfce7' },
+  skipped: { label: 'Pulada', color: '#6b7280', bg: '#f4f4f5' },
+  missed: { label: 'Perdida', color: '#ef4444', bg: '#fef2f2' },
+};
+
+export default function InjectionDetailScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const injectionId = params.id as string;
+  
+  const { data: activeMed } = useActiveMedication();
+  const { data: injectionsList = [] } = useInjections(activeMed?.id);
+  const { data: sideEffects = [] } = useSideEffects(activeMed?.id, injectionId);
+  const updateInjection = useUpdateInjection();
+  const administerInjection = useAdministerInjection();
+  const skipInjection = useSkipInjection();
+  const createSE = useCreateSideEffect();
+
+  const [injection, setInjection] = useState<typeof injectionsList[0] | null>(null);
+  const [showAdministerModal, setShowAdministerModal] = useState(false);
+  const [showSEModal, setShowSEModal] = useState(false);
+  const [formData, setFormData] = useState({
+    dose: '',
+    site: '',
+    notes: '',
+    administeredAt: Date.now(),
+  });
+  const [seFormData, setSEFormData] = useState({
+    name: '',
+    severity: 'mild' as 'mild' | 'moderate' | 'severe',
+    notes: '',
+  });
+
+  useEffect(() => {
+    const inj = injectionsList.find(i => i.id === injectionId);
+    if (inj) {
+      setInjection(inj);
+      if (inj.status === 'pending') {
+        setFormData({
+          dose: String(inj.dose),
+          site: inj.site || '',
+          notes: inj.notes || '',
+          administeredAt: Date.now(),
+        });
+      }
+    } else {
+      router.back();
+    }
+  }, [injectionId, injectionsList]);
+
+  if (!injection) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.loadingText}>Carregando...</Text>
+      </View>
+    );
+  }
+
+  const statusConfig = STATUS_CONFIG[injection.status as keyof typeof STATUS_CONFIG];
+
+  const handleAdminister = async () => {
+    if (!formData.dose) {
+      Alert.alert('Erro', 'Informe a dose');
+      return;
+    }
+    await administerInjection.mutateAsync({
+      id: injection.id,
+      administeredAt: formData.administeredAt,
+      site: formData.site || undefined,
+      notes: formData.notes || undefined,
+    });
+    setShowAdministerModal(false);
+  };
+
+  const handleSkip = () => {
+    Alert.alert('Pular injeção', 'Confirmar?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Pular', onPress: () => skipInjection.mutate(injection.id), style: 'destructive' },
+    ]);
+  };
+
+  const handleDelete = () => {
+    Alert.alert('Excluir', 'Remover esta injeção permanentemente?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', onPress: async () => {
+        await db.delete(injections).where(eq(injections.id, injection.id)).run();
+        router.back();
+      }, style: 'destructive' },
+    ]);
+  };
+
+  const handleSESave = async () => {
+    if (!seFormData.name.trim()) return;
+    await createSE.mutateAsync({
+      id: generateId(),
+      injectionId: injection.id,
+      userMedicationId: injection.userMedicationId,
+      name: seFormData.name.trim(),
+      severity: seFormData.severity,
+      startedAt: Date.now(),
+      endedAt: null,
+      notes: seFormData.seNotes || null,
+    });
+    setShowSEModal(false);
+    setSEFormData({ name: '', severity: 'mild', notes: '' });
+  };
+
+  const handleSEResolve = (se: typeof sideEffects[0]) => {
+    Alert.alert('Resolver', `Marcar "${se.name}" como resolvido?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Resolver', style: 'destructive' },
+    ]);
+  };
+
+  const formatDuration = (startedAt: number, endedAt?: number) => {
+    const end = endedAt || Date.now();
+    const diff = end - startedAt;
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(hours / 24);
+    if (days > 0) return `${days}d ${hours % 24}h`;
+    return `${hours}h`;
+  };
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="chevron-back-outline" size={28} color="#18181b" />
+        </TouchableOpacity>
+        <View style={styles.headerInfo}>
+          <Text style={styles.headerTitle}>Injeção</Text>
+          <Text style={styles.headerDate}>{formatDate(injection.scheduledAt)}</Text>
+        </View>
+        <View style={styles.headerStatus}>
+          <Badge variant={
+            injection.status === 'administered' ? 'success' :
+            injection.status === 'skipped' ? 'default' :
+            injection.status === 'missed' ? 'danger' : 'warning'
+          } size="medium">
+            {statusConfig.label}
+          </Badge>
+        </View>
+      </View>
+
+      {/* Info Principal */}
+      <Card style={styles.infoCard}>
+        <View style={styles.infoRow}>
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>Dose Programada</Text>
+            <Text style={styles.infoValue}>{injection.dose} {injection.doseUnit}</Text>
+          </View>
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>Horário</Text>
+            <Text style={styles.infoValue}>{new Date(injection.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+          </View>
+        </View>
+
+        {injection.status === 'administered' && (
+          <View style={styles.divider} />
+          <View style={styles.infoRow}>
+            <View style={styles.infoItem}>
+              <Text style={styles.infoLabel}>Dose Aplicada</Text>
+              <Text style={styles.infoValue}>{injection.dose} {injection.doseUnit}</Text>
+            </View>
+            <View style={styles.infoItem}>
+              <Text style={styles.infoLabel}>Aplicada em</Text>
+              <Text style={styles.infoValue}>{formatDate(injection.administeredAt!)}</Text>
+            </View>
+          </View>
+          {injection.site && (
+            <View style={styles.infoRow}>
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Local</Text>
+                <Text style={styles.infoValue}>
+                  {INJECTION_SITES.find(s => s.id === injection.site)?.label || injection.site}
+                </Text>
+              </View>
+            </View>
+          )}
+        )}
+
+        {injection.notes && (
+          <View style={[styles.divider, { marginTop: 12 }]} />
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>Observações</Text>
+            <Text style={styles.infoNotes}>{injection.notes}</Text>
+          </View>
+        )}
+      </Card>
+
+      {/* Ações */}
+      {injection.status === 'pending' && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Ações</Text>
+          <View style={styles.grid}>
+            <Button variant="primary" onPress={() => setShowAdministerModal(true)} style={styles.actionBtn}>
+              <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+              <Text> Registrar Aplicação</Text>
+            </Button>
+            <Button variant="destructive" onPress={handleSkip} style={styles.actionBtn}>
+              <Ionicons name="skip-forward-outline" size={18} color="#fff" />
+              <Text> Pular</Text>
+            </Button>
+          </View>
+        </View>
+      )}
+
+      {injection.status === 'administered' && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Ações</Text>
+          <View style={styles.grid}>
+            <Button variant="outline" onPress={() => Alert.alert('Editar', 'Funcionalidade em desenvolvimento')} style={styles.actionBtn}>
+              <Ionicons name="create-outline" size={18} color="#3b82f6" />
+              <Text> Editar</Text>
+            </Button>
+            <Button variant="destructive" onPress={handleDelete} style={styles.actionBtn}>
+              <Ionicons name="trash-outline" size={18} color="#fff" />
+              <Text> Excluir</Text>
+            </Button>
+          </View>
+        </View>
+      )}
+
+      {/* Efeitos Colaterais */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Efeitos Colaterais ({sideEffects.length})</Text>
+          {injection.status === 'administered' && (
+            <Button variant="outline" size="small" onPress={() => setShowSEModal(true)}>
+              <Ionicons name="add-outline" size={16} color="#16a34a" />
+              <Text> Adicionar</Text>
+            </Button>
+          )}
+        </View>
+
+        {sideEffects.length === 0 ? (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyText}>Nenhum efeito colateral registrado</Text>
+            {injection.status === 'administered' && (
+              <Button variant="outline" size="small" onPress={() => setShowSEModal(true)} style={{ marginTop: 8 }}>
+                Registrar primeiro efeito
+              </Button>
+            )}
+          </Card>
+        ) : (
+          <View style={styles.list}>
+            {sideEffects.map(se => {
+              const seConfig = {
+                mild: { label: 'Leve', color: '#16a34a', bg: '#dcfce7' },
+                moderate: { label: 'Moderado', color: '#f97316', bg: '#fff7ed' },
+                severe: { label: 'Severo', color: '#ef4444', bg: '#fef2f2' },
+              }[se.severity];
+              
+              return (
+                <Card key={se.id} style={styles.seCard}>
+                  <View style={styles.seHeader}>
+                    <View style={styles.seInfo}>
+                      <Text style={styles.seName}>{se.name}</Text>
+                      <Text style={styles.seMeta}>
+                        Iniciado: {formatDate(se.startedAt)} • Duração: {formatDuration(se.startedAt, se.endedAt)}
+                      </Text>
+                    </View>
+                    <Badge 
+                      variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} 
+                      size="medium"
+                    >
+                      {seConfig.label}
+                    </Badge>
+                  </View>
+                  {se.notes && <Text style={styles.seNotes}>{se.notes}</Text>}
+                  {!se.endedAt && injection.status === 'administered' && (
+                    <View style={styles.seActions}>
+                      <Button variant="outline" size="small" onPress={() => handleSEResolve(se)}>
+                        <Ionicons name="checkmark-circle-outline" size={16} color="#16a34a" />
+                        <Text> Resolver</Text>
+                      </Button>
+                    </View>
+                  )}
+                  {se.endedAt && (
+                    <Text style={styles.seResolved}>Resolvido em {formatDate(se.endedAt)}</Text>
+                  )}
+                </Card>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* Modal Registrar Aplicação */}
+      <Modal visible={showAdministerModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay} onTouchStart={() => setShowAdministerModal(false)}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Registrar Aplicação</Text>
+              <TouchableOpacity onPress={() => setShowAdministerModal(false)}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <Input
+                label="Dose Aplicada"
+                value={formData.dose}
+                onChangeText={v => setFormData({ ...formData, dose: v })}
+                placeholder={`${injection.dose} ${injection.doseUnit}`}
+                keyboardType="decimal-pad"
+              />
+
+              <Text style={styles.modalSectionTitle}>Local da Injeção</Text>
+              <View style={styles.sitesGrid}>
+                {INJECTION_SITES.map(site => (
+                  <TouchableOpacity
+                    key={site.id}
+                    style={[
+                      styles.siteOption,
+                      formData.site === site.id && styles.siteOptionSelected,
+                    ]}
+                    onPress={() => setFormData({ ...formData, site: formData.site === site.id ? '' : site.id })}
+                  >
+                    <Text style={styles.siteIcon}>{site.icon}</Text>
+                    <Text style={[
+                      styles.siteLabel,
+                      formData.site === site.id && styles.siteLabelSelected,
+                    ]}>
+                      {site.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Input
+                label="Observações"
+                value={formData.notes}
+                onChangeText={v => setFormData({ ...formData, notes: v })}
+                placeholder="Como foi a aplicação..."
+                multiline
+                numberOfLines={3}
+              />
+            </View>
+
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setShowAdministerModal(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={handleAdminister} loading={administerInjection.isPending}>
+                Confirmar
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Novo Efeito */}
+      <Modal visible={showSEModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay} onTouchStart={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Novo Efeito Colateral</Text>
+              <TouchableOpacity onPress={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <Input
+                label="Nome do efeito"
+                value={seFormData.name}
+                onChangeText={v => setSEFormData({ ...seFormData, name: v })}
+                placeholder="Ex: Náusea, Dor de cabeça..."
+                autoCapitalize="words"
+              />
+
+              <Text style={styles.modalSectionTitle}>Severidade</Text>
+              <View style={styles.severityOptions}>
+                {(['mild', 'moderate', 'severe'] as const).map(sev => (
+                  <TouchableOpacity
+                    key={sev}
+                    style={[
+                      styles.severityOption,
+                      seFormData.severity === sev && styles.severityOptionSelected,
+                    ]}
+                    onPress={() => setSEFormData({ ...seFormData, severity: sev })}
+                  >
+                    <View style={[styles.severityDot, { backgroundColor: sev === 'severe' ? '#ef4444' : sev === 'moderate' ? '#f97316' : '#16a34a' }]} />
+                    <Text style={[
+                      styles.severityLabel,
+                      seFormData.severity === sev && styles.severityLabelSelected,
+                    ]}>
+                      {sev === 'mild' ? 'Leve' : sev === 'moderate' ? 'Moderado' : 'Severo'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Input
+                label="Observações"
+                value={seFormData.notes}
+                onChangeText={v => setSEFormData({ ...seFormData, notes: v })}
+                placeholder="Detalhes, horário, intensidade..."
+                multiline
+                numberOfLines={3}
+              />
+            </View>
+
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
+                Cancelar
+              </Button>
+              <Button variant="primary" onPress={handleSESave} loading={createSE.isPending}>
+                Adicionar
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loadingText: { color: '#71717a' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  backButton: { padding: 8 },
+  headerInfo: { flex: 1 },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: '#18181b' },
+  headerDate: { fontSize: 14, color: '#71717a', marginTop: 2 },
+  headerStatus: { paddingHorizontal: 12 },
+  infoCard: { padding: 16 },
+  infoRow: { flexDirection: 'row', gap: 16, marginBottom: 12 },
+  infoItem: { flex: 1 },
+  infoLabel: { fontSize: 12, color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
+  infoValue: { fontSize: 18, fontWeight: '600', color: '#18181b' },
+  infoNotes: { fontSize: 14, color: '#52525b', marginTop: 4 },
+  divider: { height: 1, backgroundColor: '#e4e4e7', marginVertical: 12 },
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  grid: { flexDirection: 'row', gap: 12 },
+  actionBtn: { flex: 1 },
+  emptyCard: { padding: 30, alignItems: 'center' },
+  emptyText: { fontSize: 14, color: '#71717a', marginBottom: 12 },
+  list: { gap: 10 },
+  seCard: { padding: 16 },
+  seHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  seInfo: { flex: 1 },
+  seName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  seMeta: { fontSize: 12, color: '#71717a', marginTop: 2 },
+  seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
+  seActions: { flexDirection: 'row', gap: 8 },
+  seResolved: { fontSize: 12, color: '#16a34a', fontWeight: '600', marginTop: 8 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalBody: { padding: 20, gap: 16 },
+  modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
+  sitesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  siteOption: { 
+    flex: 1, 
+    minWidth: '45%', 
+    padding: 12, 
+    borderWidth: 1, 
+    borderColor: '#e4e4e7', 
+    borderRadius: 10, 
+    alignItems: 'center',
+    gap: 4,
+  },
+  siteOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  siteIcon: { fontSize: 20 },
+  siteLabel: { fontSize: 12, color: '#3f3f46', textAlign: 'center' },
+  siteLabelSelected: { color: '#16a34a', fontWeight: '600' },
+  severityOptions: { flexDirection: 'row', gap: 12 },
+  severityOption: { 
+    flex: 1, 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    gap: 8, 
+    padding: 16, 
+    borderWidth: 2, 
+    borderColor: '#e4e4e7', 
+    borderRadius: 12,
+  },
+  severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  severityDot: { width: 12, height: 12, borderRadius: 6 },
+  severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
+  severityLabelSelected: { color: '#16a34a' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+});
