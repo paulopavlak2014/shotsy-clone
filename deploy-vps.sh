@@ -155,10 +155,10 @@ log "Subindo containers Docker..."
 
 if [ "$USE_POSTGRES" = "true" ]; then
   log "Modo: Multi-user (PostgreSQL + Redis)"
-  docker compose --profile multiuser up -d --build
+  docker-compose --profile multiuser up -d --build
 else
   log "Modo: Single-user (SQLite local)"
-  docker compose up -d --build
+  docker-compose up -d --build
 fi
 
 # ============================================
@@ -192,7 +192,7 @@ if [ -n "$DOMAIN" ] && [ "$DOMAIN" != "shotsy.app" ]; then
   log "Configurando SSL para $DOMAIN..."
   
   # Parar nginx temporariamente
-  docker compose stop shotsy
+  docker-compose stop shotsy
   
   # Obter certificado
   certbot certonly --standalone -d $DOMAIN -d www.$DOMAIN --non-interactive --agree-tos --email admin@$DOMAIN
@@ -202,7 +202,7 @@ if [ -n "$DOMAIN" ] && [ "$DOMAIN" != "shotsy.app" ]; then
   cp /etc/letsencrypt/live/$DOMAIN/fullchain.pem /etc/letsencrypt/live/$DOMAIN/privkey.pem /root/shotsy-clone/ssl/ 2>/dev/null || true
   
   # Reiniciar com SSL
-  docker compose up -d
+  docker-compose up -d
   
   log "✅ SSL configurado! Renovação automática via certbot timer."
 else
@@ -223,14 +223,14 @@ echo "🔑 Senha Admin:      $ADMIN_PASSWORD"
 echo "🏥 Health Check:     http://${DOMAIN:-$(curl -s ifconfig.me)}/api/health"
 echo ""
 echo "📋 Comandos úteis:"
-echo "  Ver logs:          docker compose logs -f shotsy"
-echo "  Reiniciar:         docker compose restart"
-echo "  Parar:             docker compose down"
-echo "  Atualizar:         cd /root/shotsy-clone && git pull && docker compose up -d --build"
+echo "  Ver logs:          docker-compose logs -f shotsy"
+echo "  Reiniciar:         docker-compose restart"
+echo "  Parar:             docker-compose down"
+echo "  Atualizar:         cd /root/shotsy-clone && git pull && docker-compose up -d --build"
 echo ""
 if [ "$USE_POSTGRES" = "true" ]; then
-  echo "🗄️ PostgreSQL:       docker compose exec postgres psql -U shotsy -d shotsy"
-  echo "🔴 Redis:            docker compose exec redis redis-cli"
+  echo "🗄️ PostgreSQL:       docker-compose exec postgres psql -U shotsy -d shotsy"
+  echo "🔴 Redis:            docker-compose exec redis redis-cli"
 fi
 echo ""
 echo -e "${YELLOW}⚠️  IMPORTANTE:${NC}"
