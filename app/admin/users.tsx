@@ -25,7 +25,7 @@ export default function AdminUsers() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/admin/users?page=${page}&search=${encodeURIComponent(search)}`, { credentials: 'include' });
+      const res = await fetch(`/admin/api/users?page=${page}&search=${encodeURIComponent(search)}`, { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         setUsers(data.users);

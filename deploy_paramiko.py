@@ -14,7 +14,7 @@ VPS_PASS = "P@vlak2009"
 DEPLOY_CMD = (
     "set -e; "
     "cd /root; "
-    "if [ -d shotsy-clone/.git ]; then cd shotsy-clone && git pull origin master; "
+    "if [ -d shotsy-clone/.git ]; then cd shotsy-clone && git fetch origin && git reset --hard origin/master; "
     "else git clone https://github.com/paulopavlak2014/shotsy-clone.git; cd shotsy-clone; fi; "
     "chmod +x deploy-vps.sh; "
     "bash deploy-vps.sh"

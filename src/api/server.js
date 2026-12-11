@@ -37,7 +37,7 @@ const adminLimiter = rateLimit({
 });
 
 app.use('/api/', apiLimiter);
-app.use('/admin/', adminLimiter);
+app.use('/admin/api/', adminLimiter);
 
 // Database connection
 let db;
@@ -159,7 +159,7 @@ app.get('/api/metrics', (req, res) => {
 });
 
 // ===== ADMIN LOGIN =====
-app.post('/admin/login', (req, res) => {
+app.post('/admin/api/login', (req, res) => {
   const { password } = req.body;
   if (!password) {
     return res.status(400).json({ error: 'Senha obrigatória' });
@@ -186,7 +186,7 @@ app.post('/admin/login', (req, res) => {
   res.status(401).json({ error: 'Senha incorreta' });
 });
 
-app.post('/admin/logout', (req, res) => {
+app.post('/admin/api/logout', (req, res) => {
   const token = req.cookies?.admin_token;
   if (token) {
     db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(token);
@@ -195,12 +195,12 @@ app.post('/admin/logout', (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/admin/me', adminAuth, (req, res) => {
+app.get('/admin/api/me', adminAuth, (req, res) => {
   res.json({ authenticated: true });
 });
 
 // ===== ADMIN DASHBOARD DATA =====
-app.get('/admin/stats', adminAuth, (req, res) => {
+app.get('/admin/api/stats', adminAuth, (req, res) => {
   try {
     // In multi-user mode, query PostgreSQL
     // For now, return structure
@@ -215,12 +215,12 @@ app.get('/admin/stats', adminAuth, (req, res) => {
   }
 });
 
-app.get('/admin/users', adminAuth, (req, res) => {
+app.get('/admin/api/users', adminAuth, (req, res) => {
   // Pagination, search, filters
   res.json({ users: [], total: 0, page: 1, pageSize: 20 });
 });
 
-app.get('/admin/exports', adminAuth, (req, res) => {
+app.get('/admin/api/exports', adminAuth, (req, res) => {
   // Generate CSV/JSON exports
   res.json({ exports: [] });
 });
@@ -229,7 +229,7 @@ app.get('/admin/exports', adminAuth, (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 API server running on port ${PORT}`);
   console.log(`   Health: http://localhost:${PORT}/api/health`);
-  console.log(`   Admin:  http://localhost:${PORT}/admin`);
+  console.log(`   Admin API: http://localhost:${PORT}/admin/api/`);
 });
 
 process.on('SIGTERM', () => {

@@ -14,12 +14,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       // On web, check cookie via API call
       if (process.env.EXPO_OS === 'web') {
         try {
-          const res = await fetch('/admin/me', { credentials: 'include' });
+          const res = await fetch('/admin/api/me', { credentials: 'include' });
           if (res.ok) {
             setAuthed(true);
           } else if (params.token) {
             // Try token from URL (for direct links)
-            const loginRes = await fetch('/admin/login', {
+            const loginRes = await fetch('/admin/api/login', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ token: params.token }),

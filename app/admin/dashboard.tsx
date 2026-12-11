@@ -20,7 +20,7 @@ export default function AdminDashboard() {
 
   const fetchStats = async () => {
     try {
-      const res = await fetch('/admin/stats', { credentials: 'include' });
+      const res = await fetch('/admin/api/stats', { credentials: 'include' });
       if (res.ok) {
         const data = await res.json();
         setStats(data);
