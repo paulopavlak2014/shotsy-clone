@@ -1,41 +1,36 @@
-# Multi-stage build for Expo Web + API
-FROM node:20-alpine AS base
+# ---------- 1) Build do front-end (Expo Web) ----------
+FROM node:20-alpine AS web-builder
 WORKDIR /app
 RUN npm install -g pnpm@9
-
-# Install dependencies
-FROM base AS deps
 COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --no-frozen-lockfile
-
-# Build web assets
-FROM base AS builder
-COPY --from=deps /app/node_modules ./node_modules
+# --ignore-scripts: o better-sqlite3 (nativo) só é necessário na API, não no bundle web
+RUN pnpm install --no-frozen-lockfile --ignore-scripts
 COPY . .
-RUN pnpm build:web
+RUN CI=1 pnpm build:web
 
-# Production image with Nginx
-FROM nginx:alpine AS runner
+# ---------- 2) Dependências da API (compila o better-sqlite3) ----------
+FROM node:20-alpine AS api-deps
+WORKDIR /api
+RUN apk add --no-cache python3 make g++
+COPY src/api/package.json ./
+RUN npm install --omit=dev
+
+# ---------- 3) Imagem final: Node + Nginx ----------
+FROM node:20-alpine AS runner
+RUN apk add --no-cache nginx wget && mkdir -p /run/nginx /data
 WORKDIR /app
 
-# Copy built web assets
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copy nginx config
+COPY --from=web-builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/nginx.conf
-
-# Copy API server (Node.js for /api routes)
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/src/api ./src/api
-COPY --from=builder /app/package.json ./package.json
-
-# Install production deps for API
-RUN pnpm install --prod --ignore-scripts
-
-EXPOSE 80 3000
-
-# Start script: nginx + API server
+COPY --from=api-deps /api/node_modules ./node_modules
+COPY src/api/server.js ./src/api/server.js
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
+
+ENV NODE_ENV=production
+VOLUME ["/data"]
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1/health || exit 1
 
 ENTRYPOINT ["/docker-entrypoint.sh"]

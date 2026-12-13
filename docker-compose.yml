@@ -8,14 +8,15 @@ services:
     container_name: shotsy-app
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "8081:80"
     environment:
       - NODE_ENV=production
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-change-me-in-production}
-      - JWT_SECRET=${JWT_SECRET:-generate-strong-secret}
+      # Sem default: o deploy falha cedo em vez de subir com senha fraca.
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      - JWT_SECRET=${JWT_SECRET:?defina JWT_SECRET no .env}
       - DATABASE_URL=${DATABASE_URL:-file:/data/shotsy.db}
-      - EXPO_PUBLIC_API_URL=https://shotsy.app/api
+      - MULTI_USER=${MULTI_USER:-false}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       - shotsy-data:/data
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
