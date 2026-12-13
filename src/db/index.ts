@@ -15,10 +15,24 @@ export const db = drizzle(sqlite, { schema });
 
 export * from './schema';
 
+/**
+ * Executa uma instrução ignorando "coluna já existe", para que as migrations
+ * de ALTER TABLE sejam seguras em bancos criados por versões anteriores.
+ */
+function applyStatement(run: () => void) {
+  try {
+    run();
+  } catch (error) {
+    const message = String((error as any)?.message ?? error);
+    if (/duplicate column name/i.test(message)) return;
+    throw error;
+  }
+}
+
 /** Executa todas as migrations (idempotente) e popula o catálogo padrão. */
 export function runMigrations() {
   for (const migration of migrations) {
-    sqlite.execSync(migration);
+    applyStatement(() => sqlite.execSync(migration));
   }
   seedDefaultMedications(db as any);
 }

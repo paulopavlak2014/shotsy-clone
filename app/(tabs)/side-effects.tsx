@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -66,14 +66,14 @@ export default function SideEffectsScreen() {
   };
 
   const handleResolve = (se: typeof sideEffects[0]) => {
-    Alert.alert('Resolver efeito', `Marcar "${se.name}" como resolvido?`, [
+    AppAlert.alert('Resolver efeito', `Marcar "${se.name}" como resolvido?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Resolver', onPress: () => resolveSE.mutate(se.id), style: 'destructive' },
     ]);
   };
 
   const handleDelete = (se: typeof sideEffects[0]) => {
-    Alert.alert('Excluir', `Excluir "${se.name}" permanentemente?`, [
+    AppAlert.alert('Excluir', `Excluir "${se.name}" permanentemente?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: () => deleteSE.mutate(se.id), style: 'destructive' },
     ]);
@@ -307,8 +307,8 @@ const styles = themed({
   commonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   commonChip: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 20 },
   commonChipText: { fontSize: 13, color: '#3f3f46' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Switch } from 'react-native';
-import { Card, Button, Input, ScreenHeader } from '@/components/ui';
+import { Card, Button, Input, ScreenHeader, AppAlert } from '@/components/ui';
 import { themed, useTheme } from '@/theme';
 
 interface Settings {
@@ -32,7 +32,7 @@ export default function AdminSettings() {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível salvar configurações');
+      AppAlert.alert('Erro', 'Não foi possível salvar configurações');
     } finally {
       setSaving(false);
     }
@@ -230,10 +230,10 @@ export default function AdminSettings() {
         <Text style={styles.dangerTitle}>⚠️ Zona de Perigo</Text>
         <Text style={styles.dangerDesc}>Ações irreversíveis que afetam todo o sistema</Text>
         <View style={styles.dangerActions}>
-          <Button variant="destructive" size="small" onPress={() => Alert.alert('Confirmar', 'Isso vai limpar TODOS os dados. Tem certeza?')}>
+          <Button variant="destructive" size="small" onPress={() => AppAlert.alert('Confirmar', 'Isso vai limpar TODOS os dados. Tem certeza?')}>
             Limpar Banco de Dados
           </Button>
-          <Button variant="destructive" size="small" onPress={() => Alert.alert('Confirmar', 'Reiniciar servidor?')}>
+          <Button variant="destructive" size="small" onPress={() => AppAlert.alert('Confirmar', 'Reiniciar servidor?')}>
             Reiniciar Servidor
           </Button>
         </View>

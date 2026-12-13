@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Card, Button, Switch, ScreenHeader } from '@/components/ui';
+import { Card, Button, Switch, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -45,9 +45,9 @@ export default function AdminExports() {
         download_url: `/api/exports/${Date.now()}/download`,
       };
       setExports([job, ...exports]);
-      Alert.alert('Sucesso', 'Exportação criada com sucesso!');
+      AppAlert.alert('Sucesso', 'Exportação criada com sucesso!');
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível criar exportação');
+      AppAlert.alert('Erro', 'Não foi possível criar exportação');
     } finally {
       setCreating(false);
     }
@@ -55,7 +55,7 @@ export default function AdminExports() {
 
   const handleDownload = (job: ExportJob) => {
     if (job.download_url) {
-      Alert.alert('Download', `Iniciando download de ${job.type}.${job.format}`);
+      AppAlert.alert('Download', `Iniciando download de ${job.type}.${job.format}`);
       // window.open(job.download_url) on web
     }
   };

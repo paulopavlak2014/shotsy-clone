@@ -5,7 +5,7 @@ import { View, Text, ScrollView, StyleSheet, RefreshControl, Alert, Linking, Pla
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, StatCard, Button } from '@/components/ui';
-import { formatDate, formatNumber } from '@/utils/format';
+import { formatDate, formatNumber, formatDose, frequencyLabel } from '@/utils/format';
 import { useActiveMedication, useNextInjection, useInjectionStats, useLatestWeight, useWeightStats, useActiveSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -52,8 +52,11 @@ export default function Dashboard() {
                 <Text style={styles.medIconText}>{activeMed.icon}</Text>
               </View>
               <View>
-                <Text style={styles.medName}>{activeMed.name} {activeMed.brandName && `(${activeMed.brandName})`}</Text>
-                <Text style={styles.medDose}>{activeMed.currentDose} {activeMed.doseUnit} • {activeMed.frequency === 'weekly' ? 'Semanal' : 'Diário'}</Text>
+                <Text style={styles.medName}>
+                  {activeMed.name}
+                  {activeMed.brandName && activeMed.brandName !== activeMed.name ? ` (${activeMed.brandName})` : ''}
+                </Text>
+                <Text style={styles.medDose}>{formatDose(activeMed.currentDose, activeMed.doseUnit)} • {frequencyLabel(activeMed.frequency)}</Text>
               </View>
             </View>
             <Button variant="primary" size="small" onPress={() => router.push('/injections')}>

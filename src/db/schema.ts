@@ -42,6 +42,10 @@ export const medications = sqliteTable('medications', {
   injectionSites: text('injection_sites'), // JSON array
   color: text('color').default('#16a34a'),
   icon: text('icon').default('💉'),
+  /** Descrição curta da apresentação/posologia, para o usuário conferir com a receita. */
+  description: text('description'),
+  /** Rastreabilidade: de onde veio a dose. Nada no catálogo é inventado. */
+  labelSource: text('label_source'),
   isCustom: integer('is_custom', { mode: 'boolean' }).default(false),
   createdAt: integer('created_at').default(nowExpr),
   updatedAt: integer('updated_at').default(nowExpr),

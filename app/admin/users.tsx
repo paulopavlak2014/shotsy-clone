@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Card, Button, Input, Badge, ScreenHeader } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -36,7 +36,7 @@ export default function AdminUsers() {
         setTotalPages(Math.ceil(data.total / 20));
       }
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível carregar usuários');
+      AppAlert.alert('Erro', 'Não foi possível carregar usuários');
     } finally {
       setLoading(false);
     }
@@ -111,14 +111,14 @@ export default function AdminUsers() {
                 </View>
               </View>
               <View style={styles.userActions}>
-                <Button variant="outline" size="small" onPress={() => Alert.alert('Ação', `Editar usuário ${user.id}`)}>
+                <Button variant="outline" size="small" onPress={() => AppAlert.alert('Ação', `Editar usuário ${user.id}`)}>
                   Editar
                 </Button>
-                <Button variant="outline" size="small" onPress={() => Alert.alert('Ação', `Ver detalhes de ${user.id}`)}>
+                <Button variant="outline" size="small" onPress={() => AppAlert.alert('Ação', `Ver detalhes de ${user.id}`)}>
                   Detalhes
                 </Button>
                 <Button variant={user.status === 'banned' ? 'outline' : 'destructive'} size="small"
-                  onPress={() => Alert.alert('Confirmar', user.status === 'banned' ? 'Desbanir?' : 'Banir usuário?')}>
+                  onPress={() => AppAlert.alert('Confirmar', user.status === 'banned' ? 'Desbanir?' : 'Banir usuário?')}>
                   {user.status === 'banned' ? 'Desbanir' : 'Banir'}
                 </Button>
               </View>

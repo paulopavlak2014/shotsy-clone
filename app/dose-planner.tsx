@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader } from '@/components/ui';
-import { formatDate, generateId } from '@/utils/format';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
+import { formatDate, generateId, formatDose, frequencyLabel, titrationStepLabel } from '@/utils/format';
+import { normalizeSteps, doseAtTime } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -49,31 +50,36 @@ export default function DosePlannerScreen() {
     if (!selectedMed) return;
     const { frequency, injectionDay, injectionTime, dose, startDate, endDate } = formData;
     const [hour, minute] = injectionTime.split(':').map(Number);
-    let current = new Date(startDate);
-    current.setHours(hour, minute, 0, 0);
+    const start = new Date(startDate);
+    start.setHours(hour, minute, 0, 0);
+    let current = new Date(start);
     const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
     
-    const schedule = [];
-    let titrationStep = selectedMed.titrationStep || 0;
-    const medInfo = { titrationSchedule: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [] };
+    const schedule: { date: number; dose: number }[] = [];
+    const steps = normalizeSteps(
+      selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : []
+    );
+    const fallback = parseFloat(String(dose).replace(',', '.')) || 0;
+    const twice = frequency === 'twice-daily';
     
-    while (current <= end && schedule.length < 52) {
+    while (current <= end && schedule.length < (twice ? 104 : 52)) {
       if (frequency === 'weekly') {
         if (injectionDay !== undefined && current.getDay() !== injectionDay) {
           current.setDate(current.getDate() + 1);
           continue;
         }
-        // Calculate dose based on titration
-        let currentDose = parseFloat(dose);
-        if (medInfo.titrationSchedule.length > 0 && titrationStep < medInfo.titrationSchedule.length) {
-          currentDose = medInfo.titrationSchedule[titrationStep].dose;
-        }
-        schedule.push({ date: current.getTime(), dose: currentDose });
-        titrationStep++;
+        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
         current.setDate(current.getDate() + 7);
-      } else if (frequency === 'daily') {
-        schedule.push({ date: current.getTime(), dose: parseFloat(dose) });
+      } else if (frequency === 'daily' || twice) {
+        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
+        if (twice) {
+          const second = new Date(current);
+          second.setHours(current.getHours() + 6, current.getMinutes(), 0, 0);
+          schedule.push({ date: second.getTime(), dose: doseAtTime(steps, start.getTime(), second.getTime(), fallback) });
+        }
         current.setDate(current.getDate() + 1);
+      } else {
+        break;
       }
     }
     setPreviewSchedule(schedule);
@@ -88,14 +94,17 @@ export default function DosePlannerScreen() {
       frequency: formData.frequency,
       injectionDay: formData.frequency === 'weekly' ? formData.injectionDay : undefined,
       injectionTime: formData.injectionTime,
+      dose: parseFloat(String(formData.dose).replace(',', '.')) || undefined,
+      doseUnit: selectedMed.doseUnit || 'mg',
+      titrationSteps: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [],
     });
     setShowModal(false);
-    Alert.alert('Sucesso', `${previewSchedule.length} injeções agendadas!`);
+    AppAlert.alert('Tudo certo', `${previewSchedule.length} doses agendadas.`);
   };
 
   const handleSingleAdd = async () => {
     if (!selectedMed || !formData.dose) {
-      Alert.alert('Erro', 'Informe a dose');
+      AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
     await createInjection.mutateAsync({
@@ -107,7 +116,7 @@ export default function DosePlannerScreen() {
       status: 'pending',
     });
     setShowModal(false);
-    Alert.alert('Sucesso', 'Injeção única adicionada!');
+    AppAlert.alert('Sucesso', 'Injeção única adicionada!');
   };
 
   if (!selectedMed && userMeds.length === 0) {
@@ -145,7 +154,7 @@ export default function DosePlannerScreen() {
               onPress={() => setSelectedMed(med)}
             >
               <Text style={styles.medOptionName}>{med.name}</Text>
-              <Text style={styles.medOptionDetail}>{med.currentDose} {med.doseUnit} • {med.frequency === 'weekly' ? 'Semanal' : 'Diário'}</Text>
+              <Text style={styles.medOptionDetail}>{formatDose(med.currentDose, med.doseUnit)} • {frequencyLabel(med.frequency)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -171,7 +180,7 @@ export default function DosePlannerScreen() {
                       {idx + 1}
                     </Text>
                     <View style={styles.titrationStepInfo}>
-                      <Text style={styles.titrationWeek}>Semana {step.week}</Text>
+                      <Text style={styles.titrationWeek}>{titrationStepLabel(step)}</Text>
                       <Text style={styles.titrationDose}>{step.dose} {selectedMed.doseUnit}</Text>
                     </View>
                   </View>
@@ -216,7 +225,7 @@ export default function DosePlannerScreen() {
               <View style={[styles.frequencySelector, { flex: 1 }]}>
                 <Text style={styles.modalSectionTitle}>Frequência</Text>
                 <View style={styles.freqOptions}>
-                  {['weekly', 'daily'].map(opt => (
+                  {(['weekly', 'daily', 'twice-daily'] as const).map(opt => (
                     <TouchableOpacity
                       key={opt}
                       style={[
@@ -229,7 +238,7 @@ export default function DosePlannerScreen() {
                         styles.freqOptLabel,
                         formData.frequency === opt && styles.freqOptLabelSelected,
                       ]}>
-                        {opt === 'weekly' ? 'Semanal' : 'Diária'}
+                        {frequencyLabel(opt)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -329,7 +338,7 @@ export default function DosePlannerScreen() {
                       <Button variant="outline" size="small" onPress={() => router.push(`/injection/${inj.id}`)}>
                         <Ionicons name="create-outline" size={16} color="#3b82f6" />
                       </Button>
-                      <Button variant="destructive" size="small" onPress={() => Alert.alert('Excluir', 'Remover esta injeção agendada?', [
+                      <Button variant="destructive" size="small" onPress={() => AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
                         { text: 'Cancelar', style: 'cancel' },
                         { text: 'Excluir', style: 'destructive', onPress: () => deleteInjection.mutate(inj.id) },
                       ])}>

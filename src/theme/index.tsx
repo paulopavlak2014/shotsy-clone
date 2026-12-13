@@ -152,6 +152,10 @@ const LIGHT_TO_DARK: Record<string, string> = (() => {
 const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_SHORT = /^#([0-9a-f]{3})$/i;
 
+/** Pilha de fontes usada no body (web) e em diálogos. */
+export const FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
 function normalizeHex(hex: string): string | null {
   const short = HEX_SHORT.exec(hex);
   if (short) {
@@ -272,6 +276,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (scheme !== 'system') Appearance.setColorScheme(scheme);
     } catch {
       // nem todas as plataformas permitem sobrescrever
+    }
+    // Na web, pinta a janela inteira (evita borda branca ao redor da coluna).
+    if (typeof document !== 'undefined') {
+      const bg = resolved === 'dark' ? dark.background : light.background;
+      document.documentElement.style.setProperty('background-color', bg);
+      document.body.style.setProperty('background-color', bg);
+      // `+html.tsx` só vale com web.output "static"; aqui garantimos o reset de
+      // tipografia em runtime para o body não herdar Times New Roman do navegador.
+      document.documentElement.lang = 'pt-BR';
+      document.body.style.fontFamily = FONT_STACK;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1216' : '#16a34a');
     }
   }, [resolved, scheme]);
 

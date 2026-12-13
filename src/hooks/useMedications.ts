@@ -30,10 +30,13 @@ export interface UserMedicationWithInfo {
   brandName: string | null;
   activeIngredient: string;
   concentration: string;
+  form: string;
   color: string | null;
   icon: string | null;
   maxDose: number | null;
   titrationSchedule: string | null;
+  description: string | null;
+  labelSource: string | null;
   isCustom: boolean | null;
 }
 
@@ -64,10 +67,13 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     brandName: med?.brandName ?? null,
     activeIngredient: med?.activeIngredient ?? '',
     concentration: med?.concentration ?? '',
+    form: med?.form ?? 'injection',
     color: med?.color ?? '#16a34a',
     icon: med?.icon ?? '💉',
     maxDose: med?.maxDose ?? null,
     titrationSchedule: med?.titrationSchedule ?? null,
+    description: med?.description ?? null,
+    labelSource: med?.labelSource ?? null,
     isCustom: med?.isCustom ?? false,
   };
 }

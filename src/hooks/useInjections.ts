@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { injections, userMedications, eq, and, desc, asc, sql, gte } from '@/db/schema';
 import { formatDate } from '@/utils/format';
+import { doseAtTime, normalizeSteps, TitrationStep } from '@/utils/dosing';
 
 export function useInjections(userMedicationId?: string) {
   return useQuery({
@@ -177,6 +178,7 @@ export function useGenerateInjectionSchedule() {
       injectionTime,
       dose,
       doseUnit = 'mg',
+      titrationSteps,
     }: { 
       userMedicationId: string; 
       startDate: number; 
@@ -186,6 +188,8 @@ export function useGenerateInjectionSchedule() {
       injectionTime?: string;
       dose?: number;
       doseUnit?: string;
+      /** Plano de titulação do medicamento, para agendar a dose certa em cada semana. */
+      titrationSteps?: TitrationStep[];
     }) => {
       // Usa a dose do tratamento quando ela não é informada explicitamente.
       let resolvedDose = dose;
@@ -197,40 +201,47 @@ export function useGenerateInjectionSchedule() {
         resolvedDose = um?.currentDose ?? 0;
         resolvedUnit = um?.doseUnit ?? doseUnit;
       }
+      const steps = normalizeSteps(titrationSteps);
 
       const schedule: (typeof injections.$inferInsert)[] = [];
       const [hour, minute] = (injectionTime || '09:00').split(':').map(Number);
-      let current = new Date(startDate);
-      current.setHours(hour, minute, 0, 0);
+      const start = new Date(startDate);
+      start.setHours(hour, minute, 0, 0);
+      let current = new Date(start);
       
       const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
       // Protege contra laços infinitos em configs malformadas.
       let guard = 0;
+
+      const push = (when: Date) => {
+        const at = when.getTime();
+        schedule.push({
+          id: `inj_${at}_${schedule.length}`,
+          userMedicationId,
+          scheduledAt: at,
+          dose: steps.length ? doseAtTime(steps, start.getTime(), at, resolvedDose) : resolvedDose,
+          doseUnit: resolvedUnit,
+          status: 'pending',
+        });
+      };
       
-      while (current <= end && guard++ < 400) {
+      while (current <= end && guard++ < 800) {
         if (frequency === 'weekly') {
           if (injectionDay !== undefined && current.getDay() !== injectionDay) {
             current.setDate(current.getDate() + 1);
             continue;
           }
-          schedule.push({
-            id: `inj_${current.getTime()}_${guard}`,
-            userMedicationId,
-            scheduledAt: current.getTime(),
-            dose: resolvedDose,
-            doseUnit: resolvedUnit,
-            status: 'pending',
-          });
+          push(current);
           current.setDate(current.getDate() + 7);
         } else if (frequency === 'daily') {
-          schedule.push({
-            id: `inj_${current.getTime()}_${guard}`,
-            userMedicationId,
-            scheduledAt: current.getTime(),
-            dose: resolvedDose,
-            doseUnit: resolvedUnit,
-            status: 'pending',
-          });
+          push(current);
+          current.setDate(current.getDate() + 1);
+        } else if (frequency === 'twice-daily') {
+          // Duas aplicações no mesmo dia, ~6 h apartadas (padrão da bula).
+          push(current);
+          const second = new Date(current);
+          second.setHours(current.getHours() + 6, current.getMinutes(), 0, 0);
+          push(second);
           current.setDate(current.getDate() + 1);
         } else {
           break;

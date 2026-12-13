@@ -23,6 +23,8 @@ export const migrations: string[] = [
     injection_sites TEXT,
     color TEXT DEFAULT '#16a34a',
     icon TEXT DEFAULT '💉',
+    description TEXT,
+    label_source TEXT,
     is_custom INTEGER DEFAULT 0,
     created_at INTEGER ${NOW_DEFAULT},
     updated_at INTEGER ${NOW_DEFAULT}
@@ -127,4 +129,9 @@ export const migrations: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_weight_measured ON weight_entries(measured_at);`,
   `CREATE INDEX IF NOT EXISTS idx_reminders_trigger ON reminders(trigger_at);`,
   `CREATE INDEX IF NOT EXISTS idx_reminders_enabled ON reminders(is_enabled);`,
+
+  // Migration 002: campos de rastreabilidade de dose (banco já existente)
+  // O runner ignora "duplicate column name", então rodar de novo é inofensivo.
+  `ALTER TABLE medications ADD COLUMN description TEXT;`,
+  `ALTER TABLE medications ADD COLUMN label_source TEXT;`,
 ];

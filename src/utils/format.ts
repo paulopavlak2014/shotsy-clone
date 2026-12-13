@@ -86,6 +86,39 @@ export function parseJson<T>(value: string | null | undefined, fallback: T): T {
   }
 }
 
+/** Frequência em português, incluindo os casos que não são semanais/diárias. */
+export function frequencyLabel(frequency: string | null | undefined): string {
+  switch (frequency) {
+    case 'weekly':
+      return 'Semanal';
+    case 'daily':
+      return 'Diária';
+    case 'twice-daily':
+      return '2× ao dia';
+    case 'custom':
+      return 'Personalizada';
+    default:
+      return frequency ? String(frequency) : '—';
+  }
+}
+
+/**
+ * Rótulo de uma etapa de titulação.
+ * Injetáveis de dose semanal titulam por semana; comprimidos titulam a cada 30 dias.
+ */
+export function titrationStepLabel(step: { week?: number; day?: number }): string {
+  if (step.day != null) return `Dia ${step.day}`;
+  if (step.week != null) return `Semana ${step.week}`;
+  return 'Etapa';
+}
+
+/** Dose no padrão brasileiro: 2.5 -> "2,5". */
+export function formatDose(value: number | null | undefined, unit?: string | null): string {
+  if (value == null || Number.isNaN(Number(value))) return '—';
+  const text = String(value).replace('.', ',');
+  return unit ? `${text} ${unit}` : text;
+}
+
 export function debounce<T extends (...args: any[]) => any>(fn: T, ms: number): T {
   let timeoutId: ReturnType<typeof setTimeout>;
   return ((...args: any[]) => {

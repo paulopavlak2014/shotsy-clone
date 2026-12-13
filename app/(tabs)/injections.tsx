@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TextInput, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useInjections, useUpcomingInjections, useCreateInjection, useUpdateInjection, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -60,7 +60,7 @@ export default function InjectionsScreen() {
 
   const handleAdminister = async (inj: typeof injections[0]) => {
     if (!formData.dose) {
-      Alert.alert('Erro', 'Informe a dose');
+      AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
     await administerInjection.mutateAsync({
@@ -74,7 +74,7 @@ export default function InjectionsScreen() {
   };
 
   const handleSkip = async (inj: typeof injections[0]) => {
-    Alert.alert('Pular injeção', 'Tem certeza?', [
+    AppAlert.alert('Pular injeção', 'Tem certeza?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Pular', onPress: () => skipInjection.mutate(inj.id), style: 'destructive' },
     ]);
@@ -91,7 +91,7 @@ export default function InjectionsScreen() {
       injectionTime: scheduleData.injectionTime,
     });
     setShowScheduleModal(false);
-    Alert.alert('Sucesso', 'Agendamento criado!');
+    AppAlert.alert('Sucesso', 'Agendamento criado!');
   };
 
   const resetForm = () => {
@@ -424,8 +424,8 @@ const styles = themed({
   historyDose: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   historyMeta: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   historyNotes: { fontSize: 12, color: '#71717a', marginTop: 8, fontStyle: 'italic' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, maxHeight: '85%', width: '100%' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, maxHeight: '85%', width: '100%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },

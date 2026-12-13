@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, StatCard, ChartCard, ScreenHeader } from '@/components/ui';
+import { Card, StatCard, ChartCard, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatNumber, formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -31,7 +31,7 @@ export default function AdminDashboard() {
         router.replace('/admin');
       }
     } catch (e) {
-      Alert.alert('Erro', 'Não foi possível carregar estatísticas');
+      AppAlert.alert('Erro', 'Não foi possível carregar estatísticas');
     } finally {
       setLoading(false);
       setRefreshing(false);

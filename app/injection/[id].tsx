@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useUpdateInjection, useAdministerInjection, useSkipInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -73,7 +73,7 @@ export default function InjectionDetailScreen() {
         });
       }
     } else {
-      Alert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
+      AppAlert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
         { text: 'OK', onPress: () => router.replace('/injections') },
       ]);
     }
@@ -91,7 +91,7 @@ export default function InjectionDetailScreen() {
 
   const handleAdminister = async () => {
     if (!formData.dose) {
-      Alert.alert('Erro', 'Informe a dose');
+      AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
     await administerInjection.mutateAsync({
@@ -104,14 +104,14 @@ export default function InjectionDetailScreen() {
   };
 
   const handleSkip = () => {
-    Alert.alert('Pular injeção', 'Confirmar?', [
+    AppAlert.alert('Pular injeção', 'Confirmar?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Pular', onPress: () => skipInjection.mutate(injection.id), style: 'destructive' },
     ]);
   };
 
   const handleDelete = () => {
-    Alert.alert('Excluir', 'Remover esta injeção permanentemente?', [
+    AppAlert.alert('Excluir', 'Remover esta injeção permanentemente?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: async () => {
         await deleteInjection.mutateAsync(injection.id);
@@ -137,7 +137,7 @@ export default function InjectionDetailScreen() {
   };
 
   const handleSEResolve = (se: typeof sideEffects[0]) => {
-    Alert.alert('Resolver', `Marcar "${se.name}" como resolvido?`, [
+    AppAlert.alert('Resolver', `Marcar "${se.name}" como resolvido?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Resolver', style: 'destructive' },
     ]);
@@ -245,7 +245,7 @@ export default function InjectionDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Ações</Text>
           <View style={styles.grid}>
-            <Button variant="outline" onPress={() => Alert.alert('Editar', 'Funcionalidade em desenvolvimento')} style={styles.actionBtn}>
+            <Button variant="outline" onPress={() => AppAlert.alert('Editar', 'Funcionalidade em desenvolvimento')} style={styles.actionBtn}>
               <Ionicons name="create-outline" size={18} color="#3b82f6" />
               <Text> Editar</Text>
             </Button>
@@ -493,8 +493,8 @@ const styles = themed({
   seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
   seActions: { flexDirection: 'row', gap: 8 },
   seResolved: { fontSize: 12, color: '#16a34a', fontWeight: '600', marginTop: 8 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },

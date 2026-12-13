@@ -3,27 +3,31 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { Providers } from '@/providers';
 import { ThemeProvider, useTheme } from '@/theme';
+import { DialogHost, WebShell } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 
 function AppShell() {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
 
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: isDark ? '#0f1216' : '#fafafa' },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="injection/[id]" />
-        <Stack.Screen name="dose-planner" />
-        <Stack.Screen name="injection-sites" />
-        <Stack.Screen name="admin" />
-      </Stack>
+      <WebShell>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="injection/[id]" />
+          <Stack.Screen name="dose-planner" />
+          <Stack.Screen name="injection-sites" />
+          <Stack.Screen name="admin" />
+        </Stack>
+      </WebShell>
+      <DialogHost />
     </>
   );
 }

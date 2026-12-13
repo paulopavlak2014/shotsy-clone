@@ -46,15 +46,47 @@ class SqlJsStatement {
     return stmt;
   }
 
-  all(...params: any[]): any[] {
-    const stmt = this.exec(params);
+  /**
+   * Linhas como arrays posicionais.
+   *
+   * Importante: `getAsObject()` devolve um objeto keyed por nome de coluna e,
+   * em qualquer JOIN, `user_medications.id` e `medications.id` colidem — o
+   * segundo sobrescreve o primeiro e o app passava o id do catálogo no lugar do
+   * id do tratamento (delete/update não achavam a linha). `step()` + `get()`
+   * devolve os valores por índice, preservando nomes repetidos.
+   */
+  private rows(params: any[]): any[][] {
+    const stmt = this.client.prepare(this.sqlText);
     try {
-      const rows: any[] = [];
-      while (stmt.step()) rows.push(stmt.getAsObject());
-      return rows;
+      if (params.length) stmt.bind(params);
+      const out: any[][] = [];
+      while (stmt.step()) out.push(stmt.get());
+      return out;
     } finally {
       stmt.free();
     }
+  }
+
+  private row(params: any[]): any[] | undefined {
+    const all = this.rows(params);
+    return all.length ? all[0] : undefined;
+  }
+
+  all(...params: any[]): any[] {
+    const stmt = this.exec(params);
+    let names: string[];
+    try {
+      names = stmt.getColumnNames();
+    } finally {
+      stmt.free();
+    }
+    return this.rows(params).map((values) => {
+      const obj: Record<string, any> = {};
+      names.forEach((n, i) => {
+        obj[n] = values[i];
+      });
+      return obj;
+    });
   }
 
   get(...params: any[]): any {
@@ -78,7 +110,8 @@ class SqlJsStatement {
       } catch {
         // ignora
       }
-      return { changes: this.client.getRowsModified(), lastInsertRowid };
+      const changes = this.client.getRowsModified();
+      return { changes, lastInsertRowid };
     } finally {
       stmt.free();
     }
@@ -86,36 +119,15 @@ class SqlJsStatement {
 
   // Drizzle usa .raw() quando há campos mapeados (linhas como arrays)
   raw() {
-    const client = this.client;
-    const sqlText = this.sqlText;
-    const toArray = (params: any[]): any[] => {
-      const stmt = client.prepare(sqlText);
-      if (params.length) stmt.bind(params);
-      try {
-        const names: string[] = stmt.getColumnNames();
-        const rows: any[] = [];
-        while (stmt.step()) {
-          const obj = stmt.getAsObject();
-          rows.push(names.map((n) => obj[n]));
-        }
-        return rows;
-      } finally {
-        stmt.free();
-      }
-    };
-    const toArrayRow = (params: any[]): any => {
-      const rows = toArray(params);
-      return rows.length ? rows[0] : undefined;
-    };
+    const self = this;
     return {
-      all: (...params: any[]) => toArray(params),
-      get: (...params: any[]) => toArrayRow(params),
+      all: (...params: any[]) => self.rows(params),
+      get: (...params: any[]) => self.row(params),
       run: (...params: any[]) => {
-        const stmt = client.prepare(sqlText);
-        if (params.length) stmt.bind(params);
+        const stmt = self.exec(params);
         try {
           stmt.step();
-          return { changes: client.getRowsModified(), lastInsertRowid: 0 };
+          return { changes: self.client.getRowsModified(), lastInsertRowid: 0 };
         } finally {
           stmt.free();
         }
@@ -263,7 +275,12 @@ export async function initDatabase(): Promise<void> {
 
   // Cria as tabelas se não existirem (idempotente)
   for (const migration of migrations) {
-    sqliteDb.exec(migration);
+    try {
+      sqliteDb.exec(migration);
+    } catch (error) {
+      // ALTER TABLE repetida em banco já migrado: ignora apenas esse caso
+      if (!/duplicate column name/i.test(String((error as any)?.message ?? error))) throw error;
+    }
   }
 
   const client = new SqlJsClient(sqliteDb);
@@ -281,7 +298,11 @@ export function runMigrations() {
     throw new Error('[web] runMigrations chamado antes do initDatabase()');
   }
   for (const migration of migrations) {
-    sqliteDb.exec(migration);
+    try {
+      sqliteDb.exec(migration);
+    } catch (error) {
+      if (!/duplicate column name/i.test(String((error as any)?.message ?? error))) throw error;
+    }
   }
   seedDefaultMedications(realDb);
   saveToLocalStorage();

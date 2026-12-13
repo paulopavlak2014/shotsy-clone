@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, AppAlert } from '@/components/ui';
 import { formatDate, formatNumber } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -38,7 +38,7 @@ export default function ProgressScreen() {
 
   const handleSave = async () => {
     if (!formData.weight) {
-      Alert.alert('Erro', 'Informe o peso');
+      AppAlert.alert('Erro', 'Informe o peso');
       return;
     }
     
@@ -70,7 +70,7 @@ export default function ProgressScreen() {
   };
 
   const handleDelete = (entry: typeof entries[0]) => {
-    Alert.alert('Excluir', `Excluir registro de ${entry.weight} kg?`, [
+    AppAlert.alert('Excluir', `Excluir registro de ${entry.weight} kg?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: () => deleteEntry.mutate(entry.id), style: 'destructive' },
     ]);
@@ -245,12 +245,12 @@ export default function ProgressScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Relatórios</Text>
         <View style={styles.grid}>
-          <Card onPress={() => Alert.alert('Exportar', 'Funcionalidade de PDF será implementada')} style={styles.actionCard}>
+          <Card onPress={() => AppAlert.alert('Exportar', 'Funcionalidade de PDF será implementada')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>📄</Text>
             <Text style={styles.actionTitle}>Exportar PDF</Text>
             <Text style={styles.actionDesc}>Para levar ao médico</Text>
           </Card>
-          <Card onPress={() => Alert.alert('Exportar', 'Funcionalidade CSV será implementada')} style={styles.actionCard}>
+          <Card onPress={() => AppAlert.alert('Exportar', 'Funcionalidade CSV será implementada')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>📊</Text>
             <Text style={styles.actionTitle}>Exportar CSV</Text>
             <Text style={styles.actionDesc}>Para planilhas</Text>
@@ -385,8 +385,8 @@ const styles = themed({
   actionTitle: { fontSize: 14, fontWeight: '600', color: '#18181b', textAlign: 'center' },
   actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   formRow: { flexDirection: 'row', gap: 12 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },

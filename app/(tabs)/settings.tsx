@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge } from '@/components/ui';
-import { formatDate, generateId, parseJson } from '@/utils/format';
+import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
+import { formatDate, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
 import {
   useActiveMedication,
   useUserMedications,
@@ -43,6 +43,7 @@ import { themed, useTheme } from '@/theme';
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal', icon: '📅' },
   { value: 'daily', label: 'Diária', icon: '☀️' },
+  { value: 'twice-daily', label: '2× ao dia', icon: '🕐' },
 ];
 
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -177,11 +178,11 @@ export default function SettingsScreen() {
   const handleTreatmentSave = async () => {
     const dose = parseFloat(String(treatmentForm.currentDose).replace(',', '.'));
     if (!treatmentForm.medicationId) {
-      Alert.alert('Campo obrigatório', 'Escolha um medicamento.');
+      AppAlert.alert('Campo obrigatório', 'Escolha um medicamento.');
       return;
     }
     if (!Number.isFinite(dose) || dose <= 0) {
-      Alert.alert('Campo obrigatório', 'Informe uma dose válida maior que zero.');
+      AppAlert.alert('Campo obrigatório', 'Informe uma dose válida maior que zero.');
       return;
     }
 
@@ -200,23 +201,23 @@ export default function SettingsScreen() {
     try {
       if (editingTreatment) {
         await updateUserMed.mutateAsync({ id: editingTreatment.id, data: payload });
-        Alert.alert('Tudo certo', 'Tratamento atualizado.');
+        AppAlert.alert('Tudo certo', 'Tratamento atualizado.');
       } else {
         await createUserMed.mutateAsync({
           id: generateId(),
           isActive: true,
           ...payload,
         });
-        Alert.alert('Tudo certo', 'Medicamento adicionado ao seu tratamento.');
+        AppAlert.alert('Tudo certo', 'Medicamento adicionado ao seu tratamento.');
       }
       closeTreatment();
     } catch (error) {
-      Alert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
     }
   };
 
   const confirmDeleteTreatment = (med: UserMedicationWithInfo) => {
-    Alert.alert(
+    AppAlert.alert(
       'Excluir tratamento',
       `Remover "${med.name}" e todo o histórico dele (injeções, efeitos e lembretes)?\n\nEssa ação não pode ser desfeita.`,
       [
@@ -228,7 +229,7 @@ export default function SettingsScreen() {
             try {
               await deleteUserMed.mutateAsync(med.id);
             } catch (error) {
-              Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
+              AppAlert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
             }
           },
         },
@@ -238,7 +239,7 @@ export default function SettingsScreen() {
 
   const toggleTreatmentActive = (med: UserMedicationWithInfo) => {
     if (med.isActive) {
-      Alert.alert('Encerrar tratamento', `Encerrar o tratamento com ${med.name}? O histórico será mantido.`, [
+      AppAlert.alert('Encerrar tratamento', `Encerrar o tratamento com ${med.name}? O histórico será mantido.`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Encerrar', onPress: () => deactivateUserMed.mutate(med.id) },
       ]);
@@ -283,11 +284,11 @@ export default function SettingsScreen() {
   const handleCatalogSave = async () => {
     const name = catalogForm.name.trim();
     if (!name) {
-      Alert.alert('Campo obrigatório', 'Informe o nome do medicamento.');
+      AppAlert.alert('Campo obrigatório', 'Informe o nome do medicamento.');
       return;
     }
     if (!catalogForm.activeIngredient.trim()) {
-      Alert.alert('Campo obrigatório', 'Informe o princípio ativo.');
+      AppAlert.alert('Campo obrigatório', 'Informe o princípio ativo.');
       return;
     }
 
@@ -311,32 +312,32 @@ export default function SettingsScreen() {
     try {
       if (editingCatalog) {
         await updateMed.mutateAsync({ id: editingCatalog.id, data: payload });
-        Alert.alert('Tudo certo', 'Medicamento atualizado.');
+        AppAlert.alert('Tudo certo', 'Medicamento atualizado.');
       } else {
         await createMed.mutateAsync({
           id: `med_${generateId()}`,
           isCustom: true,
           ...payload,
         });
-        Alert.alert('Tudo certo', `"${name}" foi adicionado à sua lista de medicamentos.`);
+        AppAlert.alert('Tudo certo', `"${name}" foi adicionado à sua lista de medicamentos.`);
       }
       closeCatalog();
     } catch (error) {
-      Alert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
     }
   };
 
   const confirmDeleteCatalog = (med: (typeof allMeds)[number]) => {
     const inUse = userMeds.some((u) => u.medicationId === med.id);
     if (inUse) {
-      Alert.alert(
+      AppAlert.alert(
         'Medicamento em uso',
         `"${med.name}" está vinculado a um tratamento. Remova o tratamento antes de excluí-lo.`
       );
       return;
     }
 
-    Alert.alert('Excluir medicamento', `Remover "${med.name}" da sua lista de medicamentos?`, [
+    AppAlert.alert('Excluir medicamento', `Remover "${med.name}" da sua lista de medicamentos?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',
@@ -345,7 +346,7 @@ export default function SettingsScreen() {
           try {
             await deleteMed.mutateAsync(med.id);
           } catch (error) {
-            Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
+            AppAlert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
           }
         },
       },
@@ -399,16 +400,16 @@ export default function SettingsScreen() {
         await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Exportar Backup' });
       }
       setExportVisible(false);
-      Alert.alert('Sucesso', 'Backup exportado.');
+      AppAlert.alert('Sucesso', 'Backup exportado.');
     } catch {
-      Alert.alert('Erro', 'Falha ao exportar o backup.');
+      AppAlert.alert('Erro', 'Falha ao exportar o backup.');
     }
   };
 
   const handleImport = async () => {
     const text = importText.trim();
     if (!text) {
-      Alert.alert('Vazio', 'Cole o conteúdo do backup JSON para importar.');
+      AppAlert.alert('Vazio', 'Cole o conteúdo do backup JSON para importar.');
       return;
     }
 
@@ -462,14 +463,14 @@ export default function SettingsScreen() {
 
       setImportVisible(false);
       setImportText('');
-      Alert.alert('Importação concluída', `${created} registro(s) importado(s).`);
+      AppAlert.alert('Importação concluída', `${created} registro(s) importado(s).`);
     } catch {
-      Alert.alert('Erro', 'JSON inválido. Verifique o conteúdo e tente novamente.');
+      AppAlert.alert('Erro', 'JSON inválido. Verifique o conteúdo e tente novamente.');
     }
   };
 
   const handleReset = () => {
-    Alert.alert('Resetar app', 'Isso apagará TODOS os dados (medicamentos, injeções, efeitos e pesos). Confirmar?', [
+    AppAlert.alert('Resetar app', 'Isso apagará TODOS os dados (medicamentos, injeções, efeitos e pesos). Confirmar?', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Apagar tudo',
@@ -477,9 +478,9 @@ export default function SettingsScreen() {
         onPress: async () => {
           try {
             await resetApp.mutateAsync();
-            Alert.alert('Concluído', 'Todos os dados foram apagados.');
+            AppAlert.alert('Concluído', 'Todos os dados foram apagados.');
           } catch {
-            Alert.alert('Erro', 'Não foi possível resetar o app.');
+            AppAlert.alert('Erro', 'Não foi possível resetar o app.');
           }
         },
       },
@@ -544,8 +545,8 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.sectionHint}>
           {customMeds.length > 0
-            ? 'Você pode editar ou excluir os medicamentos criados por você.'
-            : 'Crie medicamentos personalizados além dos padrões (Ozempic, Wegovy, Mounjaro, Zepbound).'}
+            ? 'Você pode editar ou excluir os medicamentos que você criou. Os padrões têm a dose conferida na bula.'
+            : 'Catálogo com 10 terapias GLP-1 de uso comum. Doses, unidades e titulações transcritas das bulas da FDA — cada item mostra a revisão usada.'}
         </Text>
 
         <Card style={styles.catalogCard}>
@@ -558,18 +559,30 @@ export default function SettingsScreen() {
                 <Text style={styles.medIconText}>{med.icon ?? '💉'}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <Text style={styles.catalogName}>{med.name}</Text>
+                  <Badge variant={med.form === 'oral' ? 'info' : 'success'} size="small">
+                    {med.form === 'oral' ? 'Oral' : 'Injetável'}
+                  </Badge>
+                  <Badge variant="default" size="small">{frequencyLabel(med.frequency)}</Badge>
                   {med.isCustom ? (
-                    <Badge variant="info" size="small">Personalizado</Badge>
+                    <Badge variant="warning" size="small">Personalizado</Badge>
                   ) : (
                     <Badge variant="default" size="small">Padrão</Badge>
                   )}
                 </View>
                 <Text style={styles.catalogDetail}>
                   {med.activeIngredient} • {med.concentration}
-                  {med.defaultDose ? ` • ${med.defaultDose} ${med.doseUnit ?? 'mg'}` : ''}
                 </Text>
+                <Text style={styles.catalogDetail}>
+                  {med.defaultDose ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
+                  {med.maxDose ? ` • Máximo ${formatDose(med.maxDose, med.doseUnit)}` : ''}
+                </Text>
+                {med.labelSource ? (
+                  <Text style={styles.catalogSource}>
+                    <Ionicons name="book-outline" size={11} color="#71717a" /> {med.labelSource}
+                  </Text>
+                ) : null}
               </View>
               <View style={styles.medActions}>
                 <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} label={`Editar ${med.name}`} />
@@ -578,6 +591,10 @@ export default function SettingsScreen() {
             </View>
           ))}
         </Card>
+        <Text style={styles.catalogSource}>
+          Referência de dose, não prescrição. Siga sempre a receita do seu médico — as bulas citadas
+          são da FDA e as apresentações podem variar no Brasil.
+        </Text>
       </View>
 
       {/* Lembretes */}
@@ -887,7 +904,7 @@ function TreatmentCard({
   onDelete: () => void;
   onToggle: () => void;
 }) {
-  const steps = parseJson<{ week: number; dose: number }[]>(med.titrationSchedule, []);
+  const steps = parseJson<{ week?: number; day?: number; dose: number }[]>(med.titrationSchedule, []);
   const currentStep = med.titrationStep ?? 0;
 
   return (
@@ -906,7 +923,8 @@ function TreatmentCard({
             )}
           </View>
           <Text style={styles.medDetail}>
-            {med.currentDose} {med.doseUnit} • {med.frequency === 'weekly' ? 'Semanal' : 'Diário'}
+            {formatDose(med.currentDose, med.doseUnit)} • {frequencyLabel(med.frequency)}
+            {med.form === 'oral' ? ' • comprimido' : ''}
           </Text>
           <Text style={styles.medDetail}>Iniciado em {formatDate(med.startDate)}</Text>
         </View>
@@ -939,10 +957,8 @@ function TreatmentCard({
                     <Text style={styles.titrationStepNumText}>{idx + 1}</Text>
                   </View>
                   <View>
-                    <Text style={styles.titrationWeek}>Semana {step.week}</Text>
-                    <Text style={styles.titrationDose}>
-                      {step.dose} {med.doseUnit}
-                    </Text>
+                    <Text style={styles.titrationWeek}>{titrationStepLabel(step)}</Text>
+                    <Text style={styles.titrationDose}>{formatDose(step.dose, med.doseUnit)}</Text>
                   </View>
                 </View>
               ))}
@@ -998,8 +1014,15 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                   <View style={{ flex: 1 }}>
                     <Text style={styles.medOptionName}>{med.name}</Text>
                     <Text style={styles.medOptionDetail}>
-                      {med.activeIngredient} • {med.concentration}
+                      {med.activeIngredient} • {frequencyLabel(med.frequency)}
                     </Text>
+                    <Text style={styles.medOptionDetail}>
+                      {med.defaultDose != null ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
+                      {med.maxDose != null ? ` • máx. ${formatDose(med.maxDose, med.doseUnit)}` : ''}
+                    </Text>
+                    {med.concentration ? (
+                      <Text style={styles.medOptionHint}>{med.concentration}</Text>
+                    ) : null}
                   </View>
                   {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={20} color="#16a34a" />}
                 </TouchableOpacity>
@@ -1295,6 +1318,7 @@ const styles = themed({
   catalogRowLast: { borderBottomWidth: 0 },
   catalogName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
   catalogDetail: { fontSize: 12, color: '#71717a', marginTop: 2 },
+  catalogSource: { fontSize: 10.5, color: '#8b8b93', marginTop: 4, fontStyle: 'italic' },
 
   // Configurações genéricas
   settingsCard: { padding: 0 },
@@ -1325,8 +1349,8 @@ const styles = themed({
   footerText: { fontSize: 12, color: '#a1a1aa' },
 
   // Modais
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '90%', overflow: 'hidden' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '90%', overflow: 'hidden', maxWidth: 520, },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1362,6 +1386,7 @@ const styles = themed({
   medOptionIconText: { fontSize: 18 },
   medOptionName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
   medOptionDetail: { fontSize: 12, color: '#71717a' },
+  medOptionHint: { fontSize: 11, color: '#8b8b93', marginTop: 2 },
 
   formRow: { flexDirection: 'row', gap: 12 },
   freqOptions: { flexDirection: 'row', gap: 8 },
