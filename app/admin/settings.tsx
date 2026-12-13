@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Switch } from 'react-native';
+import { View, Text, ScrollView, Switch } from 'react-native';
 import { Card, Button, Input, ScreenHeader, AppAlert } from '@/components/ui';
 import { themed, useTheme } from '@/theme';
 

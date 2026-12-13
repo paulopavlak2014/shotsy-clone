@@ -1,42 +1,21 @@
 @echo off
 chcp 65001 >nul
-title Shotsy Clone - Deploy VPS
-
 echo ============================================
 echo  Shotsy Clone - Deploy VPS
 echo ============================================
 echo.
 
-set VPS_IP=179.188.57.50
-set VPS_USER=root
-set ADMIN_PASS=MudeEstaSenha123!
+if "%VPS_HOST%"=="" set VPS_HOST=179.188.57.50
+if "%VPS_USER%"=="" set VPS_USER=root
 
-echo VPS: %VPS_IP%
+echo VPS: %VPS_HOST%
 echo Usuario: %VPS_USER%
 echo.
-echo Digite a senha da VPS quando solicitado: P@vlak2009
+echo A senha sera pedida pelo SSH (nenhuma senha fica neste arquivo).
 echo.
 
-ssh %VPS_USER%@%VPS_IP% "cd /root && git clone https://github.com/paulopavlak2014/shotsy-clone.git 2>/dev/null || (cd shotsy-clone && git pull) && cd shotsy-clone && bash deploy-vps.sh"
-
-if errorlevel 1 (
-    echo.
-    echo ERRO: Deploy falhou.
-    pause
-    exit /b 1
-)
+ssh %VPS_USER%@%VPS_HOST% "cd /root/shotsy-clone 2>/dev/null || { cd /root && git clone https://github.com/paulopavlak2014/shotsy-clone.git shotsy-clone && cd shotsy-clone; }; git fetch origin && git reset --hard origin/master; chmod +x deploy-vps.sh; bash deploy-vps.sh"
 
 echo.
-echo ============================================
-echo  DEPLOY CONCLUIDO!
-echo ============================================
-echo.
-echo Acessos:
-echo   App:      http://%VPS_IP%
-echo   Admin:    http://%VPS_IP%/admin
-echo   Senha:    %ADMIN_PASS%
-echo   Health:   http://%VPS_IP%/api/health
-echo.
-echo Credenciais salvas na VPS: /root/shotsy-credentials.txt
-echo.
+echo Concluido. Senha do admin: variavel ADMIN_PASSWORD no .env da VPS.
 pause

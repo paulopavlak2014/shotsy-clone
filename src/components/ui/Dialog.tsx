@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, AccessibilityInfo } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Modal, View, Text, TouchableOpacity, ScrollView, Platform, AccessibilityInfo } from 'react-native';
 import { themed } from '@/theme';
 
 /**

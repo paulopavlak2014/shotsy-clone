@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Button, Card, ChartCard, ScreenHeader } from '@/components/ui';
 import { formatNumber } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
@@ -131,7 +131,7 @@ export default function AdminAnalytics() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Funil de Conversão</Text>
         <View style={styles.funnel}>
-          {data.funnel.map((step, i) => (
+          {data.funnel.map((step) => (
             <View key={step.step} style={styles.funnelStep}>
               <View style={[styles.funnelBar, { width: `${step.conversion * 3}%` }]} />
               <View style={styles.funnelInfo}>
@@ -146,7 +146,7 @@ export default function AdminAnalytics() {
       <View style={styles.grid}>
         <Card style={styles.chartCard}>
           <Text style={styles.chartTitle}>Medicamentos Mais Usados</Text>
-          {data.medications.map((med, i) => (
+          {data.medications.map((med) => (
             <View key={med.name} style={styles.medRow}>
               <View style={styles.medColor} />
               <Text style={styles.medName}>{med.name}</Text>
@@ -159,7 +159,7 @@ export default function AdminAnalytics() {
 
         <Card style={styles.chartCard}>
           <Text style={styles.chartTitle}>Efeitos Colaterais Mais Reportados</Text>
-          {data.sideEffects.map((se, i) => (
+          {data.sideEffects.map((se) => (
             <View key={se.name} style={styles.medRow}>
               <View style={[styles.severityDot, { backgroundColor: se.severity === 'high' ? '#ef4444' : se.severity === 'medium' ? '#f97316' : '#22c55e' }]} />
               <Text style={styles.medName}>{se.name}</Text>

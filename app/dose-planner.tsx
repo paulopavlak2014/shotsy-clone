@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate, generateId, formatDose, frequencyLabel, titrationStepLabel } from '@/utils/format';
 import { normalizeSteps, doseAtTime } from '@/utils/dosing';
@@ -22,7 +22,6 @@ export default function DosePlannerScreen() {
   const deleteInjection = useDeleteInjection();
 
   const [selectedMed, setSelectedMed] = useState<typeof userMeds[0] | null>(activeMed || userMeds[0] || null);
-  const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
     startDate: Date.now(),
     endDate: '',
@@ -98,7 +97,6 @@ export default function DosePlannerScreen() {
       doseUnit: selectedMed.doseUnit || 'mg',
       titrationSteps: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [],
     });
-    setShowModal(false);
     AppAlert.alert('Tudo certo', `${previewSchedule.length} doses agendadas.`);
   };
 
@@ -111,12 +109,11 @@ export default function DosePlannerScreen() {
       id: generateId(),
       userMedicationId: selectedMed.id,
       scheduledAt: formData.startDate,
-      dose: parseFloat(formData.dose),
+      dose: parseFloat(String(formData.dose).replace(',', '.')),
       doseUnit: selectedMed.doseUnit,
       status: 'pending',
     });
-    setShowModal(false);
-    AppAlert.alert('Sucesso', 'Injeção única adicionada!');
+    AppAlert.alert('Tudo certo', 'Dose adicionada à agenda.');
   };
 
   if (!selectedMed && userMeds.length === 0) {

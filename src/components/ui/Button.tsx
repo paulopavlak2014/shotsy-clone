@@ -1,4 +1,4 @@
-import { Pressable, Text, StyleSheet, ActivityIndicator, StyleProp, ViewStyle, TextStyle } from 'react-native';
+import { Pressable, Text, ActivityIndicator, StyleProp, ViewStyle, TextStyle } from 'react-native';
 import { themed } from '@/theme';
 
 type Variant = 'primary' | 'outline' | 'destructive' | 'ghost';

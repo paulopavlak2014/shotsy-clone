@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { injections, userMedications, eq, and, desc, asc, sql, gte } from '@/db/schema';
-import { formatDate } from '@/utils/format';
+
 import { doseAtTime, normalizeSteps, TitrationStep } from '@/utils/dosing';
 
 export function useInjections(userMedicationId?: string) {
@@ -106,7 +106,7 @@ export function useUpdateInjection() {
     mutationFn: async ({ id, data }: { id: string; data: Partial<typeof injections.$inferInsert> }) => {
       return db.update(injections).set({ ...data, updatedAt: Date.now() }).where(eq(injections.id, id)).run();
     },
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
     },
   });

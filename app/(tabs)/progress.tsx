@@ -1,24 +1,86 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, AppAlert } from '@/components/ui';
-import { formatDate, formatNumber } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry } from '@/hooks';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Card, Button, Input, StatCard, Badge, WeightChart, AppAlert } from '@/components/ui';
+import { formatDate, formatDose } from '@/utils/format';
+import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections } from '@/hooks';
+import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { themed, useTheme } from '@/theme';
 
 export default function ProgressScreen() {
   useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
-  const router = useRouter();
   const { data: entries = [] } = useWeightEntries();
   const { data: latestWeight } = useLatestWeight();
   const { data: stats } = useWeightStats();
+  const { data: activeMed } = useActiveMedication();
+  const { data: injections = [] } = useInjections(activeMed?.id);
   const createEntry = useCreateWeightEntry();
   const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
+
+  const [exporting, setExporting] = useState(false);
+
+  const reportData = () => ({
+    title: 'Relatório de Progresso',
+    subtitle: [activeMed?.name, activeMed?.currentDose ? `${activeMed.currentDose} ${activeMed.doseUnit}` : null]
+      .filter(Boolean)
+      .join(' • ') || 'Shotsy — acompanhamento GLP-1',
+    sections: [
+      {
+        title: 'Peso e composição corporal',
+        columns: ['Data', 'Peso (kg)', 'IMC', '% Gordura', 'Massa muscular (kg)', 'Observações'],
+        rows: [...entries]
+          .sort((a, b) => a.measuredAt - b.measuredAt)
+          .map((e) => [
+            dateOnly(e.measuredAt),
+            e.weight,
+            e.bmi ?? '—',
+            e.bodyFat ?? '—',
+            e.muscleMass ?? '—',
+            e.notes ?? '',
+          ]),
+      },
+      {
+        title: 'Doses aplicadas',
+        columns: ['Data', 'Dose', 'Local', 'Status', 'Observações'],
+        rows: injections
+          .filter((i) => i.status !== 'pending')
+          .sort((a, b) => (a.administeredAt ?? a.scheduledAt) - (b.administeredAt ?? b.scheduledAt))
+          .map((i) => [
+            dateOnly(i.administeredAt ?? i.scheduledAt),
+            `${i.dose} ${i.doseUnit}`,
+            i.site ?? '—',
+            i.status === 'administered' ? 'Aplicada' : i.status === 'skipped' ? 'Pulada' : 'Perdida',
+            i.notes ?? '',
+          ]),
+      },
+    ],
+  });
+
+  const handleExportPdf = async () => {
+    setExporting(true);
+    try {
+      await exportReportPdf(reportData());
+    } catch (error) {
+      AppAlert.alert('Não foi possível exportar', error instanceof Error ? error.message : 'Tente novamente.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      await exportReportCsv(reportData());
+    } catch (error) {
+      AppAlert.alert('Não foi possível exportar', error instanceof Error ? error.message : 'Tente novamente.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const [showModal, setShowModal] = useState(false);
   const [editingEntry, setEditingEntry] = useState<typeof entries[0] | null>(null);
@@ -70,7 +132,7 @@ export default function ProgressScreen() {
   };
 
   const handleDelete = (entry: typeof entries[0]) => {
-    AppAlert.alert('Excluir', `Excluir registro de ${entry.weight} kg?`, [
+    AppAlert.alert('Excluir', `Excluir registro de ${formatDose(entry.weight, 'kg')}?`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: () => deleteEntry.mutate(entry.id), style: 'destructive' },
     ]);
@@ -114,7 +176,7 @@ export default function ProgressScreen() {
         <View style={styles.grid}>
           <StatCard
             title="Peso Atual"
-            value={latestWeight ? `${latestWeight.weight} kg` : '—'}
+            value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
             delta={weekChange}
             deltaLabel="vs 7 dias"
             deltaColor={weekChange < 0 ? '#16a34a' : weekChange > 0 ? '#ef4444' : '#71717a'}
@@ -129,7 +191,7 @@ export default function ProgressScreen() {
           />
           <StatCard
             title="Total Perdido"
-            value={stats?.totalLost ? `${stats.totalLost} kg` : '—'}
+            value={stats?.totalLost ? formatDose(stats.totalLost, 'kg') : '—'}
             delta={stats?.totalLostPercent}
             deltaLabel="% do inicial"
             icon="📉"
@@ -149,17 +211,7 @@ export default function ProgressScreen() {
         <Text style={styles.sectionTitle}>Evolução do Peso</Text>
         <Card style={styles.chartCard}>
           {stats && stats.trend.length > 1 ? (
-            <View style={styles.chartWrapper}>
-              <Text style={styles.chartPlaceholder}>📈 Gráfico de Linha (Victory Native)</Text>
-              <Text style={styles.chartDesc}>
-                {stats.trend.length} pontos • {stats.trend[0] ? formatDate(stats.trend[0].date) : ''} a {formatDate(stats.trend[stats.trend.length - 1].date)}
-              </Text>
-              <View style={styles.miniChart}>
-                {stats.trend.slice(-7).map((point, idx) => (
-                  <View key={idx} style={styles.miniBar} />
-                ))}
-              </View>
-            </View>
+            <WeightChart points={stats.trend.map((p) => ({ date: p.date, weight: p.weight }))} height={150} />
           ) : (
             <View style={styles.emptyChart}>
               <Text style={styles.emptyChartIcon}>📊</Text>
@@ -217,7 +269,7 @@ export default function ProgressScreen() {
                   </View>
                   <View style={styles.entryInfo}>
                     <View style={styles.entryMain}>
-                      <Text style={styles.entryWeight}>{entry.weight} kg</Text>
+                      <Text style={styles.entryWeight}>{formatDose(entry.weight, 'kg')}</Text>
                       {entry.bmi && <Text style={styles.entryBMI}>IMC: {entry.bmi}</Text>}
                     </View>
                     <View style={styles.entryMeta}>
@@ -245,15 +297,15 @@ export default function ProgressScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Relatórios</Text>
         <View style={styles.grid}>
-          <Card onPress={() => AppAlert.alert('Exportar', 'Funcionalidade de PDF será implementada')} style={styles.actionCard}>
+          <Card onPress={handleExportPdf} style={styles.actionCard}>
             <Text style={styles.actionIcon}>📄</Text>
             <Text style={styles.actionTitle}>Exportar PDF</Text>
-            <Text style={styles.actionDesc}>Para levar ao médico</Text>
+            <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para levar ao médico'}</Text>
           </Card>
-          <Card onPress={() => AppAlert.alert('Exportar', 'Funcionalidade CSV será implementada')} style={styles.actionCard}>
+          <Card onPress={handleExportCsv} style={styles.actionCard}>
             <Text style={styles.actionIcon}>📊</Text>
             <Text style={styles.actionTitle}>Exportar CSV</Text>
-            <Text style={styles.actionDesc}>Para planilhas</Text>
+            <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
           </Card>
         </View>
       </View>

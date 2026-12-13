@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db, resetDatabase } from '@/db';
 import { settings, eq } from '@/db/schema';
-import { DEFAULT_SETTINGS, inferSettingType, serializeSetting } from '@/db/defaults';
+import { DEFAULT_SETTINGS } from '@/db/defaults';
 
 export function useSettings() {
   return useQuery({

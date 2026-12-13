@@ -282,6 +282,46 @@ Em **Ajustes** é possível cadastrar, editar e excluir medicamentos por complet
 | Tela da injeção "voltava sozinha" | no primeiro render a lista ainda estava vazia e caía no `else` que chamava `router.back()` | busca direta por id (`useInjection`) com estado de carregamento |
 | **Resetar App** não surtia efeito | o banco era limpo, mas o cache do React Query continuava com os dados | `useResetApp()` limpa o cache e recria catálogo + configurações |
 
+## 🔎 Auditoria técnica (revisão sênior)
+
+Levantamento feito com evidência de execução (navegador + banco + `tsc`), não por inspeção visual.
+
+### Corrigido nesta rodada
+
+| # | Sev. | Achado | Correção |
+| --- | --- | --- | --- |
+| 1 | **Crítico** | `Alert.alert` é no-op no React Native Web: todo botão que pedia confirmação morria em silêncio (excluir, pular, resetar) | `AppAlert` + `<DialogHost/>` multiplataforma; 51 chamadas migradas |
+| 2 | **Crítico** | Adaptador web lia linhas com `getAsObject()`; em JOIN, `medications.id` sobrescrevia `user_medications.id` → delete/update davam `changes=0` | leitura posicional (`step()` + `get()`) |
+| 3 | **Crítico** | Tela de Efeitos Colaterais não tinha botão excluir (handler existia, nunca era chamado) | botão adicionado nas listas ativa e resolvida |
+| 4 | Alto | Deploy `:8081` servia build antigo — nenhuma correção publicada | `deploy-*` agora faz `git reset --hard origin/master` |
+| 5 | Alto | 15 dependências não usadas (nativewind, tailwind, victory, zustand, async-storage…) | removidas; bundle menor |
+| 6 | Alto | 83 imports/variáveis mortos | `tsc --noUnusedLocals` limpo |
+| 7 | Alto | **Senha do servidor em texto claro** em 5 arquivos versionados | lida de `VPS_PASSWORD`/`ADMIN_PASSWORD`; scripts pedem senha ou usam chave SSH |
+| 8 | Alto | Admin exibia zeros fictícios como métricas reais | servidor responde `available:false` + motivo; UI mostra “—” e aviso |
+| 9 | Médio | “Exportar PDF/CSV” eram mensagens “será implementada” | exportação real (`expo-print`/`expo-sharing`; download na web) |
+| 10 | Médio | Interruptores de lembrete não agendavam nada | `expo-notifications` agenda lembrete semanal/diário; estado real na tela |
+| 11 | Médio | Gráfico de peso era o texto “Gráfico de linha (Victory Native)” | gráfico de colunas real, sem dependência |
+| 12 | Médio | Hash SHA-256 com segredo fixo + CORS aberto | scrypt com salt + `timingSafeEqual`; CORS por `ALLOWED_ORIGINS` |
+| 13 | Médio | Duas abas abertas sobrescreviam os dados | aviso único via evento `storage` |
+| 14 | Baixo | `Card` clicável sem papel de botão | `accessibilityRole="button"` |
+| 15 | Baixo | Decimal com ponto (“2.5 mg”, “82.4 kg”) | padrão pt-BR com vírgula |
+| 16 | Baixo | API aceitava corpo de 10 MB e senha default | limite 1 MB; recusa iniciar sem `ADMIN_PASSWORD` |
+
+### Limitações conhecidas (não são bugs)
+
+- **Admin multi-usuário**: o app é local-first (SQLite no aparelho). Sem sincronização na nuvem o servidor não tem métricas de usuários — a tela informa isso em vez de inventar números.
+- **Web**: notificações do sistema e gravação em arquivo não existem; os recursos se adaptam (download/impressão, aviso na tela).
+- **Assinatura do APK**: keystore efêmero no CI; para atualizar por cima, configure os secrets.
+
+### Reproduzir as verificações
+
+```bash
+npm run typecheck                    # 0 erros
+npx tsc --noEmit --noUnusedLocals    # 0 código morto
+npm run build:web                    # bundle web
+npx expo export -p android           # bundle Android
+```
+
 ## 🧪 Testes
 
 ```bash

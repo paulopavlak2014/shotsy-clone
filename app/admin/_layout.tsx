@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { useLocalSearchParams, usePathname, Redirect, Slot } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { themed } from '@/theme';

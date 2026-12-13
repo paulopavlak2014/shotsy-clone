@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';

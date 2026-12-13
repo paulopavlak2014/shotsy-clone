@@ -1,14 +1,4 @@
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  StyleProp,
-  TextStyle,
-  ViewStyle,
-  KeyboardTypeOptions,
-  TextInputProps,
-} from 'react-native';
+import { View, Text, TextInput, StyleProp, TextStyle, ViewStyle, KeyboardTypeOptions, TextInputProps } from 'react-native';
 import { themed } from '@/theme';
 
 type AutoCapitalize = TextInputProps['autoCapitalize'];

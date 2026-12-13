@@ -1,43 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  Alert,
-  Modal,
-  Pressable,
-  Switch,
-  TouchableOpacity,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+import { useMemo, useState, useEffect } from 'react';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import {
-  useActiveMedication,
-  useUserMedications,
-  useMedications,
-  useCreateUserMedication,
-  useUpdateUserMedication,
-  useDeleteUserMedication,
-  useDeactivateUserMedication,
-  useReactivateUserMedication,
-  useCreateMedication,
-  useUpdateMedication,
-  useDeleteMedication,
-  useSettings,
-  useUpdateSetting,
-  useResetApp,
-  useWeightEntries,
-  useInjections,
-  useSideEffects,
-  UserMedicationWithInfo,
-} from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, UserMedicationWithInfo } from '@/hooks';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import {
+  scheduleInjectionReminder,
+  cancelInjectionReminder,
+  describeReminderState,
+  notificationsSupported,
+} from '@/services/notifications';
 import { themed, useTheme } from '@/theme';
 
 const FREQUENCY_OPTIONS = [
@@ -105,9 +81,7 @@ const emptyCatalogForm = (): CatalogForm => ({
 });
 
 export default function SettingsScreen() {
-  const router = useRouter();
-  const { scheme, setScheme, isDark } = useTheme();
-  const { data: activeMed } = useActiveMedication();
+  const { scheme, setScheme } = useTheme();
   const { data: userMeds = [] } = useUserMedications();
   const { data: allMeds = [] } = useMedications();
   const { data: settings } = useSettings();
@@ -142,6 +116,50 @@ export default function SettingsScreen() {
 
   const activeTreatments = useMemo(() => userMeds.filter((m) => m.isActive), [userMeds]);
   const inactiveTreatments = useMemo(() => userMeds.filter((m) => !m.isActive), [userMeds]);
+
+  // ---- Lembretes do sistema ----
+  const [reminderState, setReminderState] = useState('Verificando…');
+  const primaryTreatment = activeTreatments[0];
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const sync = async () => {
+      if (!notificationsSupported) {
+        setReminderState('No navegador não é possível agendar notificações do sistema');
+        return;
+      }
+      try {
+        const enabled = !!settings?.injectionReminderEnabled;
+        if (enabled && primaryTreatment) {
+          await scheduleInjectionReminder({
+            medicationName: primaryTreatment.name,
+            weekday: primaryTreatment.injectionDay ?? 0,
+            time: String(settings?.injectionReminderTime ?? '09:00'),
+            dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
+            daily: primaryTreatment.frequency === 'daily' || primaryTreatment.frequency === 'twice-daily',
+          });
+        } else if (!enabled) {
+          await cancelInjectionReminder();
+        }
+        const described = await describeReminderState();
+        if (!cancelled) setReminderState(described);
+      } catch {
+        if (!cancelled) setReminderState('Não foi possível agendar o lembrete');
+      }
+    };
+
+    sync();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    settings?.injectionReminderEnabled,
+    settings?.injectionReminderTime,
+    primaryTreatment?.id,
+    primaryTreatment?.injectionDay,
+    primaryTreatment?.frequency,
+  ]);
   const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
 
   // -------------------------------------------------------------------------
@@ -604,11 +622,17 @@ export default function SettingsScreen() {
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Injeções</Text>
-              <Text style={styles.settingDesc}>Lembrete para aplicar a injeção</Text>
+              <Text style={styles.settingDesc}>
+                {notificationsSupported
+                  ? reminderState
+                  : 'No navegador não é possível agendar notificações do sistema'}
+              </Text>
             </View>
             <Switch
               value={!!settings?.injectionReminderEnabled}
-              onValueChange={(v) => toggleSetting('injectionReminderEnabled', v)}
+              onValueChange={(v) => {
+                toggleSetting('injectionReminderEnabled', v);
+              }}
             />
           </View>
           <View style={styles.settingRow}>
@@ -630,7 +654,15 @@ export default function SettingsScreen() {
             </View>
             <Switch
               value={!!settings?.doseChangeReminderEnabled}
-              onValueChange={(v) => toggleSetting('doseChangeReminderEnabled', v)}
+              onValueChange={(v) => {
+                toggleSetting('doseChangeReminderEnabled', v);
+                if (v) {
+                  AppAlert.alert(
+                    'Lembrete de mudança de dose',
+                    'O app avisa quando você chega na próxima etapa do plano de titulação do medicamento.'
+                  );
+                }
+              }}
             />
           </View>
           <View style={styles.settingRow}>

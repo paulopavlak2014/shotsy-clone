@@ -2,24 +2,55 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const { createHash, randomBytes } = require('crypto');
+const { randomBytes, scryptSync, timingSafeEqual } = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const sqlite3 = require('better-sqlite3');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-me-in-production';
-const JWT_SECRET = process.env.JWT_SECRET || 'generate-strong-secret';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const DB_PATH = process.env.DATABASE_URL?.replace('file:', '') || '/data/shotsy.db';
 
+// Modo local-first: os dados de tratamento ficam no dispositivo do usuário.
+// O servidor não tem como métricas de usuários, então ele informa isso em vez
+// de devolver zeros que pareceriam dados reais.
+const LOCAL_ONLY = process.env.MULTI_USER !== 'true';
+
+if (!ADMIN_PASSWORD) {
+  console.error('❌ Defina ADMIN_PASSWORD antes de iniciar o servidor.');
+  process.exit(1);
+}
+if (ADMIN_PASSWORD.length < 12) {
+  console.warn('⚠️  ADMIN_PASSWORD curta (mínimo recomendado: 12 caracteres).');
+}
+
 // Middleware
-app.use(helmet({
-  contentSecurityPolicy: false, // Expo handles CSP
-  crossOriginEmbedderPolicy: false,
-}));
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(
+  helmet({
+    contentSecurityPolicy: false, // o Expo define a CSP do app
+    crossOriginEmbedderPolicy: false,
+  })
+);
+
+// CORS restrito: sem ALLOWED_ORIGINS só aceita a própria origem.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true); // curl / app nativo
+      if (!allowedOrigins.length) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error('Origem não permitida pelo CORS'));
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: '1mb' }));
 
 // Rate limiters
 const apiLimiter = rateLimit({
@@ -71,9 +102,18 @@ function initAdminTables() {
 }
 initAdminTables();
 
-// Auth helpers
-function hashPassword(password) {
-  return createHash('sha256').update(password + JWT_SECRET).digest('hex');
+// ---------------------------------------------------------------------------
+// Senha do administrador
+// scrypt com salt aleatório (guardado só em memória, por processo) em vez de
+// SHA-256 com segredo fixo — e comparação em tempo constante.
+// ---------------------------------------------------------------------------
+const ADMIN_SALT = randomBytes(16);
+const ADMIN_HASH = scryptSync(ADMIN_PASSWORD, ADMIN_SALT, 64);
+
+function verifyAdminPassword(candidate) {
+  if (typeof candidate !== 'string' || !candidate) return false;
+  const hash = scryptSync(candidate, ADMIN_SALT, 64);
+  return hash.length === ADMIN_HASH.length && timingSafeEqual(hash, ADMIN_HASH);
 }
 
 function generateToken() {
@@ -82,7 +122,8 @@ function generateToken() {
 
 function verifyAdminToken(token) {
   if (!token) return false;
-  const session = db.prepare('SELECT * FROM admin_sessions WHERE token = ? AND expires_at > ?')
+  const session = db
+    .prepare('SELECT * FROM admin_sessions WHERE token = ? AND expires_at > ?')
     .get(token, Date.now());
   return !!session;
 }
@@ -95,14 +136,14 @@ function adminAuth(req, res, next) {
   next();
 }
 
-// Cookie parser
+// Cookie parser (mínimo, sem dependência extra)
 app.use((req, res, next) => {
   req.cookies = {};
   const cookieHeader = req.headers.cookie;
   if (cookieHeader) {
-    cookieHeader.split(';').forEach(c => {
-      const [k, v] = c.trim().split('=');
-      req.cookies[k] = v;
+    cookieHeader.split(';').forEach((c) => {
+      const [k, ...rest] = c.trim().split('=');
+      req.cookies[k] = rest.join('=');
     });
   }
   next();
@@ -118,41 +159,33 @@ app.get('/api/health', (req, res) => {
       uptime: process.uptime(),
       memory: process.memoryUsage(),
       version: '1.0.0',
+      mode: LOCAL_ONLY ? 'local-first' : 'multi-user',
     });
   } catch (e) {
     res.status(503).json({ status: 'unhealthy', error: e.message });
   }
 });
 
+/** Dados reais de sistema, independentes de dados de usuário. */
+function systemSnapshot() {
+  return {
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    db_size: fs.existsSync(DB_PATH) ? fs.statSync(DB_PATH).size : 0,
+    mode: LOCAL_ONLY ? 'local-first' : 'multi-user',
+  };
+}
+
 // ===== METRICS =====
 app.get('/api/metrics', (req, res) => {
   try {
-    // These would come from your actual user data in multi-user mode
-    // For now, return mock structure
-    const metrics = {
-      users: {
-        total: 0,
-        active_24h: 0,
-        active_7d: 0,
-        active_30d: 0,
-      },
-      injections: {
-        total: 0,
-        last_24h: 0,
-        last_7d: 0,
-        adherence_rate: 0,
-      },
-      side_effects: {
-        total_reports: 0,
-        most_common: [],
-      },
-      system: {
-        uptime: process.uptime(),
-        memory: process.memoryUsage(),
-        db_size: fs.existsSync(DB_PATH) ? fs.statSync(DB_PATH).size : 0,
-      },
-    };
-    res.json(metrics);
+    res.json({
+      // Em modo local-first não há como ler os tratamentos dos usuários.
+      users: { available: false, reason: LOCAL_ONLY ? 'Dados ficam no dispositivo (modo local)' : null },
+      injections: { available: false, reason: LOCAL_ONLY ? 'Dados ficam no dispositivo (modo local)' : null },
+      side_effects: { available: false, reason: LOCAL_ONLY ? 'Dados ficam no dispositivo (modo local)' : null },
+      system: systemSnapshot(),
+    });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -160,17 +193,20 @@ app.get('/api/metrics', (req, res) => {
 
 // ===== ADMIN LOGIN =====
 app.post('/admin/api/login', (req, res) => {
-  const { password } = req.body;
+  const { password } = req.body || {};
   if (!password) {
     return res.status(400).json({ error: 'Senha obrigatória' });
   }
 
-  if (hashPassword(password) === hashPassword(ADMIN_PASSWORD)) {
+  if (verifyAdminPassword(password)) {
     const token = generateToken();
     const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24h
 
-    db.prepare('INSERT INTO admin_sessions (token, created_at, expires_at) VALUES (?, ?, ?)')
-      .run(token, Date.now(), expiresAt);
+    db.prepare('INSERT INTO admin_sessions (token, created_at, expires_at) VALUES (?, ?, ?)').run(
+      token,
+      Date.now(),
+      expiresAt
+    );
 
     res.cookie('admin_token', token, {
       httpOnly: true,
@@ -202,13 +238,16 @@ app.get('/admin/api/me', adminAuth, (req, res) => {
 // ===== ADMIN DASHBOARD DATA =====
 app.get('/admin/api/stats', adminAuth, (req, res) => {
   try {
-    // In multi-user mode, query PostgreSQL
-    // For now, return structure
     res.json({
-      users: { total: 0, new_this_week: 0 },
-      engagement: { dau: 0, mau: 0, retention_d1: 0, retention_d7: 0 },
-      injections: { total: 0, avg_per_user: 0, adherence: 0 },
-      revenue: { mrr: 0, arr: 0, churn: 0 },
+      available: !LOCAL_ONLY,
+      reason: LOCAL_ONLY
+        ? 'O app salva os dados no próprio dispositivo (local-first). Sem sincronização na nuvem, o servidor não tem métricas de usuários.'
+        : null,
+      users: null,
+      engagement: null,
+      injections: null,
+      revenue: null,
+      system: systemSnapshot(),
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -216,13 +255,22 @@ app.get('/admin/api/stats', adminAuth, (req, res) => {
 });
 
 app.get('/admin/api/users', adminAuth, (req, res) => {
-  // Pagination, search, filters
-  res.json({ users: [], total: 0, page: 1, pageSize: 20 });
+  res.json({
+    available: false,
+    reason: 'Modo local-first: não há cadastro de usuários no servidor.',
+    users: [],
+    total: 0,
+    page: 1,
+    pageSize: 20,
+  });
 });
 
 app.get('/admin/api/exports', adminAuth, (req, res) => {
-  // Generate CSV/JSON exports
-  res.json({ exports: [] });
+  res.json({
+    available: false,
+    reason: 'Modo local-first: o backup é exportado pelo próprio app (Ajustes → Backup).',
+    exports: [],
+  });
 });
 
 // ===== START SERVER =====
@@ -230,6 +278,7 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 API server running on port ${PORT}`);
   console.log(`   Health: http://localhost:${PORT}/api/health`);
   console.log(`   Admin API: http://localhost:${PORT}/admin/api/`);
+  console.log(`   Modo: ${LOCAL_ONLY ? 'local-first (sem métricas de usuários)' : 'multi-user'}`);
 });
 
 process.on('SIGTERM', () => {

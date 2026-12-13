@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl, Alert, Linking, Platform } from 'react-native';
+import { useState } from 'react';
+import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, StatCard, Button } from '@/components/ui';
-import { formatDate, formatNumber, formatDose, frequencyLabel } from '@/utils/format';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Card, StatCard, Button, WeightChart } from '@/components/ui';
+import { formatDate, formatDose, frequencyLabel } from '@/utils/format';
 import { useActiveMedication, useNextInjection, useInjectionStats, useLatestWeight, useWeightStats, useActiveSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -129,7 +129,7 @@ export default function Dashboard() {
           />
           <StatCard
             title="Peso atual"
-            value={latestWeight ? `${latestWeight.weight} kg` : '—'}
+            value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
             delta={weightStats?.totalLost}
             deltaLabel={weightStats?.totalLost && weightStats.totalLost > 0 ? `perdidos (${weightStats.totalLostPercent}%)` : 'sem dados'}
             icon="⚖️"
@@ -209,8 +209,16 @@ export default function Dashboard() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Tendência de Peso (30 dias)</Text>
           <Card style={styles.chartCard}>
-            <Text style={styles.chartPlaceholder}>📈 Gráfico de linha (Victory Native)</Text>
-            <Text style={styles.chartDesc}>Peso inicial: {weightStats.start} kg • Atual: {weightStats.current} kg • {weightStats.totalLost > 0 ? `Perda: ${weightStats.totalLost} kg (${weightStats.totalLostPercent}%)` : 'Sem perda registrada'}</Text>
+            <WeightChart
+              points={weightStats.trend.map((p) => ({ date: p.date, weight: p.weight }))}
+              height={120}
+            />
+            <Text style={styles.chartDesc}>
+              Inicial: {formatDose(weightStats.start, 'kg')} • Atual: {formatDose(weightStats.current, 'kg')} •{' '}
+              {weightStats.totalLost > 0
+                ? `Perda: ${weightStats.totalLost} kg (${weightStats.totalLostPercent}%)`
+                : 'Sem perda registrada'}
+            </Text>
           </Card>
         </View>
       )}

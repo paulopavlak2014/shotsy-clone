@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
@@ -37,7 +37,6 @@ export default function SideEffectsScreen() {
   });
 
   const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
-  const ongoingEffects = sideEffects.filter(se => !se.endedAt).sort((a, b) => b.startedAt - a.startedAt);
 
   const resetForm = () => {
     setFormData({ name: '', severity: 'mild', notes: '' });
@@ -146,6 +145,10 @@ export default function SideEffectsScreen() {
                     <Ionicons name="create-outline" size={16} color="#3b82f6" />
                     <Text> Editar</Text>
                   </Button>
+                  <Button variant="outline" size="small" onPress={() => handleDelete(se)}>
+                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                    <Text> Excluir</Text>
+                  </Button>
                 </View>
               </Card>
             ))}
@@ -172,6 +175,14 @@ export default function SideEffectsScreen() {
                   <Badge variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} size="small">
                     {SEVERITY_COLORS[se.severity].label}
                   </Badge>
+                  <TouchableOpacity
+                    onPress={() => handleDelete(se)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Excluir ${se.name}`}
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                  </TouchableOpacity>
                 </View>
               </Card>
             ))}

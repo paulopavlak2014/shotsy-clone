@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { sideEffects, eq, and, desc, asc, sql } from '@/db/schema';
+import { sideEffects, eq, and, desc, sql } from '@/db/schema';
 
 const COMMON_SIDE_EFFECTS = [
   'Náusea', 'Vômito', 'Diarreia', 'Constipação', 'Dor abdominal',

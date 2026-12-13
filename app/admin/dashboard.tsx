@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, StatCard, ChartCard, ScreenHeader, AppAlert } from '@/components/ui';
-import { formatNumber, formatDate } from '@/utils/format';
+import { formatNumber } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
+interface SystemInfo {
+  uptime: number;
+  memory: { rss: number; heapUsed: number; heapTotal: number };
+  db_size: number;
+  mode: string;
+}
+
 interface Stats {
-  users: { total: number; new_this_week: number };
-  engagement: { dau: number; mau: number; retention_d1: number; retention_d7: number };
-  injections: { total: number; avg_per_user: number; adherence: number };
-  revenue: { mrr: number; arr: number; churn: number };
-  system: { uptime: number; memory: any; db_size: number };
+  available: boolean;
+  reason?: string | null;
+  users: { total: number; new_this_week: number } | null;
+  engagement: { dau: number; mau: number; retention_d1: number; retention_d7: number } | null;
+  injections: { total: number; avg_per_user: number; adherence: number } | null;
+  revenue: { mrr: number; arr: number; churn: number } | null;
+  system: SystemInfo;
 }
 
 export default function AdminDashboard() {
@@ -64,37 +73,45 @@ export default function AdminDashboard() {
         subtitle={<>Visão geral do sistema</>}
       />
 
+      {!stats.available && (
+        <Card style={styles.notice}>
+          <Text style={styles.noticeTitle}>Métricas de usuários indisponíveis</Text>
+          <Text style={styles.noticeText}>{stats.reason}</Text>
+          <Text style={styles.noticeText}>
+            Os números abaixo de sistema são reais: tempo no ar, memória e tamanho do banco.
+          </Text>
+        </Card>
+      )}
+
       <View style={styles.grid}>
         <StatCard
           title="Usuários Totais"
-          value={formatNumber(stats.users.total)}
-          delta={stats.users.new_this_week}
+          value={stats.users ? formatNumber(stats.users.total) : '—'}
+          delta={stats.users?.new_this_week}
           deltaLabel="novos esta semana"
           icon="👥"
           color="#16a34a"
         />
         <StatCard
           title="Usuários Ativos (24h)"
-          value={formatNumber(stats.engagement.dau)}
-          delta={stats.engagement.mau}
+          value={stats.engagement ? formatNumber(stats.engagement.dau) : '—'}
+          delta={stats.engagement?.mau}
           deltaLabel="ativos 30d"
           icon="📈"
           color="#3b82f6"
         />
         <StatCard
           title="Injeções Registradas"
-          value={formatNumber(stats.injections.total)}
-          delta={Math.round(stats.injections.adherence * 100)}
+          value={stats.injections ? formatNumber(stats.injections.total) : '—'}
+          delta={stats.injections ? Math.round(stats.injections.adherence * 100) : undefined}
           deltaLabel="% aderência"
           icon="💉"
           color="#f97316"
         />
         <StatCard
-          title="MRR"
-          value={`$${formatNumber(stats.revenue.mrr)}`}
-          delta={-stats.revenue.churn}
-          deltaLabel="% churn"
-          icon="💰"
+          title="Tempo no ar"
+          value={formatUptime(stats.system.uptime)}
+          icon="⏱️"
           color="#8b5cf6"
         />
       </View>
@@ -104,20 +121,20 @@ export default function AdminDashboard() {
         <View style={styles.grid}>
           <ChartCard
             title="Retenção D1"
-            value={`${(stats.engagement.retention_d1 * 100).toFixed(1)}%`}
-            subtitle="Usuários que retornam no dia seguinte"
-            trend="up"
+            value={stats.engagement ? `${(stats.engagement.retention_d1 * 100).toFixed(1)}%` : '—'}
+            subtitle={stats.engagement ? 'Usuários que retornam no dia seguinte' : 'Sem dados no modo local'}
+            trend="neutral"
           />
           <ChartCard
             title="Retenção D7"
-            value={`${(stats.engagement.retention_d7 * 100).toFixed(1)}%`}
-            subtitle="Usuários ativos após 7 dias"
-            trend="up"
+            value={stats.engagement ? `${(stats.engagement.retention_d7 * 100).toFixed(1)}%` : '—'}
+            subtitle={stats.engagement ? 'Usuários ativos após 7 dias' : 'Sem dados no modo local'}
+            trend="neutral"
           />
           <ChartCard
             title="Injeções/Usuário"
-            value={stats.injections.avg_per_user.toFixed(1)}
-            subtitle="Média por usuário ativo"
+            value={stats.injections ? stats.injections.avg_per_user.toFixed(1) : '—'}
+            subtitle={stats.injections ? 'Média por usuário ativo' : 'Sem dados no modo local'}
             trend="neutral"
           />
         </View>
@@ -178,6 +195,9 @@ function formatUptime(seconds: number) {
 }
 
 const styles = themed({
+  notice: { padding: 16, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1, gap: 6 },
+  noticeTitle: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
+  noticeText: { fontSize: 13, color: '#7c2d12', lineHeight: 18 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
   loadingText: { marginTop: 16, color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },

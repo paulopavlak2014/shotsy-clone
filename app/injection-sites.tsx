@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Modal } from 'react-native';
+import { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Badge, ScreenHeader } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { useActiveMedication, useInjections } from '@/hooks';
@@ -31,7 +30,6 @@ export default function InjectionSitesScreen() {
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const [selectedSite, setSelectedSite] = useState<typeof INJECTION_SITES[0] | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
 
   // Calculate site usage stats
   const administeredInjections = injections.filter(i => i.status === 'administered' && i.site);
@@ -132,7 +130,7 @@ export default function InjectionSitesScreen() {
                       site.id === recommendedSite.id && styles.sitePinRecommended,
                       lastUsedSite?.id === site.id && styles.sitePinLastUsed,
                     ]}
-                    onPress={() => { setSelectedSite(site); setShowHistory(true); }}
+                    onPress={() => { setSelectedSite(site); }}
                   >
                     <View style={styles.sitePinDot} />
                     <Text style={styles.sitePinLabel}>{site.icon}</Text>
@@ -152,7 +150,7 @@ export default function InjectionSitesScreen() {
                       site.id === recommendedSite.id && styles.sitePinRecommended,
                       lastUsedSite?.id === site.id && styles.sitePinLastUsed,
                     ]}
-                    onPress={() => { setSelectedSite(site); setShowHistory(true); }}
+                    onPress={() => { setSelectedSite(site); }}
                   >
                     <View style={styles.sitePinDot} />
                     <Text style={styles.sitePinLabel}>{site.icon}</Text>
@@ -171,7 +169,7 @@ export default function InjectionSitesScreen() {
                       site.id === recommendedSite.id && styles.sitePinRecommended,
                       lastUsedSite?.id === site.id && styles.sitePinLastUsed,
                     ]}
-                    onPress={() => { setSelectedSite(site); setShowHistory(true); }}
+                    onPress={() => { setSelectedSite(site); }}
                   >
                     <View style={styles.sitePinDot} />
                     <Text style={styles.sitePinLabel}>{site.icon}</Text>
@@ -189,7 +187,7 @@ export default function InjectionSitesScreen() {
                       site.id === recommendedSite.id && styles.sitePinRecommended,
                       lastUsedSite?.id === site.id && styles.sitePinLastUsed,
                     ]}
-                    onPress={() => { setSelectedSite(site); setShowHistory(true); }}
+                    onPress={() => { setSelectedSite(site); }}
                   >
                     <View style={styles.sitePinDot} />
                     <Text style={styles.sitePinLabel}>{site.icon}</Text>
@@ -234,7 +232,7 @@ export default function InjectionSitesScreen() {
         <Text style={styles.sectionTitle}>Estatísticas por Local</Text>
         <View style={styles.grid}>
           {siteStats.map(site => (
-            <Card key={site.id} style={[styles.siteStatCard, selectedSite?.id === site.id && styles.siteStatCardSelected]} onPress={() => { setSelectedSite(site); setShowHistory(true); }}>
+            <Card key={site.id} style={[styles.siteStatCard, selectedSite?.id === site.id && styles.siteStatCardSelected]} onPress={() => { setSelectedSite(site); }}>
               <View style={styles.siteStatHeader}>
                 <View style={[styles.siteStatIcon, { backgroundColor: AREA_COLORS[site.area] + '20' }]}>
                   <Text style={styles.siteStatIconText}>{site.icon}</Text>
@@ -270,7 +268,7 @@ export default function InjectionSitesScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Histórico: {selectedSite.label}</Text>
-            <Button variant="ghost" size="small" onPress={() => { setSelectedSite(null); setShowHistory(false); }}>
+            <Button variant="ghost" size="small" onPress={() => { setSelectedSite(null); }}>
               Fechar
             </Button>
           </View>

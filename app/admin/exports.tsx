@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Card, Button, Switch, ScreenHeader, AppAlert } from '@/components/ui';
+import { View, Text, ScrollView } from 'react-native';
+import { Card, Button, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -27,7 +27,7 @@ export default function AdminExports() {
 
   const [exports, setExports] = useState<ExportJob[]>(MOCK_EXPORTS);
   const [creating, setCreating] = useState(false);
-  const [newExport, setNewExport] = useState<{ type: ExportJob['type']; format: ExportJob['format'] }>({ type: 'full', format: 'json' });
+  const [newExport] = useState<{ type: ExportJob['type']; format: ExportJob['format'] }>({ type: 'full', format: 'json' });
 
   const handleCreateExport = async () => {
     setCreating(true);

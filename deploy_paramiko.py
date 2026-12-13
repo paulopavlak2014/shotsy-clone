@@ -7,9 +7,12 @@ import paramiko
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-VPS_IP = "179.188.57.50"
-VPS_USER = "root"
-VPS_PASS = "P@vlak2009"
+import os
+
+VPS_IP = os.environ.get("VPS_HOST", "179.188.57.50")
+VPS_USER = os.environ.get("VPS_USER", "root")
+# A senha nunca fica no repositório. Use variável de ambiente ou chave SSH.
+VPS_PASS = os.environ.get("VPS_PASSWORD")
 
 DEPLOY_CMD = (
     "set -e; "
@@ -27,7 +30,16 @@ def main():
     log(f"Conectando em {VPS_IP}...")
     ssh = paramiko.SSHClient()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    ssh.connect(VPS_IP, port=22, username=VPS_USER, password=VPS_PASS, timeout=30)
+    if not VPS_PASS:
+        # Sem VPS_PASSWORD tenta a chave SSH do usuário; se não houver, avisa.
+        try:
+            ssh.connect(VPS_IP, port=22, username=VPS_USER, timeout=30, look_for_keys=True)
+        except Exception:
+            raise SystemExit(
+                "Defina VPS_PASSWORD (variável de ambiente) ou configure uma chave SSH."
+            )
+    else:
+        ssh.connect(VPS_IP, port=22, username=VPS_USER, password=VPS_PASS, timeout=30)
     log("Conectado!")
 
     # Executar deploy com streaming de saida

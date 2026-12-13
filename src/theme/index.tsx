@@ -188,7 +188,6 @@ function recolorValue(value: unknown, isDark: boolean): unknown {
 }
 
 type RawStyles = Record<string, object>;
-type Resolved<T extends RawStyles> = { [K in keyof T]: ReturnType<typeof StyleSheet.create>[K] };
 
 /**
  * Substitui `StyleSheet.create` mantendo a mesma API, mas resolvendo as cores

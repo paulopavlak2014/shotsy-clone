@@ -1,4 +1,4 @@
-import { db, runMigrations } from './index';
+import { runMigrations } from './index';
 
 export async function migrate() {
   console.log('🔄 Running migrations...');

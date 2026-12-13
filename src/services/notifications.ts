@@ -1,0 +1,149 @@
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+
+/**
+ * Lembretes locais de injeção.
+ *
+ * Na web o expo-notifications não agenda nada, então todas as funções viram
+ * no-op silencioso — o app continua funcionando e a tela avisa que na web o
+ * lembrete depende do sistema operacional.
+ */
+export const notificationsSupported = Platform.OS !== 'web';
+
+const CHANNEL_ID = 'lembretes-injecao';
+const REMINDER_ID_KEY = 'shotsy.injectionReminderId';
+const GLOBAL_KEY = '__shotsyReminderId';
+
+function setReminderId(id: string | null) {
+  (globalThis as any)[GLOBAL_KEY] = id;
+}
+
+function getReminderId(): string | null {
+  return (globalThis as any)[GLOBAL_KEY] ?? null;
+}
+
+let handlerConfigured = false;
+
+function configureHandler() {
+  if (handlerConfigured || !notificationsSupported) return;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+  handlerConfigured = true;
+}
+
+async function ensureChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: 'Lembretes de injeção',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#16a34a',
+  });
+}
+
+async function ensurePermission(): Promise<boolean> {
+  if (!notificationsSupported) return false;
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return true;
+  if (!current.canAskAgain) return false;
+  const asked = await Notifications.requestPermissionsAsync();
+  return asked.granted;
+}
+
+export interface InjectionReminderOptions {
+  medicationName: string;
+  /** 0 = domingo … 6 = sábado */
+  weekday?: number | null;
+  /** "HH:mm" */
+  time?: string | null;
+  dose?: string | null;
+  /** Para tratamentos diários, repete todo dia. */
+  daily?: boolean;
+}
+
+/**
+ * Cancela o lembrete anterior e agenda o novo.
+ * Retorna `false` quando o sistema não permitiu (permissão negada ou web).
+ */
+export async function scheduleInjectionReminder(options: InjectionReminderOptions): Promise<boolean> {
+  if (!notificationsSupported) return false;
+  configureHandler();
+
+  const granted = await ensurePermission();
+  if (!granted) return false;
+
+  await cancelInjectionReminder();
+  await ensureChannel();
+
+  const [hour, minute] = (options.time || '09:00')
+    .split(':')
+    .map((v) => Number.parseInt(v, 10))
+    .map((v) => (Number.isFinite(v) ? v : 0));
+
+  const doseText = options.dose ? ` Dose: ${options.dose}.` : '';
+
+  const id = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: `Hora da injeção — ${options.medicationName}`,
+      body: `Não esqueça da sua aplicação de hoje.${doseText}`,
+      ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+    },
+    trigger: options.daily
+      ? { hour, minute, repeats: true }
+      : {
+          // expo usa 1 = domingo … 7 = sábado
+          weekday: ((options.weekday ?? 0) % 7) + 1,
+          hour,
+          minute,
+          repeats: true,
+        },
+  });
+
+  setReminderId(id);
+  return true;
+}
+
+export async function cancelInjectionReminder(): Promise<void> {
+  if (!notificationsSupported) return;
+  const id = getReminderId();
+  if (id) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    } catch {
+      // já removido
+    }
+  }
+  // Limpeza defensiva: garante que não existam agendamentos órfãos do app.
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of all) {
+      const title = String((item.content as any)?.title ?? '');
+      if (title.startsWith('Hora da injeção')) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  setReminderId(null);
+}
+
+export async function describeReminderState(): Promise<string> {
+  if (!notificationsSupported) return 'Indisponível no navegador';
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return 'Permissão não concedida';
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    const mine = all.filter((n) => String((n.content as any)?.title ?? '').startsWith('Hora da injeção'));
+    return mine.length ? 'Lembrete ativo' : 'Nenhum lembrete agendado';
+  } catch {
+    return 'Não foi possível verificar';
+  }
+}
+
+export { REMINDER_ID_KEY };

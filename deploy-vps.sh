@@ -24,13 +24,30 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # ============================================
-# CONFIGURAÇÕES - ALTERE AQUI
+# CONFIGURAÇÕES
 # ============================================
-DOMAIN="shotsy.app"           # Seu domínio (ou deixe vazio para usar IP)
-ADMIN_PASSWORD="MudeEstaSenha123!"  # ALTERE ESTA SENHA!
-JWT_SECRET=""                 # Deixe vazio para gerar automaticamente
-POSTGRES_PASSWORD=""          # Deixe vazio para single-user (SQLite)
-USE_POSTGRES=false            # true = multi-user com PostgreSQL
+# Nenhum segredo fica no repositório: o script lê do ambiente ou do /root/.env.
+DOMAIN="${DOMAIN:-shotsy.app}"     # domínio (ou vazio para usar IP)
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"  # obrigatório (>= 12 caracteres)
+JWT_SECRET="${JWT_SECRET:-}"       # deixe vazio para gerar automaticamente
+POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-}"  # vazio = single-user (SQLite)
+USE_POSTGRES="${USE_POSTGRES:-false}"        # true = multi-user com PostgreSQL
+
+if [ -z "$ADMIN_PASSWORD" ]; then
+  if [ -f /root/.env ]; then
+    # shellcheck disable=SC1091
+    . /root/.env
+  fi
+fi
+if [ -z "$ADMIN_PASSWORD" ]; then
+  ADMIN_PASSWORD=$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 18)
+  echo "AVISO: ADMIN_PASSWORD não definida. Gerada uma senha forte."
+  echo "       Guarde-a em /root/.env (ADMIN_PASSWORD=...)."
+fi
+if [ ${#ADMIN_PASSWORD} -lt 12 ]; then
+  echo "ERRO: ADMIN_PASSWORD precisa ter ao menos 12 caracteres."
+  exit 1
+fi
 
 # ============================================
 # 1. ATUALIZAR SISTEMA

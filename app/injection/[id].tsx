@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useUpdateInjection, useAdministerInjection, useSkipInjection, useDeleteInjection } from '@/hooks';
+import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -35,7 +35,6 @@ export default function InjectionDetailScreen() {
   const { data: activeMed } = useActiveMedication();
   const { data: injectionsList = [] } = useInjections(activeMed?.id);
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id, injectionId);
-  const updateInjection = useUpdateInjection();
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const deleteInjection = useDeleteInjection();

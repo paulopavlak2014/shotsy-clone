@@ -20,6 +20,9 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 env:
   EXPO_NO_TELEMETRY: '1'
   # Evita que o pnpm aborte a instalação por causa de scripts de build de
@@ -122,4 +125,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: output/*.apk
-          generate_release_notes: true
+          # As notas são escritas manualmente na Release; gerar automaticamente
+          # falha quando a release já existe (Resource not accessible).
+          generate_release_notes: false
+          fail_on_unmatched_files: true

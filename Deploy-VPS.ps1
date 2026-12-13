@@ -9,11 +9,13 @@
 #>
 
 param(
-    [string]$VpsIp = "179.188.57.50",
-    [string]$VpsUser = "root",
-    [string]$VpsPass = "P@vlak2009",
+    [string]$VpsIp = $(if ($env:VPS_HOST) { $env:VPS_HOST } else { "179.188.57.50" }),
+    [string]$VpsUser = $(if ($env:VPS_USER) { $env:VPS_USER } else { "root" }),
+    # Nunca deixe a senha no arquivo: use $env:VPS_PASSWORD ou chave SSH.
+    [string]$VpsPass = $env:VPS_PASSWORD,
     [string]$Domain = "",
-    [string]$AdminPassword = "MudeEstaSenha123!",
+    # Idem: defina $env:ADMIN_PASSWORD antes de rodar em produção.
+    [string]$AdminPassword = $env:ADMIN_PASSWORD,
     [bool]$UsePostgres = $false
 )
 

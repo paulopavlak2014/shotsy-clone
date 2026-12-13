@@ -228,6 +228,22 @@ function startPersistence() {
     if (document.visibilityState === 'hidden') persist();
   });
   setInterval(persist, 15000);
+
+  // Cada aba mantém uma cópia em memória do banco. Sem isso, a aba A salvaria
+  // por cima do que a aba B gravou e dados se perderiam silenciosamente.
+  // Avisa UMA vez por sessão: reavisar a cada gravação da outra aba seria
+  // insuportável (os dois lados salvam a cada 15 s).
+  let warnedAboutOtherTab = false;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEY || !event.newValue || warnedAboutOtherTab) return;
+    warnedAboutOtherTab = true;
+    const reload = window.confirm(
+      'Outra aba do Shotsy alterou os dados.\n\n' +
+        'Para evitar conflito, use uma aba por vez. Recarregar agora para ver a versão mais recente?\n\n' +
+        '(Este aviso aparece uma única vez.)'
+    );
+    if (reload) window.location.reload();
+  });
 }
 
 // ---------------------------------------------------------------------------

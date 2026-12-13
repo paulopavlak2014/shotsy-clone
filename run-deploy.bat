@@ -4,27 +4,29 @@ echo ============================================
 echo  Shotsy Clone - Deploy VPS Direto
 echo ============================================
 echo.
-echo VPS: 179.188.57.50
+
+if "%VPS_HOST%"=="" set VPS_HOST=179.188.57.50
+
+echo Host: %VPS_HOST%
 echo Usuario: root
 echo.
-echo Iniciando deploy (vai pedir senha: P@vlak2009)...
+echo A senha sera pedida pelo SSH (nenhuma senha fica neste arquivo).
 echo.
 
-:: Comando SSH simples - vai pedir senha interativamente
-ssh root@179.188.57.50 "cd /root && git clone https://github.com/paulopavlak2014/shotsy-clone.git 2>/dev/null; cd shotsy-clone; git pull; bash deploy-vps.sh"
+ssh root@%VPS_HOST% "cd /root/shotsy-clone 2>/dev/null || { cd /root && git clone https://github.com/paulopavlak2014/shotsy-clone.git shotsy-clone && cd shotsy-clone; }; git fetch origin && git reset --hard origin/master; chmod +x deploy-vps.sh; bash deploy-vps.sh"
 
 echo.
 if errorlevel 1 (
-    echo ERRO: Deploy falhou (codigo %errorlevel%)
+    echo ERRO: Deploy falhou ^(codigo %errorlevel%^)
 ) else (
     echo ============================================
-    echo  DEPLOY CONCLUIDO!
+    echo  DEPLOY CONCLUIDO
     echo ============================================
     echo.
-    echo Acessos:
-    echo   App:      http://179.188.57.50
-    echo   Admin:    http://179.188.57.50/admin
-    echo   Senha:    MudeEstaSenha123!
-    echo   Health:   http://179.188.57.50/api/health
+    echo   App:    http://%VPS_HOST%
+    echo   Admin:  http://%VPS_HOST%/admin
+    echo   Health: http://%VPS_HOST%/api/health
+    echo.
+    echo   A senha do admin esta em ADMIN_PASSWORD no .env da VPS.
 )
 pause

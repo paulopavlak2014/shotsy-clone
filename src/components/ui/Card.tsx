@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { themed } from '@/theme';
 
 interface CardProps {
@@ -25,6 +25,7 @@ export function Card({ children, style, onPress, padding = 16, bordered = true, 
         onPress={onPress}
         style={({ pressed }) => [baseStyle, pressed && styles.pressed]}
         android_ripple={{ color: '#16a34a22' }}
+        accessibilityRole="button"
       >
         {children}
       </Pressable>

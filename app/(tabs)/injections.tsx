@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TextInput, TouchableOpacity, FlatList } from 'react-native';
+import { useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
-import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useUpcomingInjections, useCreateInjection, useUpdateInjection, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
+import { formatDate, parseJson } from '@/utils/format';
+import { useActiveMedication, useInjections, useUpcomingInjections, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -32,8 +32,6 @@ export default function InjectionsScreen() {
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: upcoming = [] } = useUpcomingInjections(activeMed?.id, 10);
-  const createInjection = useCreateInjection();
-  const updateInjection = useUpdateInjection();
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const generateSchedule = useGenerateInjectionSchedule();
@@ -55,7 +53,6 @@ export default function InjectionsScreen() {
     injectionTime: '09:00',
   });
 
-  const pendingInjections = injections.filter(i => i.status === 'pending').sort((a, b) => a.scheduledAt - b.scheduledAt);
   const pastInjections = injections.filter(i => i.status !== 'pending').sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0));
 
   const handleAdminister = async (inj: typeof injections[0]) => {
@@ -82,16 +79,20 @@ export default function InjectionsScreen() {
 
   const handleSaveSchedule = async () => {
     if (!activeMed) return;
-    await generateSchedule.mutateAsync({
+    const generated = await generateSchedule.mutateAsync({
       userMedicationId: activeMed.id,
       startDate: scheduleData.startDate,
       endDate: scheduleData.endDate ? new Date(scheduleData.endDate).getTime() : undefined,
       frequency: scheduleData.frequency,
       injectionDay: scheduleData.frequency === 'weekly' ? scheduleData.injectionDay : undefined,
       injectionTime: scheduleData.injectionTime,
+      dose: activeMed.currentDose,
+      doseUnit: activeMed.doseUnit,
+      // Sem o plano de titulação a agenda nasceria toda na dose atual.
+      titrationSteps: parseJson(activeMed.titrationSchedule, []),
     });
     setShowScheduleModal(false);
-    AppAlert.alert('Sucesso', 'Agendamento criado!');
+    AppAlert.alert('Tudo certo', `${generated} doses agendadas.`);
   };
 
   const resetForm = () => {

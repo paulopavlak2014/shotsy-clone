@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text } from 'react-native';
 import { themed } from '@/theme';
 
 type Variant = 'default' | 'success' | 'warning' | 'danger' | 'info';
