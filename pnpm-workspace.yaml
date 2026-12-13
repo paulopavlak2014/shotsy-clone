@@ -1,17 +1,21 @@
-# Configuração do pnpm (o campo "pnpm" no package.json foi descontinuado).
+# Configuração do pnpm.
 #
-# nodeLinker: hoisted
-#   Expo/Metro resolvem pacotes como "@react-native/assets-registry" a partir da
-#   raiz do projeto; o layout padrão do pnpm (symlinks isolados) quebra essa
-#   resolução. O layout flat equivale ao do npm.
+# `packages` é obrigatório: sem ele o pnpm 9 (usado no Docker) aborta com
+# "packages field missing or empty", inclusive para `pnpm run`.
+packages:
+  - '.'
+
+# Layout flat (igual ao npm). Expo/Metro resolvem pacotes como
+# "@react-native/assets-registry" a partir da raiz; com symlinks isolados o
+# build web falha.
 nodeLinker: hoisted
 
-# Pacotes com scripts de build (módulos nativos / binários) que precisam rodar.
+# Pacotes nativos que precisam rodar seus scripts de build.
 onlyBuiltDependencies:
   - better-sqlite3
   - esbuild
   - es5-ext
   - patch-package
 
-# Não aborta a instalação quando um pacote novo traz script de build.
+# Não aborta quando aparece um script de build novo.
 strictDepBuilds: false
