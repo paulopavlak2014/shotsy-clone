@@ -234,8 +234,8 @@ importers:
         specifier: ~6.2.0
         version: 6.2.2(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
       expo-local-authentication:
-        specifier: ~14.0.1
-        version: 14.0.1(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))
+        specifier: ~13.8.0
+        version: 13.8.0(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))
       expo-notifications:
         specifier: ~0.27.0
         version: 0.27.8(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
@@ -3341,8 +3341,8 @@ packages:
   expo-linking@6.2.2:
     resolution: {integrity: sha512-FEe6lP4f7xFT/vjoHRG+tt6EPVtkEGaWNK1smpaUevmNdyCJKqW0PDB8o8sfG6y7fly8ULe8qg3HhKh5J7aqUQ==}
 
-  expo-local-authentication@14.0.1:
-    resolution: {integrity: sha512-kAwUD1wEqj1fhwQgIHlP4H/JV9AcX+NO3BJwhPM2HuCFS0kgx2wvcHisnKBSTRyl8u5Jt4odzMyQkDJystwUTg==}
+  expo-local-authentication@13.8.0:
+    resolution: {integrity: sha512-h0YA7grVdo3834AS70EUCsalaXrrEnoq+yTvIhRTxiPmzWxUv7rNo5ff+XsIEYNElKPmT/wh/xPV1yo3l3fhGg==}
     peerDependencies:
       expo: '*'
 
@@ -9713,7 +9713,7 @@ snapshots:
       - expo
       - supports-color
 
-  expo-local-authentication@14.0.1(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)):
+  expo-local-authentication@13.8.0(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)):
     dependencies:
       expo: 50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)
       invariant: 2.2.4
