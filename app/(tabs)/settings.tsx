@@ -1029,6 +1029,8 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               {allMeds.map((med: any) => (
                 <TouchableOpacity
                   key={med.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Selecionar ${med.name}`}
                   style={[styles.medOption, form.medicationId === med.id && styles.medOptionSelected]}
                   onPress={() =>
                     setForm({
