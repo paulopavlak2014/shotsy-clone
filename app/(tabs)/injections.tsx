@@ -236,6 +236,7 @@ export default function InjectionsScreen() {
                   </View>
                   <View style={styles.injInfo}>
                     <Text style={styles.injTime}>{new Date(inj.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+                    <Text style={styles.injDose}>{formatDose(inj.dose, inj.doseUnit)}</Text>
                     <View style={styles.injStatusRow}>
                       {inj.scheduledAt < Date.now() ? (
                         <Badge variant="danger" size="small">Atrasada</Badge>
@@ -252,6 +253,14 @@ export default function InjectionsScreen() {
                       onPress={() => openAdministerModal(inj)}
                     >
                       <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="small"
+                      accessibilityLabel={`Editar dose de ${formatDateOnly(inj.scheduledAt)}`}
+                      onPress={() => router.push(`/injection/${inj.id}`)}
+                    >
+                      <Ionicons name="create-outline" size={18} color="#3b82f6" />
                     </Button>
                     <Button
                       variant="outline"
@@ -550,6 +559,7 @@ const styles = themed({
   injMonth: { fontSize: 12, color: '#71717a', textTransform: 'uppercase' },
   injInfo: { flex: 1 },
   injTime: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  injDose: { fontSize: 13, color: '#52525b', marginTop: 1 },
   injStatusRow: { marginTop: 4 },
   injActions: { flexDirection: 'row', gap: 8 },
   historyCard: { padding: 16 },

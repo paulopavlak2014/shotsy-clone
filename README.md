@@ -29,7 +29,9 @@ usuário, não em um servidor.
 - **Relatório de consulta**: PDF de uma página com resumo, peso, aplicações, efeitos e diário.
 - **Segurança local**: bloqueio por PIN/biometria e backup criptografado por senha, com
   importação que valida versão e integridade antes de aplicar.
-- **Planejador de doses**: titulação por semana/dia, “manter a dose”, prévia e geração da agenda.
+- **Planejador de doses**: titulação por semana/dia, **manter a dose** (sem subir), prévia e
+  geração da agenda.
+- **Dose por aplicação**: editar a dose de uma injeção pendente sem alterar o tratamento todo.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,
   tema claro/escuro, lembretes, backup/importação e reset.

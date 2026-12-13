@@ -6,7 +6,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect } from '@/hooks';
+import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect, useUpdateInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -38,6 +38,8 @@ export default function InjectionDetailScreen() {
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const deleteInjection = useDeleteInjection();
+  const updateInjection = useUpdateInjection();
+  const [savingDose, setSavingDose] = useState(false);
   const resolveSE = useResolveSideEffect();
   const createSE = useCreateSideEffect();
 
@@ -109,6 +111,29 @@ export default function InjectionDetailScreen() {
       doseUnit: injection.doseUnit,
     });
     setShowAdministerModal(false);
+  };
+
+  const handleSaveDose = async () => {
+    const dose = parseFloat(String(formData.dose).replace(',', '.'));
+    if (!Number.isFinite(dose) || dose <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
+    setSavingDose(true);
+    try {
+      await updateInjection.mutateAsync({ id: injection.id, data: { dose } });
+      AppAlert.alert(
+        'Dose atualizada',
+        `A dose programada agora é ${String(dose).replace('.', ',')} ${injection.doseUnit}.`
+      );
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível salvar',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    } finally {
+      setSavingDose(false);
+    }
   };
 
   const handleSkip = () => {
@@ -236,6 +261,29 @@ export default function InjectionDetailScreen() {
           </>
         )}
       </Card>
+
+      {/* Editar dose programada */}
+      {injection.status === 'pending' && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Dose programada</Text>
+          <Card style={styles.doseCard}>
+            <Input
+              label="Dose desta aplicação"
+              value={formData.dose}
+              onChangeText={(value) => setFormData({ ...formData, dose: value })}
+              keyboardType="decimal-pad"
+              placeholder={`${injection.dose} ${injection.doseUnit}`}
+            />
+            <Text style={styles.doseHint}>
+              Altera só esta aplicação. Para manter a mesma dose por várias semanas, use
+              “Manter a dose atual” no Planejador.
+            </Text>
+            <Button variant="primary" onPress={handleSaveDose} loading={savingDose}>
+              Salvar dose
+            </Button>
+          </Card>
+        </View>
+      )}
 
       {/* Ações */}
       {injection.status === 'pending' && (
@@ -491,6 +539,8 @@ const styles = themed({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', gap: 12 },
   actionBtn: { flex: 1 },
+  doseCard: { padding: 16, gap: 10 },
+  doseHint: { fontSize: 11.5, color: '#71717a', lineHeight: 16 },
   emptyCard: { padding: 30, alignItems: 'center' },
   emptyText: { fontSize: 14, color: '#71717a', marginBottom: 12 },
   list: { gap: 10 },

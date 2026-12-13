@@ -4,10 +4,10 @@ import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField } from '@/components/ui';
-import { formatDate, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch } from '@/components/ui';
+import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
-import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
+import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection, useUpdateUserMedication } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 export default function DosePlannerScreen() {
@@ -20,8 +20,10 @@ export default function DosePlannerScreen() {
   const generateSchedule = useGenerateInjectionSchedule();
   const createInjection = useCreateInjection();
   const deleteInjection = useDeleteInjection();
+  const updateMedication = useUpdateUserMedication();
 
   const [selectedMed, setSelectedMed] = useState<typeof userMeds[0] | null>(activeMed || userMeds[0] || null);
+  const [holdDose, setHoldDose] = useState(!!selectedMed?.holdDose);
   const [formData, setFormData] = useState({
     startDate: Date.now(),
     endDate: '',
@@ -40,6 +42,11 @@ export default function DosePlannerScreen() {
       if (fallback) setSelectedMed(fallback);
     }
   }, [activeMed, userMeds, selectedMed]);
+
+  // Mantém a dose: sincroniza ao trocar de tratamento.
+  useEffect(() => {
+    setHoldDose(!!selectedMed?.holdDose);
+  }, [selectedMed?.id, selectedMed?.holdDose]);
 
   useEffect(() => {
     if (selectedMed) {
@@ -73,7 +80,7 @@ export default function DosePlannerScreen() {
 
     let current = new Date(start);
     const schedule: { date: number; dose: number }[] = [];
-    const steps = selectedMed.holdDose
+    const steps = holdDose
       ? []
       : normalizeSteps(parseJson<any[]>(selectedMed.titrationSchedule, []));
     const fallback = parseFloat(String(dose).replace(',', '.')) || 0;
@@ -96,9 +103,29 @@ export default function DosePlannerScreen() {
       }
     }
     return { schedule, invalidEnd };
-  }, [selectedMed, formData]);
+  }, [selectedMed, formData, holdDose]);
 
   const previewSchedule = preview.schedule;
+
+  // Primeira mudança de dose prevista pela titulação (para avisar o usuário).
+  const nextDoseChange = useMemo(() => {
+    const first = previewSchedule[0]?.dose;
+    return previewSchedule.find((item) => item.dose !== first) ?? null;
+  }, [previewSchedule]);
+
+  const toggleHoldDose = async (value: boolean) => {
+    if (!selectedMed) return;
+    setHoldDose(value);
+    try {
+      await updateMedication.mutateAsync({ id: selectedMed.id, data: { holdDose: value } });
+    } catch (error) {
+      setHoldDose(!value);
+      AppAlert.alert(
+        'Não foi possível alterar',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    }
+  };
 
   const handleGenerate = async () => {
     if (!selectedMed) return;
@@ -122,7 +149,7 @@ export default function DosePlannerScreen() {
       doseUnit: selectedMed.doseUnit || 'mg',
       titrationSteps: parseJson<any[]>(selectedMed.titrationSchedule, []),
       intervalDays: formData.intervalDays,
-      holdDose: !!selectedMed.holdDose,
+      holdDose,
     });
     AppAlert.alert(
       'Tudo certo',
@@ -242,6 +269,29 @@ export default function DosePlannerScreen() {
               placeholder={`${selectedMed.currentDose} ${selectedMed.doseUnit}`}
               keyboardType="decimal-pad"
             />
+
+            <View style={styles.holdRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.holdTitle}>Manter a dose atual</Text>
+                <Text style={styles.holdDesc}>
+                  Não aumenta com a titulação. Todas as aplicações usam a dose base.
+                </Text>
+              </View>
+              <Switch value={holdDose} onValueChange={toggleHoldDose} />
+            </View>
+
+            {!holdDose && nextDoseChange && (
+              <Text style={styles.holdHint}>
+                A titulação aumentaria para {formatDose(nextDoseChange.dose, selectedMed.doseUnit)} em{' '}
+                {formatDateOnly(nextDoseChange.date)}. Ative “Manter a dose atual” para continuar em{' '}
+                {formatDose(parseFloat(String(formData.dose).replace(',', '.')) || selectedMed.currentDose, selectedMed.doseUnit)}.
+              </Text>
+            )}
+            {holdDose && (
+              <Text style={styles.holdHintOk}>
+                Doses fixas em {formatDose(parseFloat(String(formData.dose).replace(',', '.')) || selectedMed.currentDose, selectedMed.doseUnit)}.
+              </Text>
+            )}
 
             <View style={styles.formRow}>
               <DateField
@@ -460,6 +510,11 @@ const styles = themed({
   configCard: { padding: 16 },
   invalidDate: { fontSize: 12, color: '#ef4444', fontWeight: '600' },
   medicalNote: { fontSize: 11.5, color: '#71717a', lineHeight: 16 },
+  holdRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  holdTitle: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  holdDesc: { fontSize: 11.5, color: '#71717a', marginTop: 2, lineHeight: 16 },
+  holdHint: { fontSize: 11.5, color: '#9a3412', lineHeight: 16 },
+  holdHintOk: { fontSize: 11.5, color: '#166534', lineHeight: 16, fontWeight: '600' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 16 },
   formRow: { flexDirection: 'row', gap: 12 },
   frequencySelector: { flex: 1 },

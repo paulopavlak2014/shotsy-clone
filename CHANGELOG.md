@@ -2,6 +2,21 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.8.0] — 2026-12-13
+
+### Editar dose
+- **Dose por aplicação**: na injeção pendente, “Dose programada” agora é editável e salva só
+  aquela aplicação (ex.: manter 2,5 mg em vez de 5 mg).
+- Atalho de **editar dose** (lápis) direto na lista de próximas injeções.
+- A lista mostra a dose de cada aplicação.
+
+### Manter a dose no planejador
+- Interruptor **“Manter a dose atual”** na tela do Planejador: grava no tratamento e regenera
+  a prévia sem titulação.
+- Aviso quando a titulação aumentaria a dose (“a titulação aumentaria para X em dd/mm”),
+  com a opção de manter a dose base.
+- Prévia e geração usam a mesma decisão (nada de divergência).
+
 ## [1.7.0] — 2026-12-13
 
 ### Segurança local (PIN e biometria)
