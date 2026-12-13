@@ -23,12 +23,12 @@ const DEFAULT_SETTINGS = {
 export function useSettings() {
   return useQuery({
     queryKey: ['settings'],
-    queryFn: async () => {
+    queryFn: async (): Promise<Record<string, any>> => {
       const rows = db.select().from(settings).all();
-      const result = { ...DEFAULT_SETTINGS };
+      const result: Record<string, any> = { ...DEFAULT_SETTINGS };
       rows.forEach(row => {
         try {
-          result[row.key as keyof typeof result] = row.type === 'json' 
+          result[row.key] = row.type === 'json' 
             ? JSON.parse(row.value) 
             : row.type === 'number'
             ? Number(row.value)
@@ -36,7 +36,7 @@ export function useSettings() {
             ? row.value === 'true'
             : row.value;
         } catch {
-          result[row.key as keyof typeof result] = row.value;
+          result[row.key] = row.value;
         }
       });
       return result;
@@ -62,13 +62,24 @@ export function useSetting<T>(key: string, defaultValue: T) {
   });
 }
 
+function inferType(value: unknown): 'string' | 'number' | 'boolean' | 'json' {
+  if (typeof value === 'boolean') return 'boolean';
+  if (typeof value === 'number') return 'number';
+  if (Array.isArray(value) || (typeof value === 'object' && value !== null)) return 'json';
+  return 'string';
+}
+
+function serialize(value: unknown, type: 'string' | 'number' | 'boolean' | 'json'): string {
+  return type === 'json' ? JSON.stringify(value) : String(value);
+}
+
 export function useUpdateSetting() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ key, value, type }: { key: string; value: any; type?: 'string' | 'number' | 'boolean' | 'json' }) => {
-      const t = type || (typeof value === 'boolean' ? 'boolean' : typeof value === 'number' ? 'number' : Array.isArray(value) || typeof value === 'object' ? 'json' : 'string');
-      const v = t === 'json' ? JSON.stringify(value) : String(value);
-      return db.insert(settings).values({ key, value: v, type: t }).onConflictDoUpdate({
+      const t = type || inferType(value);
+      const v = serialize(value, t);
+      return db.insert(settings).values({ key, value: v, type: t, updatedAt: Date.now() }).onConflictDoUpdate({
         target: settings.key,
         set: { value: v, type: t, updatedAt: Date.now() },
       }).run();
@@ -84,11 +95,11 @@ export function useResetSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      const now = Date.now();
       db.delete(settings).run();
-      // Re-insert defaults
       for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-        const type = typeof value === 'boolean' ? 'boolean' : typeof value === 'number' ? 'number' : 'string';
-        db.insert(settings).values({ key, value: type === 'json' ? JSON.stringify(value) : String(value), type }).run();
+        const t = inferType(value);
+        db.insert(settings).values({ key, value: serialize(value, t), type: t, updatedAt: now }).run();
       }
     },
     onSuccess: () => {

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { sideEffects, eq, and, desc, asc } from '@/db/schema';
+import { sideEffects, eq, and, desc, asc, sql } from '@/db/schema';
 
 const COMMON_SIDE_EFFECTS = [
   'Náusea', 'Vômito', 'Diarreia', 'Constipação', 'Dor abdominal',
@@ -14,13 +14,15 @@ export function useSideEffects(userMedicationId?: string, injectionId?: string) 
   return useQuery({
     queryKey: ['sideEffects', userMedicationId, injectionId],
     queryFn: async () => {
-      let query = db.select().from(sideEffects);
-      if (injectionId) {
-        query = query.where(eq(sideEffects.injectionId, injectionId));
-      } else if (userMedicationId) {
-        query = query.where(eq(sideEffects.userMedicationId, userMedicationId));
-      }
-      return query.orderBy(desc(sideEffects.startedAt)).all();
+      const condition = injectionId
+        ? eq(sideEffects.injectionId, injectionId)
+        : userMedicationId
+        ? eq(sideEffects.userMedicationId, userMedicationId)
+        : sql`1=1`;
+      return db.select().from(sideEffects)
+        .where(condition)
+        .orderBy(desc(sideEffects.startedAt))
+        .all();
     },
     enabled: !!userMedicationId || !!injectionId,
   });
@@ -89,7 +91,7 @@ export function useUpdateSideEffect() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<typeof sideEffects.$inferInsert> }) => {
-      return db.update(sideEffects).set({ ...data, updatedAt: Date.now() }).where(eq(sideEffects.id, id)).run();
+      return db.update(sideEffects).set(data).where(eq(sideEffects.id, id)).run();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sideEffects'] });
@@ -106,7 +108,7 @@ export function useResolveSideEffect() {
       const durationHours = se ? Math.round((endedAt - se.startedAt) / 3600000) : 0;
       
       return db.update(sideEffects)
-        .set({ endedAt, durationHours, updatedAt: Date.now() })
+        .set({ endedAt, durationHours })
         .where(eq(sideEffects.id, id))
         .run();
     },

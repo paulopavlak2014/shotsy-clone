@@ -285,3 +285,38 @@ export function runMigrations() {
   seedDefaultMedications(realDb);
   saveToLocalStorage();
 }
+
+/** Apaga todos os dados do usuário (usado pelo botão "Resetar App"). */
+export function resetDatabase(): Promise<void> {
+  if (!sqliteDb) {
+    return Promise.reject(new Error('[web] resetDatabase chamado antes do initDatabase()'));
+  }
+  sqliteDb.exec('PRAGMA foreign_keys = OFF;');
+  sqliteDb.exec('BEGIN');
+  try {
+    for (const table of [
+      'reminders',
+      'side_effects',
+      'injections',
+      'user_medications',
+      'weight_entries',
+      'exports',
+      'settings',
+      'medications',
+    ]) {
+      sqliteDb.exec(`DELETE FROM ${table};`);
+    }
+    sqliteDb.exec('COMMIT');
+  } catch (error) {
+    try {
+      sqliteDb.exec('ROLLBACK');
+    } catch {
+      // ignora
+    }
+    throw error;
+  }
+  sqliteDb.exec('PRAGMA foreign_keys = ON;');
+  seedDefaultMedications(realDb);
+  saveToLocalStorage();
+  return Promise.resolve();
+}

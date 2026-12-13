@@ -41,20 +41,12 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "expo-secure-store",
       "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,
       "tsconfigPaths": true
-    },
-    "extra": {
-      "router": {
-        "origin": false
-      },
-      "eas": {
-        "projectId": "shotsy-clone"
-      }
-    },
-    "owner": "shotsy-app"
+    }
   }
 }

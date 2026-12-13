@@ -1,8 +1,8 @@
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 
 interface CardProps {
   children: React.ReactNode;
-  style?: any;
+  style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   padding?: number;
   bordered?: boolean;
@@ -10,23 +10,27 @@ interface CardProps {
 }
 
 export function Card({ children, style, onPress, padding = 16, bordered = true, shadow = false }: CardProps) {
-  const Component = onPress ? Pressable : View;
+  const baseStyle = [
+    styles.card,
+    { padding, borderWidth: bordered ? 1 : 0, borderColor: '#e4e4e7' },
+    shadow && styles.shadow,
+    onPress && styles.pressable,
+    style,
+  ];
 
-  return (
-    <Component
-      onPress={onPress}
-      style={[
-        styles.card,
-        { padding, borderWidth: bordered ? 1 : 0, borderColor: '#e4e4e7' },
-        shadow && styles.shadow,
-        onPress && styles.pressable,
-        style,
-      ]}
-      android_ripple={onPress ? { color: '#16a34a' } : undefined}
-    >
-      {children}
-    </Component>
-  );
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [baseStyle, pressed && styles.pressed]}
+        android_ripple={{ color: '#16a34a22' }}
+      >
+        {children}
+      </Pressable>
+    );
+  }
+
+  return <View style={baseStyle}>{children}</View>;
 }
 
 export function StatCard({
@@ -34,6 +38,7 @@ export function StatCard({
   value,
   delta,
   deltaLabel,
+  deltaColor,
   icon,
   color = '#16a34a',
   trend = 'neutral',
@@ -42,11 +47,12 @@ export function StatCard({
   value: string | number;
   delta?: number;
   deltaLabel?: string;
+  deltaColor?: string;
   icon: string;
   color?: string;
   trend?: 'up' | 'down' | 'neutral';
 }) {
-  const trendColor = trend === 'up' ? '#16a34a' : trend === 'down' ? '#ef4444' : '#71717a';
+  const trendColor = deltaColor ?? (trend === 'up' ? '#16a34a' : trend === 'down' ? '#ef4444' : '#71717a');
   const trendIcon = trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→';
 
   return (
@@ -105,7 +111,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   pressable: {
-    transition: 'transform 0.1s',
+    overflow: 'hidden',
+  },
+  pressed: {
+    opacity: 0.75,
   },
   statCard: { flex: 1, minWidth: 150 },
   statHeader: { alignSelf: 'flex-start', marginBottom: 8 },

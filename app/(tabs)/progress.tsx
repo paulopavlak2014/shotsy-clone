@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge } from '@/components/ui';
 import { formatDate, formatNumber } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useDeleteWeightEntry } from '@/hooks';
+import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry } from '@/hooks';
 
 export default function ProgressScreen() {
   const router = useRouter();
@@ -14,6 +14,7 @@ export default function ProgressScreen() {
   const { data: latestWeight } = useLatestWeight();
   const { data: stats } = useWeightStats();
   const createEntry = useCreateWeightEntry();
+  const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
 
   const [showModal, setShowModal] = useState(false);
@@ -42,19 +43,23 @@ export default function ProgressScreen() {
     const height = formData.height ? parseFloat(formData.height) : null;
     const bmi = height && weight ? Math.round((weight / Math.pow(height / 100, 2)) * 10) / 10 : null;
 
+    const payload = {
+      weight,
+      height,
+      bmi,
+      bodyFat: formData.bodyFat ? parseFloat(formData.bodyFat) : null,
+      muscleMass: formData.muscleMass ? parseFloat(formData.muscleMass) : null,
+      measuredAt: formData.measuredAt,
+      source: 'manual' as const,
+      notes: formData.notes || null,
+    };
+
     if (editingEntry) {
-      // update would go here
+      await updateEntry.mutateAsync({ id: editingEntry.id, data: payload });
     } else {
       await createEntry.mutateAsync({
         id: `weight_${Date.now()}`,
-        weight,
-        height,
-        bmi,
-        bodyFat: formData.bodyFat ? parseFloat(formData.bodyFat) : null,
-        muscleMass: formData.muscleMass ? parseFloat(formData.muscleMass) : null,
-        measuredAt: formData.measuredAt,
-        source: 'manual',
-        notes: formData.notes || null,
+        ...payload,
       });
     }
     setShowModal(false);
@@ -231,6 +236,7 @@ export default function ProgressScreen() {
             ))}
           </View>
         )}
+      </View>
 
       {/* Export / PDF */}
       <View style={styles.section}>
@@ -251,7 +257,14 @@ export default function ProgressScreen() {
 
       {/* Modal Registrar Peso */}
       <Modal visible={showModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => { setShowModal(false); resetForm(); }}>
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              setShowModal(false);
+              resetForm();
+            }}
+          />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingEntry ? 'Editar Peso' : 'Registrar Peso'}</Text>

@@ -58,3 +58,13 @@ coverage/
 .vercel
 .netlify
 .turbo
+
+# Android/iOS nativos (gerados por `expo prebuild` — Continuous Native Generation)
+/android/
+/ios/
+
+# Assinatura (gerada pelo CI — nunca versionar)
+*.keystore
+*.jks
+keystore.properties
+ci.keystore

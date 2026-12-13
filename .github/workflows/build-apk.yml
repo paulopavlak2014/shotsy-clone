@@ -1,0 +1,115 @@
+name: Build Android APK
+
+# Gera o APK do app automaticamente no GitHub, sem precisar de Android SDK local.
+#
+# Como baixar o APK:
+#   1. Abra a aba "Actions" do repositório e rode o workflow "Build Android APK"
+#      (botão "Run workflow"), ou dê push em `master`.
+#   2. Ao terminar, abra o job e baixe o artefato "shotsy-apk".
+#   3. Com uma tag (ex.: v1.0.0) o APK também é anexado à Release.
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: Verificar tipos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript (deve passar sem erros)
+        run: npx tsc --noEmit
+
+  build-apk:
+    name: Gerar APK
+    runs-on: ubuntu-latest
+    needs: typecheck
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Gerar projeto Android nativo (prebuild)
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Configurar assinatura do APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node .github/scripts/setup-android-signing.js
+
+      - name: Compilar APK (release)
+        working-directory: android
+        env:
+          CI_KEYSTORE_FILE: ${{ github.workspace }}/android/ci.keystore
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Compilar APK (debug) como fallback
+        if: failure()
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Preparar artefato
+        run: |
+          mkdir -p output
+          cp android/app/build/outputs/apk/release/*.apk output/ 2>/dev/null || true
+          cp android/app/build/outputs/apk/debug/*.apk output/ 2>/dev/null || true
+          ls -la output
+          test -n "$(ls -A output)" || (echo "Nenhum APK gerado" && exit 1)
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shotsy-apk
+          path: output/*.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Anexar APK à Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: output/*.apk
+          generate_release_notes: true

@@ -191,6 +191,85 @@ pnpm build:web
 # Output em dist/
 ```
 
+## 📱 Como obter o APK (sem Android SDK local)
+
+O APK é gerado automaticamente pelo **GitHub Actions** — não é necessário
+instalar Android Studio, SDK ou Java na sua máquina.
+
+1. Dê `push` neste repositório (ou abra **Actions → Build Android APK → Run workflow**).
+2. Espere o job **Gerar APK** terminar (verde ✅).
+3. Clique no job e baixe o artefato **`shotsy-apk`** — dentro dele está o `.apk`.
+4. Para anexar o APK a uma **Release**, crie uma tag: `git tag v1.0.0 && git push origin v1.0.0`.
+
+O artefato fica disponível por 90 dias.
+
+### Assinatura do APK
+
+Por padrão o CI gera um keystore efêmero: o APK instala normalmente, mas cada
+build tem uma assinatura diferente (não dá para atualizar por cima).
+
+Para assinar com **seu** keystore (recomendado em produção), cadastre estes
+secrets em **Settings → Secrets and variables → Actions**:
+
+| Secret | Conteúdo |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64` do seu arquivo `.keystore` / `.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | senha do keystore |
+| `ANDROID_KEY_ALIAS` | apelido da chave |
+| `ANDROID_KEY_PASSWORD` | senha da chave |
+
+```powershell
+# Windows: gerar o base64 do keystore
+certutil -encode "C:\caminho\upload.keystore" encoded.txt
+```
+
+### Build local (opcional)
+
+```bash
+# Gera o projeto nativo em android/ (não precisa de SDK)
+npx expo prebuild --platform android
+
+# Compila (aqui sim é necessário o Android SDK + JDK 17)
+cd android && ./gradlew assembleRelease
+```
+
+## 💊 Gestão de medicamentos
+
+Em **Ajustes** é possível cadastrar, editar e excluir medicamentos por completo:
+
+* **Adicionar medicamento** — escolhe um medicamento do catálogo (Ozempic,
+  Wegovy, Mounjaro, Zepbound) ou um personalizado, define dose, unidade,
+  frequência (semanal/diária), dia da semana, horário, data de início e notas.
+* **Criar medicamento personalizado** — nome, princípio ativo, concentração,
+  dose padrão, dose máxima, cor e ícone. Passa a aparecer em todo o app.
+* **Editar** — tratamento ou medicamento do catálogo.
+* **Excluir** — com confirmação. O tratamento excluído apaga em cascata as
+  injeções, efeitos colaterais e lembretes vinculados.
+* **Encerrar / Reativar** — histórico preservado; o tratamento sai das listas
+  ativas sem perder dados.
+
+## 🔧 Problemas corrigidos nesta revisão
+
+| Problema | Causa | Correção |
+| --- | --- | --- |
+| Tela ficava em branco / rotas não resolviam | pasta `app/(tabs/)` (grupo de rotas mal nomeado) | renomeada para `app/(tabs)/` |
+| Botões não respondiam | `TouchableOpacity` usado sem importar em `settings.tsx` | import corrigido |
+| Modais fechavam ao tocar em qualquer lugar | `onTouchStart` no overlay (evento borbulha) | overlay com `Pressable` atrás do conteúdo |
+| Botão "Importar Backup" sem ação | `onPress` ausente | modal de importação implementado |
+| "Salvar" do peso não gravava | update não implementado | `useUpdateWeightEntry` criado e ligado |
+| Crash `Text is not defined` | `Card.tsx` usava `<Text>` sem importar | import corrigido |
+| Crash ao salvar injeções/efeitos | colunas de data gravavam `Date.now()` onde o Drizzle exige `Date` | timestamps viraram `INTEGER` (ms) em todo o schema |
+| `updatedAt` inexistente em `side_effects` | coluna inexistente no `set()` | removida |
+| `sql` não definido em `useSideEffects` | import faltando | import corrigido |
+| `eq`/`desc`/`asc` inexistentes em `@/db/schema` | schema não reexportava os operadores | reexport implementado |
+| Erros de sintaxe JSX | fragmentos `<></>` ausentes, `style` duplicado, `height: 55%` | corrigidos |
+| Assets `.png` ausentes | `app.json` apontava para PNGs inexistentes | PNGs gerados a partir do design |
+| `expo-secure-store` ausente | import sem dependência | dependência adicionada |
+| Painel admin vazio | `_layout` renderizava `children` (nunca passado) | usa `<Slot/>` + redirecionamento |
+| `SegmentedControlIOS` removido do RN | API inexistente no RN 0.73 | substituído por `Button` do design system |
+| Planejador criava injeções com dose `0` | dose nunca era preenchida | dose/unidade herdadas do tratamento |
+| 136 erros de tipo | — | `tsc --noEmit` limpo |
+
 ## 🧪 Testes
 
 ```bash

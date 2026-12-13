@@ -1,0 +1,1394 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Alert,
+  Modal,
+  Pressable,
+  Switch,
+  TouchableOpacity,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Card, Button, Input, Badge } from '@/components/ui';
+import { formatDate, generateId, parseJson } from '@/utils/format';
+import {
+  useActiveMedication,
+  useUserMedications,
+  useMedications,
+  useCreateUserMedication,
+  useUpdateUserMedication,
+  useDeleteUserMedication,
+  useDeactivateUserMedication,
+  useReactivateUserMedication,
+  useCreateMedication,
+  useUpdateMedication,
+  useDeleteMedication,
+  useSettings,
+  useUpdateSetting,
+  useResetSettings,
+  useWeightEntries,
+  useInjections,
+  useSideEffects,
+  UserMedicationWithInfo,
+} from '@/hooks';
+import { resetDatabase } from '@/db';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+const FREQUENCY_OPTIONS = [
+  { value: 'weekly', label: 'Semanal', icon: '📅' },
+  { value: 'daily', label: 'Diária', icon: '☀️' },
+];
+
+const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+const MED_COLORS = ['#16a34a', '#3b82f6', '#f97316', '#8b5cf6', '#ef4444', '#0d9488', '#db2777', '#65a30d'];
+
+const MED_ICONS = ['💉', '💊', '🩹', '🧪', '⚕️', '🩺'];
+
+interface TreatmentForm {
+  medicationId: string;
+  currentDose: string;
+  doseUnit: string;
+  frequency: string;
+  injectionDay: number;
+  injectionTime: string;
+  startDate: number;
+  titrationStep: number;
+  notes: string;
+}
+
+const emptyTreatmentForm = (): TreatmentForm => ({
+  medicationId: '',
+  currentDose: '',
+  doseUnit: 'mg',
+  frequency: 'weekly',
+  injectionDay: 0,
+  injectionTime: '09:00',
+  startDate: Date.now(),
+  titrationStep: 0,
+  notes: '',
+});
+
+interface CatalogForm {
+  id: string;
+  name: string;
+  brandName: string;
+  activeIngredient: string;
+  concentration: string;
+  defaultDose: string;
+  doseUnit: string;
+  maxDose: string;
+  frequency: string;
+  color: string;
+  icon: string;
+}
+
+const emptyCatalogForm = (): CatalogForm => ({
+  id: '',
+  name: '',
+  brandName: '',
+  activeIngredient: '',
+  concentration: '',
+  defaultDose: '',
+  doseUnit: 'mg',
+  maxDose: '',
+  frequency: 'weekly',
+  color: MED_COLORS[0],
+  icon: MED_ICONS[0],
+});
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const { data: activeMed } = useActiveMedication();
+  const { data: userMeds = [] } = useUserMedications();
+  const { data: allMeds = [] } = useMedications();
+  const { data: settings } = useSettings();
+  const { data: weightEntries = [] } = useWeightEntries();
+
+  const updateSetting = useUpdateSetting();
+  const resetSettings = useResetSettings();
+  const createUserMed = useCreateUserMedication();
+  const updateUserMed = useUpdateUserMedication();
+  const deleteUserMed = useDeleteUserMedication();
+  const deactivateUserMed = useDeactivateUserMedication();
+  const reactivateUserMed = useReactivateUserMedication();
+  const createMed = useCreateMedication();
+  const updateMed = useUpdateMedication();
+  const deleteMed = useDeleteMedication();
+
+  // ---- modal de tratamento (adicionar/editar) ----
+  const [treatmentVisible, setTreatmentVisible] = useState(false);
+  const [editingTreatment, setEditingTreatment] = useState<UserMedicationWithInfo | null>(null);
+  const [treatmentForm, setTreatmentForm] = useState<TreatmentForm>(emptyTreatmentForm);
+
+  // ---- modal de medicamento personalizado (catálogo) ----
+  const [catalogVisible, setCatalogVisible] = useState(false);
+  const [editingCatalog, setEditingCatalog] = useState<{ id: string } | null>(null);
+  const [catalogForm, setCatalogForm] = useState<CatalogForm>(emptyCatalogForm);
+
+  // ---- exportação / importação ----
+  const [exportVisible, setExportVisible] = useState(false);
+  const [importVisible, setImportVisible] = useState(false);
+  const [exportType, setExportType] = useState<'json' | 'csv'>('json');
+  const [importText, setImportText] = useState('');
+
+  const activeTreatments = useMemo(() => userMeds.filter((m) => m.isActive), [userMeds]);
+  const inactiveTreatments = useMemo(() => userMeds.filter((m) => !m.isActive), [userMeds]);
+  const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
+
+  // -------------------------------------------------------------------------
+  // Tratamentos (medicamento + dose do usuário)
+  // -------------------------------------------------------------------------
+  const openNewTreatment = () => {
+    setEditingTreatment(null);
+    setTreatmentForm(emptyTreatmentForm());
+    setTreatmentVisible(true);
+  };
+
+  const openEditTreatment = (med: UserMedicationWithInfo) => {
+    setEditingTreatment(med);
+    setTreatmentForm({
+      medicationId: med.medicationId,
+      currentDose: String(med.currentDose),
+      doseUnit: med.doseUnit,
+      frequency: med.frequency,
+      injectionDay: med.injectionDay ?? 0,
+      injectionTime: med.injectionTime ?? '09:00',
+      startDate: med.startDate,
+      titrationStep: med.titrationStep ?? 0,
+      notes: med.notes ?? '',
+    });
+    setTreatmentVisible(true);
+  };
+
+  const closeTreatment = () => {
+    setTreatmentVisible(false);
+    setEditingTreatment(null);
+    setTreatmentForm(emptyTreatmentForm());
+  };
+
+  const handleTreatmentSave = async () => {
+    const dose = parseFloat(String(treatmentForm.currentDose).replace(',', '.'));
+    if (!treatmentForm.medicationId) {
+      Alert.alert('Campo obrigatório', 'Escolha um medicamento.');
+      return;
+    }
+    if (!Number.isFinite(dose) || dose <= 0) {
+      Alert.alert('Campo obrigatório', 'Informe uma dose válida maior que zero.');
+      return;
+    }
+
+    const payload = {
+      medicationId: treatmentForm.medicationId,
+      currentDose: dose,
+      doseUnit: treatmentForm.doseUnit || 'mg',
+      frequency: treatmentForm.frequency,
+      injectionDay: treatmentForm.frequency === 'weekly' ? treatmentForm.injectionDay : null,
+      injectionTime: treatmentForm.injectionTime || '09:00',
+      startDate: treatmentForm.startDate,
+      titrationStep: treatmentForm.titrationStep || 0,
+      notes: treatmentForm.notes || null,
+    };
+
+    try {
+      if (editingTreatment) {
+        await updateUserMed.mutateAsync({ id: editingTreatment.id, data: payload });
+        Alert.alert('Tudo certo', 'Tratamento atualizado.');
+      } else {
+        await createUserMed.mutateAsync({
+          id: generateId(),
+          isActive: true,
+          ...payload,
+        });
+        Alert.alert('Tudo certo', 'Medicamento adicionado ao seu tratamento.');
+      }
+      closeTreatment();
+    } catch (error) {
+      Alert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
+  const confirmDeleteTreatment = (med: UserMedicationWithInfo) => {
+    Alert.alert(
+      'Excluir tratamento',
+      `Remover "${med.name}" e todo o histórico dele (injeções, efeitos e lembretes)?\n\nEssa ação não pode ser desfeita.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir definitivamente',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteUserMed.mutateAsync(med.id);
+            } catch (error) {
+              Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const toggleTreatmentActive = (med: UserMedicationWithInfo) => {
+    if (med.isActive) {
+      Alert.alert('Encerrar tratamento', `Encerrar o tratamento com ${med.name}? O histórico será mantido.`, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Encerrar', onPress: () => deactivateUserMed.mutate(med.id) },
+      ]);
+    } else {
+      reactivateUserMed.mutate(med.id);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // Catálogo de medicamentos
+  // -------------------------------------------------------------------------
+  const openNewCatalog = () => {
+    setEditingCatalog(null);
+    setCatalogForm(emptyCatalogForm());
+    setCatalogVisible(true);
+  };
+
+  const openEditCatalog = (med: (typeof allMeds)[number]) => {
+    setEditingCatalog({ id: med.id });
+    setCatalogForm({
+      id: med.id,
+      name: med.name,
+      brandName: med.brandName ?? '',
+      activeIngredient: med.activeIngredient,
+      concentration: med.concentration,
+      defaultDose: String(med.defaultDose ?? ''),
+      doseUnit: med.doseUnit ?? 'mg',
+      maxDose: String(med.maxDose ?? ''),
+      frequency: med.frequency,
+      color: med.color ?? MED_COLORS[0],
+      icon: med.icon ?? MED_ICONS[0],
+    });
+    setCatalogVisible(true);
+  };
+
+  const closeCatalog = () => {
+    setCatalogVisible(false);
+    setEditingCatalog(null);
+    setCatalogForm(emptyCatalogForm());
+  };
+
+  const handleCatalogSave = async () => {
+    const name = catalogForm.name.trim();
+    if (!name) {
+      Alert.alert('Campo obrigatório', 'Informe o nome do medicamento.');
+      return;
+    }
+    if (!catalogForm.activeIngredient.trim()) {
+      Alert.alert('Campo obrigatório', 'Informe o princípio ativo.');
+      return;
+    }
+
+    const defaultDose = parseFloat(String(catalogForm.defaultDose).replace(',', '.')) || 0;
+    const maxDose = parseFloat(String(catalogForm.maxDose).replace(',', '.')) || null;
+
+    const payload = {
+      name,
+      brandName: catalogForm.brandName.trim() || null,
+      activeIngredient: catalogForm.activeIngredient.trim(),
+      concentration: catalogForm.concentration.trim() || '—',
+      form: 'injection',
+      frequency: catalogForm.frequency,
+      defaultDose: defaultDose || null,
+      doseUnit: catalogForm.doseUnit || 'mg',
+      maxDose,
+      color: catalogForm.color,
+      icon: catalogForm.icon,
+    };
+
+    try {
+      if (editingCatalog) {
+        await updateMed.mutateAsync({ id: editingCatalog.id, data: payload });
+        Alert.alert('Tudo certo', 'Medicamento atualizado.');
+      } else {
+        await createMed.mutateAsync({
+          id: `med_${generateId()}`,
+          isCustom: true,
+          ...payload,
+        });
+        Alert.alert('Tudo certo', `"${name}" foi adicionado à sua lista de medicamentos.`);
+      }
+      closeCatalog();
+    } catch (error) {
+      Alert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
+  const confirmDeleteCatalog = (med: (typeof allMeds)[number]) => {
+    const inUse = userMeds.some((u) => u.medicationId === med.id);
+    if (inUse) {
+      Alert.alert(
+        'Medicamento em uso',
+        `"${med.name}" está vinculado a um tratamento. Remova o tratamento antes de excluí-lo.`
+      );
+      return;
+    }
+
+    Alert.alert('Excluir medicamento', `Remover "${med.name}" da sua lista de medicamentos?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteMed.mutateAsync(med.id);
+          } catch (error) {
+            Alert.alert('Erro', error instanceof Error ? error.message : 'Não foi possível excluir.');
+          }
+        },
+      },
+    ]);
+  };
+
+  // -------------------------------------------------------------------------
+  // Backup
+  // -------------------------------------------------------------------------
+  const handleExport = async () => {
+    try {
+      const base = {
+        exportedAt: new Date().toISOString(),
+        version: '1.0',
+        app: 'Shotsy Clone',
+      };
+
+      let content: string;
+      let fileName: string;
+      let mimeType: string;
+
+      if (exportType === 'csv') {
+        const rows = [['Medicamento', 'Dose', 'Unidade', 'Frequência', 'Início', 'Status']];
+        userMeds.forEach((m) => {
+          rows.push([
+            m.name,
+            String(m.currentDose),
+            m.doseUnit,
+            m.frequency,
+            new Date(m.startDate).toISOString(),
+            m.isActive ? 'Ativo' : 'Encerrado',
+          ]);
+        });
+        content = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+        fileName = `shotsy-medicamentos-${Date.now()}.csv`;
+        mimeType = 'text/csv';
+      } else {
+        content = JSON.stringify(
+          { ...base, medications: allMeds, treatments: userMeds, weights: weightEntries },
+          null,
+          2
+        );
+        fileName = `shotsy-backup-${Date.now()}.json`;
+        mimeType = 'application/json';
+      }
+
+      const uri = `${FileSystem.documentDirectory}${fileName}`;
+      await FileSystem.writeAsStringAsync(uri, content);
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Exportar Backup' });
+      }
+      setExportVisible(false);
+      Alert.alert('Sucesso', 'Backup exportado.');
+    } catch {
+      Alert.alert('Erro', 'Falha ao exportar o backup.');
+    }
+  };
+
+  const handleImport = async () => {
+    const text = importText.trim();
+    if (!text) {
+      Alert.alert('Vazio', 'Cole o conteúdo do backup JSON para importar.');
+      return;
+    }
+
+    try {
+      const data = JSON.parse(text);
+      const meds: any[] = Array.isArray(data.medications) ? data.medications : [];
+      const treatments: any[] = Array.isArray(data.treatments) ? data.treatments : [];
+
+      let created = 0;
+      for (const med of meds) {
+        if (!med?.id || !med?.name || allMeds.some((m) => m.id === med.id)) continue;
+        await createMed.mutateAsync({
+          id: String(med.id),
+          name: String(med.name),
+          brandName: med.brandName ?? null,
+          activeIngredient: String(med.activeIngredient ?? '—'),
+          concentration: String(med.concentration ?? '—'),
+          form: String(med.form ?? 'injection'),
+          frequency: String(med.frequency ?? 'weekly'),
+          defaultDose: med.defaultDose ?? null,
+          doseUnit: med.doseUnit ?? 'mg',
+          maxDose: med.maxDose ?? null,
+          titrationSchedule: med.titrationSchedule ?? null,
+          injectionSites: med.injectionSites ?? null,
+          color: med.color ?? MED_COLORS[0],
+          icon: med.icon ?? MED_ICONS[0],
+          isCustom: true,
+        });
+        created++;
+      }
+
+      for (const t of treatments) {
+        if (!t?.medicationId || t.currentDose == null) continue;
+        if (userMeds.some((u) => u.id === t.id)) continue;
+        await createUserMed.mutateAsync({
+          id: t.id ? String(t.id) : generateId(),
+          medicationId: String(t.medicationId),
+          currentDose: Number(t.currentDose),
+          doseUnit: String(t.doseUnit ?? 'mg'),
+          frequency: String(t.frequency ?? 'weekly'),
+          injectionDay: t.injectionDay ?? null,
+          injectionTime: t.injectionTime ?? '09:00',
+          titrationStep: t.titrationStep ?? 0,
+          startDate: Number(t.startDate ?? Date.now()),
+          endDate: t.endDate ?? null,
+          isActive: t.isActive !== false,
+          notes: t.notes ?? null,
+        });
+        created++;
+      }
+
+      setImportVisible(false);
+      setImportText('');
+      Alert.alert('Importação concluída', `${created} registro(s) importado(s).`);
+    } catch {
+      Alert.alert('Erro', 'JSON inválido. Verifique o conteúdo e tente novamente.');
+    }
+  };
+
+  const handleReset = () => {
+    Alert.alert('Resetar app', 'Isso apagará TODOS os dados (medicamentos, injeções, efeitos e pesos). Confirmar?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Apagar tudo',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await resetDatabase();
+            await resetSettings.mutateAsync();
+            Alert.alert('Concluído', 'Todos os dados foram apagados.');
+          } catch {
+            Alert.alert('Erro', 'Não foi possível resetar o app.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const toggleSetting = (key: string, value: boolean) => updateSetting.mutate({ key, value });
+
+  // -------------------------------------------------------------------------
+  // Render
+  // -------------------------------------------------------------------------
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {/* Meus tratamentos */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Meus Medicamentos</Text>
+          <Button variant="primary" size="small" onPress={openNewTreatment}>
+            <Ionicons name="add" size={16} color="#fff" />
+            <Text style={{ color: '#fff', fontWeight: '600' }}> Adicionar</Text>
+          </Button>
+        </View>
+
+        {activeTreatments.length === 0 && inactiveTreatments.length === 0 ? (
+          <Card style={styles.addMedCard} onPress={openNewTreatment}>
+            <Text style={styles.addMedIcon}>💉</Text>
+            <Text style={styles.addMedTitle}>Nenhum medicamento ainda</Text>
+            <Text style={styles.addMedText}>Toque aqui para adicionar seu primeiro medicamento</Text>
+          </Card>
+        ) : (
+          <>
+            {activeTreatments.map((med) => (
+              <TreatmentCard
+                key={med.id}
+                med={med}
+                onEdit={() => openEditTreatment(med)}
+                onDelete={() => confirmDeleteTreatment(med)}
+                onToggle={() => toggleTreatmentActive(med)}
+              />
+            ))}
+            {inactiveTreatments.map((med) => (
+              <TreatmentCard
+                key={med.id}
+                med={med}
+                onEdit={() => openEditTreatment(med)}
+                onDelete={() => confirmDeleteTreatment(med)}
+                onToggle={() => toggleTreatmentActive(med)}
+              />
+            ))}
+          </>
+        )}
+      </View>
+
+      {/* Catálogo de medicamentos */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Catálogo de Medicamentos</Text>
+          <Button variant="outline" size="small" onPress={openNewCatalog}>
+            <Ionicons name="add-outline" size={16} color="#16a34a" />
+            <Text style={{ color: '#16a34a', fontWeight: '600' }}> Criar</Text>
+          </Button>
+        </View>
+        <Text style={styles.sectionHint}>
+          {customMeds.length > 0
+            ? 'Você pode editar ou excluir os medicamentos criados por você.'
+            : 'Crie medicamentos personalizados além dos padrões (Ozempic, Wegovy, Mounjaro, Zepbound).'}
+        </Text>
+
+        <Card style={styles.catalogCard}>
+          {allMeds.map((med, idx) => (
+            <View
+              key={med.id}
+              style={[styles.catalogRow, idx === allMeds.length - 1 && styles.catalogRowLast]}
+            >
+              <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
+                <Text style={styles.medIconText}>{med.icon ?? '💉'}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.catalogName}>{med.name}</Text>
+                  {med.isCustom ? (
+                    <Badge variant="info" size="small">Personalizado</Badge>
+                  ) : (
+                    <Badge variant="default" size="small">Padrão</Badge>
+                  )}
+                </View>
+                <Text style={styles.catalogDetail}>
+                  {med.activeIngredient} • {med.concentration}
+                  {med.defaultDose ? ` • ${med.defaultDose} ${med.doseUnit ?? 'mg'}` : ''}
+                </Text>
+              </View>
+              <View style={styles.medActions}>
+                <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} />
+                <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} />
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
+
+      {/* Lembretes */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Lembretes</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Injeções</Text>
+              <Text style={styles.settingDesc}>Lembrete para aplicar a injeção</Text>
+            </View>
+            <Switch
+              value={!!settings?.injectionReminderEnabled}
+              onValueChange={(v) => toggleSetting('injectionReminderEnabled', v)}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Horário</Text>
+              <Text style={styles.settingDesc}>Quando receber o lembrete</Text>
+            </View>
+            <Input
+              value={String(settings?.injectionReminderTime ?? '09:00')}
+              onChangeText={(v) => updateSetting.mutate({ key: 'injectionReminderTime', value: v })}
+              placeholder="09:00"
+              style={{ width: 110 }}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Mudança de dose</Text>
+              <Text style={styles.settingDesc}>Avisar quando for hora de aumentar a dose</Text>
+            </View>
+            <Switch
+              value={!!settings?.doseChangeReminderEnabled}
+              onValueChange={(v) => toggleSetting('doseChangeReminderEnabled', v)}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Reabastecimento</Text>
+              <Text style={styles.settingDesc}>Lembrar de comprar novo medicamento</Text>
+            </View>
+            <Switch
+              value={!!settings?.refillReminderEnabled}
+              onValueChange={(v) => toggleSetting('refillReminderEnabled', v)}
+            />
+          </View>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Antecedência (dias)</Text>
+            </View>
+            <Input
+              value={String(settings?.refillReminderDays ?? 7)}
+              onChangeText={(v) => updateSetting.mutate({ key: 'refillReminderDays', value: parseInt(v, 10) || 7 })}
+              placeholder="7"
+              keyboardType="numeric"
+              style={{ width: 90 }}
+            />
+          </View>
+        </Card>
+      </View>
+
+      {/* Backup & Dados */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Backup & Dados</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Backup automático</Text>
+              <Text style={styles.settingDesc}>Salvar backup periódico</Text>
+            </View>
+            <Switch
+              value={!!settings?.backupEnabled}
+              onValueChange={(v) => toggleSetting('backupEnabled', v)}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <Button variant="outline" fullWidth onPress={() => setExportVisible(true)}>
+              <Ionicons name="download-outline" size={18} color="#16a34a" />
+              <Text style={{ color: '#16a34a', fontWeight: '600' }}> Exportar Backup</Text>
+            </Button>
+          </View>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <Button variant="outline" fullWidth onPress={() => setImportVisible(true)}>
+              <Ionicons name="cloud-upload-outline" size={18} color="#3b82f6" />
+              <Text style={{ color: '#3b82f6', fontWeight: '600' }}> Importar Backup</Text>
+            </Button>
+          </View>
+        </Card>
+      </View>
+
+      {/* Aparência */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Aparência</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <Text style={styles.settingLabel}>Tema</Text>
+            <View style={styles.themeOptions}>
+              {(['system', 'light', 'dark'] as const).map((theme) => (
+                <TouchableOpacity
+                  key={theme}
+                  style={[styles.themeOption, settings?.theme === theme && styles.themeOptionSelected]}
+                  onPress={() => updateSetting.mutate({ key: 'theme', value: theme })}
+                >
+                  <Text style={[styles.themeLabel, settings?.theme === theme && styles.themeLabelSelected]}>
+                    {theme === 'system' ? 'Sistema' : theme === 'light' ? 'Claro' : 'Escuro'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <View style={styles.settingRow}>
+            <Text style={styles.settingLabel}>Idioma</Text>
+            <Input
+              value={String(settings?.language ?? 'pt-BR')}
+              onChangeText={(v) => updateSetting.mutate({ key: 'language', value: v })}
+              placeholder="pt-BR"
+              style={{ width: 110 }}
+            />
+          </View>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <Text style={styles.settingLabel}>Unidades</Text>
+            <View style={styles.themeOptions}>
+              {(['metric', 'imperial'] as const).map((unit) => (
+                <TouchableOpacity
+                  key={unit}
+                  style={[styles.themeOption, settings?.units === unit && styles.themeOptionSelected]}
+                  onPress={() => updateSetting.mutate({ key: 'units', value: unit })}
+                >
+                  <Text style={[styles.themeLabel, settings?.units === unit && styles.themeLabelSelected]}>
+                    {unit === 'metric' ? 'kg/cm' : 'lb/in'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </Card>
+      </View>
+
+      {/* Segurança */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Segurança</Text>
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Autenticação biométrica</Text>
+              <Text style={styles.settingDesc}>Face ID / Touch ID / Impressão digital</Text>
+            </View>
+            <Switch
+              value={!!settings?.biometricAuth}
+              onValueChange={(v) => toggleSetting('biometricAuth', v)}
+            />
+          </View>
+        </Card>
+      </View>
+
+      {/* Sobre */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Sobre</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Versão</Text>
+            <Text style={styles.infoValue}>1.0.0</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Banco de dados</Text>
+            <Text style={styles.infoValue}>SQLite local</Text>
+          </View>
+          <View style={[styles.infoRow, styles.settingRowLast]}>
+            <Text style={styles.infoLabel}>Dados salvos</Text>
+            <Text style={styles.infoValue}>
+              {userMeds.length} tratamento(s) • {weightEntries.length} peso(s)
+            </Text>
+          </View>
+          <View style={{ padding: 16 }}>
+            <Button variant="destructive" fullWidth onPress={handleReset}>
+              <Ionicons name="trash-outline" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '600' }}> Resetar App</Text>
+            </Button>
+          </View>
+        </Card>
+      </View>
+
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Shotsy v1.0.0</Text>
+        <Text style={styles.footerText}>Dados salvos localmente • Privacidade total</Text>
+      </View>
+
+      {/* ------------------------------- Modais ------------------------------- */}
+      <TreatmentModal
+        visible={treatmentVisible}
+        onClose={closeTreatment}
+        onSave={handleTreatmentSave}
+        form={treatmentForm}
+        setForm={setTreatmentForm}
+        allMeds={allMeds}
+        isEditing={!!editingTreatment}
+        saving={createUserMed.isPending || updateUserMed.isPending}
+      />
+
+      <CatalogModal
+        visible={catalogVisible}
+        onClose={closeCatalog}
+        onSave={handleCatalogSave}
+        form={catalogForm}
+        setForm={setCatalogForm}
+        isEditing={!!editingCatalog}
+        saving={createMed.isPending || updateMed.isPending}
+      />
+
+      <Modal visible={exportVisible} animationType="slide" transparent onRequestClose={() => setExportVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setExportVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Exportar Backup</Text>
+              <TouchableOpacity onPress={() => setExportVisible(false)} hitSlop={12}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={styles.modalSectionTitle}>Formato</Text>
+              <View style={styles.exportOptions}>
+                {(['json', 'csv'] as const).map((fmt) => (
+                  <TouchableOpacity
+                    key={fmt}
+                    style={[styles.exportOption, exportType === fmt && styles.exportOptionSelected]}
+                    onPress={() => setExportType(fmt)}
+                  >
+                    <Text style={[styles.exportLabel, exportType === fmt && styles.exportLabelSelected]}>
+                      {fmt.toUpperCase()}
+                    </Text>
+                    <Text style={styles.exportDesc}>
+                      {fmt === 'json' ? 'Estrutura completa' : 'Para planilhas'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setExportVisible(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={handleExport}>Exportar</Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={importVisible} animationType="slide" transparent onRequestClose={() => setImportVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setImportVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Importar Backup</Text>
+              <TouchableOpacity onPress={() => setImportVisible(false)} hitSlop={12}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={styles.modalSectionTitle}>Cole o conteúdo do arquivo .json exportado</Text>
+              <Input
+                value={importText}
+                onChangeText={setImportText}
+                placeholder='{"medications": [...], "treatments": [...]}'
+                multiline
+                numberOfLines={6}
+                inputStyle={{ minHeight: 140 }}
+              />
+            </View>
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setImportVisible(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={handleImport}>Importar</Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Componentes auxiliares
+// ---------------------------------------------------------------------------
+
+function IconButton({ icon, color, onPress }: { icon: any; color: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={styles.iconButton} onPress={onPress} hitSlop={8}>
+      <Ionicons name={icon} size={18} color={color} />
+    </TouchableOpacity>
+  );
+}
+
+function TreatmentCard({
+  med,
+  onEdit,
+  onDelete,
+  onToggle,
+}: {
+  med: UserMedicationWithInfo;
+  onEdit: () => void;
+  onDelete: () => void;
+  onToggle: () => void;
+}) {
+  const steps = parseJson<{ week: number; dose: number }[]>(med.titrationSchedule, []);
+  const currentStep = med.titrationStep ?? 0;
+
+  return (
+    <Card style={styles.medCard}>
+      <View style={styles.medCardHeader}>
+        <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
+          <Text style={styles.medIconText}>{med.icon ?? '💊'}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.medName}>{med.name}</Text>
+            {med.isActive ? (
+              <Badge variant="success" size="small">Ativo</Badge>
+            ) : (
+              <Badge variant="default" size="small">Encerrado</Badge>
+            )}
+          </View>
+          <Text style={styles.medDetail}>
+            {med.currentDose} {med.doseUnit} • {med.frequency === 'weekly' ? 'Semanal' : 'Diário'}
+          </Text>
+          <Text style={styles.medDetail}>Iniciado em {formatDate(med.startDate)}</Text>
+        </View>
+        <View style={styles.medActions}>
+          <IconButton icon="create-outline" color="#3b82f6" onPress={onEdit} />
+          <IconButton icon="trash-outline" color="#ef4444" onPress={onDelete} />
+        </View>
+      </View>
+
+      {steps.length > 0 && (
+        <View style={styles.titrationSection}>
+          <Text style={styles.titrationTitle}>Plano de Titulação</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.titrationSteps}>
+              {steps.map((step, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.titrationStep,
+                    idx === currentStep && styles.titrationStepActive,
+                    idx < currentStep && styles.titrationStepDone,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.titrationStepNum,
+                      idx <= currentStep && styles.titrationStepNumActive,
+                    ]}
+                  >
+                    <Text style={styles.titrationStepNumText}>{idx + 1}</Text>
+                  </View>
+                  <View>
+                    <Text style={styles.titrationWeek}>Semana {step.week}</Text>
+                    <Text style={styles.titrationDose}>
+                      {step.dose} {med.doseUnit}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      <View style={styles.treatmentFooter}>
+        <Button variant="ghost" size="small" onPress={onToggle}>
+          {med.isActive ? 'Encerrar tratamento' : 'Reativar tratamento'}
+        </Button>
+      </View>
+    </Card>
+  );
+}
+
+function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEditing, saving }: any) {
+  if (!visible) return null;
+
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>{isEditing ? 'Editar Medicamento' : 'Adicionar Medicamento'}</Text>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
+              <Ionicons name="close-outline" size={24} color="#71717a" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.modalBody}>
+            <Text style={styles.modalSectionTitle}>Medicamento</Text>
+            <View style={styles.medOptions}>
+              {allMeds.map((med: any) => (
+                <TouchableOpacity
+                  key={med.id}
+                  style={[styles.medOption, form.medicationId === med.id && styles.medOptionSelected]}
+                  onPress={() =>
+                    setForm({
+                      ...form,
+                      medicationId: med.id,
+                      currentDose: String(med.defaultDose ?? form.currentDose ?? ''),
+                      doseUnit: med.doseUnit ?? form.doseUnit,
+                      frequency: med.frequency ?? form.frequency,
+                    })
+                  }
+                >
+                  <View style={[styles.medOptionIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
+                    <Text style={styles.medOptionIconText}>{med.icon ?? '💊'}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.medOptionName}>{med.name}</Text>
+                    <Text style={styles.medOptionDetail}>
+                      {med.activeIngredient} • {med.concentration}
+                    </Text>
+                  </View>
+                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={20} color="#16a34a" />}
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.formRow}>
+              <Input
+                label="Dose Atual *"
+                value={String(form.currentDose ?? '')}
+                onChangeText={(v) => setForm({ ...form, currentDose: v })}
+                placeholder="Ex: 0.5"
+                keyboardType="decimal-pad"
+                style={{ flex: 1 }}
+              />
+              <Input
+                label="Unidade"
+                value={form.doseUnit}
+                onChangeText={(v) => setForm({ ...form, doseUnit: v })}
+                placeholder="mg"
+                style={{ width: 100 }}
+              />
+            </View>
+
+            <Text style={styles.modalSectionTitle}>Frequência</Text>
+            <View style={styles.freqOptions}>
+              {FREQUENCY_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
+                  onPress={() => setForm({ ...form, frequency: opt.value })}
+                >
+                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {form.frequency === 'weekly' && (
+              <>
+                <Text style={styles.modalSectionTitle}>Dia da Semana</Text>
+                <View style={styles.dayOptions}>
+                  {WEEK_DAYS.map((day, idx) => (
+                    <TouchableOpacity
+                      key={day}
+                      style={[styles.dayOpt, form.injectionDay === idx && styles.dayOptSelected]}
+                      onPress={() => setForm({ ...form, injectionDay: idx })}
+                    >
+                      <Text style={[styles.dayOptLabel, form.injectionDay === idx && styles.dayOptLabelSelected]}>
+                        {day}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+
+            <Input
+              label="Horário"
+              value={form.injectionTime}
+              onChangeText={(v) => setForm({ ...form, injectionTime: v })}
+              placeholder="09:00"
+            />
+
+            <Input
+              label="Data de Início"
+              value={formatDate(form.startDate).split(' ')[0]}
+              onChangeText={() => {}}
+              editable={false}
+            />
+
+            <Input
+              label="Observações"
+              value={form.notes}
+              onChangeText={(v) => setForm({ ...form, notes: v })}
+              placeholder="Notas sobre o tratamento..."
+              multiline
+              numberOfLines={3}
+            />
+          </ScrollView>
+
+          <View style={styles.modalFooter}>
+            <Button variant="outline" onPress={onClose}>Cancelar</Button>
+            <Button variant="primary" onPress={onSave} loading={saving}>
+              {isEditing ? 'Salvar alterações' : 'Adicionar'}
+            </Button>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, saving }: any) {
+  if (!visible) return null;
+
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>
+              {isEditing ? 'Editar Medicamento' : 'Novo Medicamento'}
+            </Text>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
+              <Ionicons name="close-outline" size={24} color="#71717a" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.modalBody}>
+            <Input
+              label="Nome *"
+              value={form.name}
+              onChangeText={(v) => setForm({ ...form, name: v })}
+              placeholder="Ex: Saxenda"
+              autoCapitalize="words"
+            />
+            <Input
+              label="Nome comercial"
+              value={form.brandName}
+              onChangeText={(v) => setForm({ ...form, brandName: v })}
+              placeholder="Ex: Saxenda"
+              autoCapitalize="words"
+            />
+            <Input
+              label="Princípio ativo *"
+              value={form.activeIngredient}
+              onChangeText={(v) => setForm({ ...form, activeIngredient: v })}
+              placeholder="Ex: Liraglutida"
+              autoCapitalize="words"
+            />
+            <Input
+              label="Concentração"
+              value={form.concentration}
+              onChangeText={(v) => setForm({ ...form, concentration: v })}
+              placeholder="Ex: 6mg/mL"
+            />
+            <View style={styles.formRow}>
+              <Input
+                label="Dose padrão"
+                value={String(form.defaultDose ?? '')}
+                onChangeText={(v) => setForm({ ...form, defaultDose: v })}
+                placeholder="Ex: 0.6"
+                keyboardType="decimal-pad"
+                style={{ flex: 1 }}
+              />
+              <Input
+                label="Unidade"
+                value={form.doseUnit}
+                onChangeText={(v) => setForm({ ...form, doseUnit: v })}
+                placeholder="mg"
+                style={{ width: 100 }}
+              />
+            </View>
+            <Input
+              label="Dose máxima"
+              value={String(form.maxDose ?? '')}
+              onChangeText={(v) => setForm({ ...form, maxDose: v })}
+              placeholder="Ex: 3.0"
+              keyboardType="decimal-pad"
+            />
+
+            <Text style={styles.modalSectionTitle}>Frequência</Text>
+            <View style={styles.freqOptions}>
+              {FREQUENCY_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
+                  onPress={() => setForm({ ...form, frequency: opt.value })}
+                >
+                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.modalSectionTitle}>Cor</Text>
+            <View style={styles.colorRow}>
+              {MED_COLORS.map((color) => (
+                <TouchableOpacity
+                  key={color}
+                  style={[styles.colorSwatch, { backgroundColor: color }, form.color === color && styles.colorSwatchSelected]}
+                  onPress={() => setForm({ ...form, color })}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.modalSectionTitle}>Ícone</Text>
+            <View style={styles.colorRow}>
+              {MED_ICONS.map((icon) => (
+                <TouchableOpacity
+                  key={icon}
+                  style={[styles.iconSwatch, form.icon === icon && styles.iconSwatchSelected]}
+                  onPress={() => setForm({ ...form, icon })}
+                >
+                  <Text style={{ fontSize: 20 }}>{icon}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+
+          <View style={styles.modalFooter}>
+            <Button variant="outline" onPress={onClose}>Cancelar</Button>
+            <Button variant="primary" onPress={onSave} loading={saving}>
+              {isEditing ? 'Salvar alterações' : 'Criar medicamento'}
+            </Button>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  content: { padding: 20, paddingBottom: 40, gap: 22 },
+
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  sectionHint: { fontSize: 12, color: '#71717a' },
+
+  // Tratamentos
+  medCard: { padding: 0, overflow: 'hidden' },
+  medCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  medIcon: { width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  medIconText: { fontSize: 24 },
+  medName: { fontSize: 17, fontWeight: '700', color: '#18181b' },
+  medDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
+  medActions: { flexDirection: 'row', gap: 6 },
+  iconButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  titrationSection: { padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7', backgroundColor: '#fafafa' },
+  titrationTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 12 },
+  titrationSteps: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  titrationStep: {
+    width: 92,
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+  },
+  titrationStepDone: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
+  titrationStepActive: { backgroundColor: '#fff', borderColor: '#16a34a', borderWidth: 2 },
+  titrationStepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#e4e4e7',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  titrationStepNumActive: { backgroundColor: '#16a34a' },
+  titrationStepNumText: { color: '#3f3f46', fontWeight: '700', fontSize: 12 },
+  titrationWeek: { fontSize: 11, color: '#71717a' },
+  titrationDose: { fontSize: 13, fontWeight: '600', color: '#18181b' },
+  treatmentFooter: {
+    padding: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e4e4e7',
+    alignItems: 'flex-end',
+  },
+
+  addMedCard: { padding: 30, alignItems: 'center', backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 2, borderStyle: 'dashed' },
+  addMedIcon: { fontSize: 32, marginBottom: 8 },
+  addMedTitle: { fontSize: 16, fontWeight: '700', color: '#166534', marginBottom: 4 },
+  addMedText: { fontSize: 13, color: '#16a34a', textAlign: 'center' },
+
+  // Catálogo
+  catalogCard: { padding: 0 },
+  catalogRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f4f4f5',
+  },
+  catalogRowLast: { borderBottomWidth: 0 },
+  catalogName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
+  catalogDetail: { fontSize: 12, color: '#71717a', marginTop: 2 },
+
+  // Configurações genéricas
+  settingsCard: { padding: 0 },
+  settingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e4e4e7',
+  },
+  settingRowLast: { borderBottomWidth: 0 },
+  settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
+  settingDesc: { fontSize: 12, color: '#71717a', marginTop: 2 },
+
+  themeOptions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' },
+  themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8 },
+  themeOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  themeLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
+  themeLabelSelected: { color: '#16a34a' },
+
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  infoLabel: { fontSize: 14, color: '#71717a' },
+  infoValue: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+
+  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7', alignItems: 'center', gap: 4 },
+  footerText: { fontSize: 12, color: '#a1a1aa' },
+
+  // Modais
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '90%', overflow: 'hidden' },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e4e4e7',
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalBody: { padding: 20, gap: 14 },
+  modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e4e4e7',
+  },
+
+  medOptions: { gap: 8 },
+  medOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    borderRadius: 10,
+  },
+  medOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  medOptionIcon: { width: 40, height: 40, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  medOptionIconText: { fontSize: 18 },
+  medOptionName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
+  medOptionDetail: { fontSize: 12, color: '#71717a' },
+
+  formRow: { flexDirection: 'row', gap: 12 },
+  freqOptions: { flexDirection: 'row', gap: 8 },
+  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
+  freqOptLabelSelected: { color: '#16a34a' },
+
+  dayOptions: { flexDirection: 'row', gap: 6 },
+  dayOpt: { flex: 1, paddingVertical: 10, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
+  dayOptLabelSelected: { color: '#16a34a' },
+
+  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  colorSwatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: 'transparent' },
+  colorSwatchSelected: { borderColor: '#18181b' },
+  iconSwatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  iconSwatchSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+
+  exportOptions: { flexDirection: 'row', gap: 12 },
+  exportOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 10, alignItems: 'flex-start' },
+  exportOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  exportLabel: { fontSize: 16, fontWeight: '600', color: '#18181b' },
+  exportLabelSelected: { color: '#16a34a' },
+  exportDesc: { fontSize: 12, color: '#71717a', marginTop: 4 },
+});

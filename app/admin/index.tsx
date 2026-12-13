@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Button, Alert, ActivityIndicator, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, Alert, ActivityIndicator, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { Button } from '@/components/ui';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 
@@ -78,12 +79,13 @@ export default function AdminLogin() {
           {error && <Text style={styles.error}>{error}</Text>}
 
           <Button
-            title={loading ? 'Entrando...' : 'Acessar Painel'}
             onPress={handleLogin}
             disabled={loading}
-            color="#16a34a"
+            fullWidth
             style={styles.button}
-          />
+          >
+            {loading ? 'Entrando...' : 'Acessar Painel'}
+          </Button>
         </View>
 
         <View style={styles.footer}>

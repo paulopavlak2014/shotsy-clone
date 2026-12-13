@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge } from '@/components/ui';
@@ -32,7 +32,7 @@ export default function SideEffectsScreen() {
     notes: '',
   });
 
-  const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => b.endedAt - a.endedAt);
+  const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
   const ongoingEffects = sideEffects.filter(se => !se.endedAt).sort((a, b) => b.startedAt - a.startedAt);
 
   const resetForm = () => {
@@ -201,7 +201,14 @@ export default function SideEffectsScreen() {
 
       {/* Modal Novo/Editar */}
       <Modal visible={showModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => { setShowModal(false); resetForm(); }}>
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              setShowModal(false);
+              resetForm();
+            }}
+          />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingSE ? 'Editar Efeito' : 'Novo Efeito Colateral'}</Text>
@@ -281,7 +288,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   emptyCard: { padding: 30, alignItems: 'center' },
   emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginTop: 8, marginBottom: 4 },
-  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
   list: { gap: 10 },
   seCard: { padding: 16 },
   seHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },

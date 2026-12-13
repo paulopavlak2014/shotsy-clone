@@ -1,4 +1,11 @@
 // Migrations SQL compartilhadas entre native (expo-sqlite) e web (sql.js)
+//
+// Convenção de timestamps: todas as colunas de data guardam o valor em
+// MILISSEGUNDOS (mesma base de `Date.now()`). O default abaixo espelha a
+// expressão `nowExpr` de src/db/schema.ts para que leitura e escrita nunca
+// misturem segundos e milissegundos.
+const NOW_DEFAULT = "DEFAULT (CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))";
+
 export const migrations: string[] = [
   // Migration 001: Initial schema
   `CREATE TABLE IF NOT EXISTS medications (
@@ -17,8 +24,8 @@ export const migrations: string[] = [
     color TEXT DEFAULT '#16a34a',
     icon TEXT DEFAULT '💉',
     is_custom INTEGER DEFAULT 0,
-    created_at INTEGER DEFAULT (unixepoch()),
-    updated_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS user_medications (
@@ -34,8 +41,8 @@ export const migrations: string[] = [
     end_date INTEGER,
     is_active INTEGER DEFAULT 1,
     notes TEXT,
-    created_at INTEGER DEFAULT (unixepoch()),
-    updated_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS injections (
@@ -50,8 +57,8 @@ export const migrations: string[] = [
     status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'administered', 'skipped', 'missed')),
     notes TEXT,
     side_effects TEXT,
-    created_at INTEGER DEFAULT (unixepoch()),
-    updated_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS side_effects (
@@ -64,7 +71,7 @@ export const migrations: string[] = [
     ended_at INTEGER,
     duration_hours INTEGER,
     notes TEXT,
-    created_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS weight_entries (
@@ -77,14 +84,14 @@ export const migrations: string[] = [
     measured_at INTEGER NOT NULL,
     source TEXT DEFAULT 'manual' CHECK (source IN ('manual', 'healthkit', 'google_fit', 'scale')),
     notes TEXT,
-    created_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
     type TEXT DEFAULT 'string' CHECK (type IN ('string', 'number', 'boolean', 'json')),
-    updated_at INTEGER DEFAULT (unixepoch())
+    updated_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS reminders (
@@ -96,8 +103,8 @@ export const migrations: string[] = [
     body TEXT,
     is_enabled INTEGER DEFAULT 1,
     notification_id TEXT,
-    created_at INTEGER DEFAULT (unixepoch()),
-    updated_at INTEGER DEFAULT (unixepoch())
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
   );`,
 
   `CREATE TABLE IF NOT EXISTS exports (
@@ -108,7 +115,7 @@ export const migrations: string[] = [
     file_path TEXT,
     file_size INTEGER,
     error TEXT,
-    created_at INTEGER DEFAULT (unixepoch()),
+    created_at INTEGER ${NOW_DEFAULT},
     completed_at INTEGER
   );`,
 

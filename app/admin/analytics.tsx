@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, SegmentedControlIOS } from 'react-native';
-import { Card, ChartCard } from '@/components/ui';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { Button, Card, ChartCard } from '@/components/ui';
 import { formatNumber } from '@/utils/format';
 
 interface AnalyticsData {

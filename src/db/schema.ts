@@ -1,5 +1,31 @@
-import { sqliteTable, text, integer, real, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+
+/**
+ * Operadores do Drizzle re-exportados para conveniência.
+ * Toda a camada de hooks importa `eq`, `and`, `desc` etc. daqui.
+ */
+export {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
+
+/**
+ * Convenção de timestamps do projeto:
+ * todas as colunas de data são `INTEGER` com o valor em **milissegundos**
+ * (mesma base de `Date.now()`), para que leitura e escrita sejam triviais.
+ */
+export const nowExpr = sql`(CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))`;
 
 export const medications = sqliteTable('medications', {
   id: text('id').primaryKey(),
@@ -17,8 +43,8 @@ export const medications = sqliteTable('medications', {
   color: text('color').default('#16a34a'),
   icon: text('icon').default('💉'),
   isCustom: integer('is_custom', { mode: 'boolean' }).default(false),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
 });
 
 export const userMedications = sqliteTable('user_medications', {
@@ -30,19 +56,19 @@ export const userMedications = sqliteTable('user_medications', {
   injectionDay: integer('injection_day'), // 0-6 for weekly
   injectionTime: text('injection_time'), // HH:mm
   titrationStep: integer('titration_step').default(0),
-  startDate: integer('start_date', { mode: 'timestamp' }).notNull(),
-  endDate: integer('end_date', { mode: 'timestamp' }),
+  startDate: integer('start_date').notNull(),
+  endDate: integer('end_date'),
   isActive: integer('is_active', { mode: 'boolean' }).default(true),
   notes: text('notes'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
 });
 
 export const injections = sqliteTable('injections', {
   id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
-  scheduledAt: integer('scheduled_at', { mode: 'timestamp' }).notNull(),
-  administeredAt: integer('administered_at', { mode: 'timestamp' }),
+  scheduledAt: integer('scheduled_at').notNull(),
+  administeredAt: integer('administered_at'),
   dose: real('dose').notNull(),
   doseUnit: text('dose_unit').notNull(),
   site: text('site'), // 'abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'
@@ -50,8 +76,8 @@ export const injections = sqliteTable('injections', {
   status: text('status', { enum: ['pending', 'administered', 'skipped', 'missed'] }).default('pending'),
   notes: text('notes'),
   sideEffects: text('side_effects'), // JSON array
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
 });
 
 export const sideEffects = sqliteTable('side_effects', {
@@ -60,11 +86,11 @@ export const sideEffects = sqliteTable('side_effects', {
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
   name: text('name').notNull(),
   severity: text('severity', { enum: ['mild', 'moderate', 'severe'] }).notNull(),
-  startedAt: integer('started_at', { mode: 'timestamp' }).notNull(),
-  endedAt: integer('ended_at', { mode: 'timestamp' }),
+  startedAt: integer('started_at').notNull(),
+  endedAt: integer('ended_at'),
   durationHours: integer('duration_hours'),
   notes: text('notes'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
 });
 
 export const weightEntries = sqliteTable('weight_entries', {
@@ -74,33 +100,38 @@ export const weightEntries = sqliteTable('weight_entries', {
   bmi: real('bmi'),
   bodyFat: real('body_fat'),
   muscleMass: real('muscle_mass'),
-  measuredAt: integer('measured_at', { mode: 'timestamp' }).notNull(),
+  measuredAt: integer('measured_at').notNull(),
   source: text('source', { enum: ['manual', 'healthkit', 'google_fit', 'scale'] }).default('manual'),
   notes: text('notes'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
 });
 
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
   type: text('type', { enum: ['string', 'number', 'boolean', 'json'] }).default('string'),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  updatedAt: integer('updated_at').default(nowExpr),
 });
 
 export const reminders = sqliteTable('reminders', {
   id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
   type: text('type', { enum: ['injection', 'dose_change', 'refill', 'appointment'] }).notNull(),
-  triggerAt: integer('trigger_at', { mode: 'timestamp' }).notNull(),
+  triggerAt: integer('trigger_at').notNull(),
   title: text('title').notNull(),
   body: text('body'),
   isEnabled: integer('is_enabled', { mode: 'boolean' }).default(true),
   notificationId: text('notification_id'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
 });
 
-export const exports = sqliteTable('exports', {
+/**
+ * Histórico de exportações.
+ * O nome do identificador é `exportRecords` (e não `exports`) porque `exports`
+ * colide com o objeto de módulo do CommonJS gerado pelo Babel/Metro.
+ */
+export const exportRecords = sqliteTable('exports', {
   id: text('id').primaryKey(),
   type: text('type', { enum: ['full', 'injections', 'weight', 'side_effects', 'medications'] }).notNull(),
   format: text('format', { enum: ['json', 'csv', 'pdf'] }).notNull(),
@@ -108,8 +139,8 @@ export const exports = sqliteTable('exports', {
   filePath: text('file_path'),
   fileSize: integer('file_size'),
   error: text('error'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).default(sql`(unixepoch())`),
-  completedAt: integer('completed_at', { mode: 'timestamp' }),
+  createdAt: integer('created_at').default(nowExpr),
+  completedAt: integer('completed_at'),
 });
 
 export type Medication = typeof medications.$inferSelect;
@@ -124,4 +155,7 @@ export type WeightEntry = typeof weightEntries.$inferSelect;
 export type NewWeightEntry = typeof weightEntries.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
-export type Export = typeof exports.$inferSelect;
+export type ExportRecord = typeof exportRecords.$inferSelect;
+
+/** @deprecated Use `ExportRecord`. */
+export type Export = ExportRecord;

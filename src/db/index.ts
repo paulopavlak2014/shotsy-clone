@@ -1,41 +1,56 @@
+import { openDatabaseSync, SQLiteDatabase } from 'expo-sqlite/next';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
-import { openDatabaseSync } from 'expo-sqlite';
 import * as schema from './schema';
 import { migrations } from './migrations';
 import { seedDefaultMedications } from './seed';
 
-const sqlite = openDatabaseSync('shotsy.db');
+/**
+ * Camada de acesso ao banco (SQLite nativo via expo-sqlite/next).
+ * A versão web é resolvida automaticamente pelo Metro através de `index.web.ts`.
+ */
+const sqlite: SQLiteDatabase = openDatabaseSync('shotsy.db');
 
 export const db = drizzle(sqlite, { schema });
 
 export * from './schema';
 
-export async function initDatabase() {
-  try {
-    // Enable WAL mode for better concurrency
-    sqlite.execSync('PRAGMA journal_mode = WAL;');
-    sqlite.execSync('PRAGMA foreign_keys = ON;');
-
-    // Create tables if they don't exist
-    runMigrations();
-
-    console.log('✅ Database initialized');
-  } catch (error) {
-    console.error('❌ Database initialization failed:', error);
-    throw error;
-  }
-}
-
+/** Executa todas as migrations (idempotente) e popula o catálogo padrão. */
 export function runMigrations() {
   for (const migration of migrations) {
-    try {
-      sqlite.execSync(migration);
-    } catch (error) {
-      console.error('Migration failed:', error);
-      throw error;
-    }
+    sqlite.execSync(migration);
   }
-
-  // Seed default medications
   seedDefaultMedications(db as any);
+}
+
+export async function initDatabase(): Promise<void> {
+  // WAL melhora a concorrência; foreign_keys garante integridade referencial.
+  sqlite.execSync('PRAGMA journal_mode = WAL;');
+  sqlite.execSync('PRAGMA foreign_keys = ON;');
+  runMigrations();
+}
+
+/** Apaga todos os dados do usuário (usado pelo botão "Resetar App"). */
+export async function resetDatabase(): Promise<void> {
+  sqlite.execSync('PRAGMA foreign_keys = OFF;');
+  sqlite.execSync('BEGIN');
+  try {
+    for (const table of [
+      'reminders',
+      'side_effects',
+      'injections',
+      'user_medications',
+      'weight_entries',
+      'exports',
+      'settings',
+      'medications',
+    ]) {
+      sqlite.execSync(`DELETE FROM ${table};`);
+    }
+    sqlite.execSync('COMMIT');
+  } catch (error) {
+    sqlite.execSync('ROLLBACK');
+    throw error;
+  } finally {
+    sqlite.execSync('PRAGMA foreign_keys = ON;');
+  }
 }

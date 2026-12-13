@@ -1,17 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { injections, eq, and, desc, asc, sql } from '@/db/schema';
+import { injections, userMedications, eq, and, desc, asc, sql, gte } from '@/db/schema';
 import { formatDate } from '@/utils/format';
 
 export function useInjections(userMedicationId?: string) {
   return useQuery({
     queryKey: ['injections', userMedicationId],
     queryFn: async () => {
-      let query = db.select().from(injections);
-      if (userMedicationId) {
-        query = query.where(eq(injections.userMedicationId, userMedicationId));
-      }
-      return query.orderBy(desc(injections.scheduledAt)).all();
+      return db.select().from(injections)
+        .where(userMedicationId ? eq(injections.userMedicationId, userMedicationId) : sql`1=1`)
+        .orderBy(desc(injections.scheduledAt))
+        .all();
     },
     enabled: !!userMedicationId,
   });
@@ -22,14 +21,15 @@ export function useUpcomingInjections(userMedicationId?: string, limit = 5) {
     queryKey: ['injections', 'upcoming', userMedicationId],
     queryFn: async () => {
       const now = Date.now();
-      let query = db.select().from(injections)
+      return db.select().from(injections)
         .where(and(
           eq(injections.status, 'pending'),
+          gte(injections.scheduledAt, now),
           userMedicationId ? eq(injections.userMedicationId, userMedicationId) : sql`1=1`
         ))
         .orderBy(asc(injections.scheduledAt))
-        .limit(limit);
-      return query.all();
+        .limit(limit)
+        .all();
     },
     enabled: !!userMedicationId,
   });
@@ -39,7 +39,6 @@ export function useNextInjection(userMedicationId?: string) {
   return useQuery({
     queryKey: ['injections', 'next', userMedicationId],
     queryFn: async () => {
-      const now = Date.now();
       const result = db.select().from(injections)
         .where(and(
           eq(injections.status, 'pending'),
@@ -144,6 +143,18 @@ export function useSkipInjection() {
   });
 }
 
+export function useDeleteInjection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      return db.delete(injections).where(eq(injections.id, id)).run();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['injections'] });
+    },
+  });
+}
+
 export function useGenerateInjectionSchedule() {
   return useMutation({
     mutationFn: async ({ 
@@ -152,7 +163,9 @@ export function useGenerateInjectionSchedule() {
       endDate, 
       frequency, 
       injectionDay, 
-      injectionTime 
+      injectionTime,
+      dose,
+      doseUnit = 'mg',
     }: { 
       userMedicationId: string; 
       startDate: number; 
@@ -160,37 +173,56 @@ export function useGenerateInjectionSchedule() {
       frequency: string; 
       injectionDay?: number; 
       injectionTime?: string;
+      dose?: number;
+      doseUnit?: string;
     }) => {
-      const schedule = [];
+      // Usa a dose do tratamento quando ela não é informada explicitamente.
+      let resolvedDose = dose;
+      let resolvedUnit = doseUnit;
+      if (resolvedDose === undefined) {
+        const um = db.select().from(userMedications)
+          .where(eq(userMedications.id, userMedicationId))
+          .get();
+        resolvedDose = um?.currentDose ?? 0;
+        resolvedUnit = um?.doseUnit ?? doseUnit;
+      }
+
+      const schedule: (typeof injections.$inferInsert)[] = [];
       const [hour, minute] = (injectionTime || '09:00').split(':').map(Number);
       let current = new Date(startDate);
       current.setHours(hour, minute, 0, 0);
       
       const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
+      // Protege contra laços infinitos em configs malformadas.
+      let guard = 0;
       
-      while (current <= end) {
+      while (current <= end && guard++ < 400) {
         if (frequency === 'weekly') {
           if (injectionDay !== undefined && current.getDay() !== injectionDay) {
             current.setDate(current.getDate() + 1);
             continue;
           }
           schedule.push({
+            id: `inj_${current.getTime()}_${guard}`,
             userMedicationId,
             scheduledAt: current.getTime(),
-            dose: 0, // será preenchido depois
-            doseUnit: 'mg',
-            status: 'pending' as const,
+            dose: resolvedDose,
+            doseUnit: resolvedUnit,
+            status: 'pending',
           });
           current.setDate(current.getDate() + 7);
         } else if (frequency === 'daily') {
           schedule.push({
+            id: `inj_${current.getTime()}_${guard}`,
             userMedicationId,
             scheduledAt: current.getTime(),
-            dose: 0,
-            doseUnit: 'mg',
-            status: 'pending' as const,
+            dose: resolvedDose,
+            doseUnit: resolvedUnit,
+            status: 'pending',
           });
           current.setDate(current.getDate() + 1);
+        } else {
+          break;
         }
       }
       

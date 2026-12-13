@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { useLocalSearchParams, usePathname, Redirect, Slot } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+/**
+ * Layout do painel administrativo.
+ *
+ * A tela de login (`/admin`) fica livre; todas as demais exigem token.
+ * Em web a autenticação usa cookie via API, no mobile usa expo-secure-store.
+ */
+export default function AdminLayout() {
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
   const params = useLocalSearchParams();
+  const pathname = usePathname();
+
+  const isLoginPage = pathname.replace(/\/+$/, '') === '/admin';
 
   useEffect(() => {
+    let cancelled = false;
+
     const checkAuth = async () => {
-      // On web, check cookie via API call
-      if (process.env.EXPO_OS === 'web') {
+      let valid = false;
+
+      if (Platform.OS === 'web') {
         try {
           const res = await fetch('/admin/api/me', { credentials: 'include' });
           if (res.ok) {
-            setAuthed(true);
+            valid = true;
           } else if (params.token) {
             // Try token from URL (for direct links)
             const loginRes = await fetch('/admin/api/login', {
@@ -25,19 +36,30 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               body: JSON.stringify({ token: params.token }),
               credentials: 'include',
             });
-            if (loginRes.ok) setAuthed(true);
+            valid = loginRes.ok;
           }
         } catch {
-          // Not authed
+          valid = false;
         }
       } else {
-        // Mobile: check SecureStore
-        const token = await SecureStore.getItemAsync('admin_token');
-        if (token) setAuthed(true);
+        try {
+          const token = await SecureStore.getItemAsync('admin_token');
+          valid = !!token;
+        } catch {
+          valid = false;
+        }
       }
-      setChecking(false);
+
+      if (!cancelled) {
+        setAuthed(valid);
+        setChecking(false);
+      }
     };
+
     checkAuth();
+    return () => {
+      cancelled = true;
+    };
   }, [params.token]);
 
   if (checking) {
@@ -48,12 +70,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!authed) {
-    // Redirect to login (handled by index.tsx)
-    return null;
+  if (!authed && !isLoginPage) {
+    return <Redirect href="/admin" />;
   }
 
-  return <>{children}</>;
+  return <Slot />;
 }
 
 const styles = StyleSheet.create({

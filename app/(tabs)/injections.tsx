@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, TextInput, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TextInput, TouchableOpacity, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge } from '@/components/ui';
@@ -53,7 +53,7 @@ export default function InjectionsScreen() {
   });
 
   const pendingInjections = injections.filter(i => i.status === 'pending').sort((a, b) => a.scheduledAt - b.scheduledAt);
-  const pastInjections = injections.filter(i => i.status !== 'pending').sort((a, b) => b.administeredAt - a.administeredAt);
+  const pastInjections = injections.filter(i => i.status !== 'pending').sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0));
 
   const handleAdminister = async (inj: typeof injections[0]) => {
     if (!formData.dose) {
@@ -164,7 +164,7 @@ export default function InjectionsScreen() {
                       <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
                     </Button>
                     <Button variant="outline" size="small" onPress={() => handleSkip(inj)}>
-                      <Ionicons name="skip-forward-outline" size={18} color="#6b7280" />
+                      <Ionicons name="play-skip-forward-outline" size={18} color="#6b7280" />
                     </Button>
                   </View>
                 </View>
@@ -221,7 +221,14 @@ export default function InjectionsScreen() {
 
       {/* Modal Administrar Injeção */}
       <Modal visible={showModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => { setShowModal(false); resetForm(); }}>
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              setShowModal(false);
+              resetForm();
+            }}
+          />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Registrar Injeção</Text>
@@ -285,7 +292,8 @@ export default function InjectionsScreen() {
 
       {/* Modal Agendar */}
       <Modal visible={showScheduleModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => setShowScheduleModal(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowScheduleModal(false)} />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Agendar Injeções</Text>

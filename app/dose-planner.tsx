@@ -157,12 +157,12 @@ export default function DosePlannerScreen() {
                 {JSON.parse(selectedMed.titrationSchedule).map((step: any, idx: number) => (
                   <View key={idx} style={[
                     styles.titrationStep,
-                    idx === selectedMed.titrationStep && styles.titrationStepActive,
-                    idx < selectedMed.titrationStep && styles.titrationStepDone,
+                    idx === (selectedMed.titrationStep ?? 0) && styles.titrationStepActive,
+                    idx < (selectedMed.titrationStep ?? 0) && styles.titrationStepDone,
                   ]}>
                     <Text style={[
                       styles.titrationStepNum,
-                      idx === selectedMed.titrationStep ? styles.titrationStepNumActive : idx < selectedMed.titrationStep ? styles.titrationStepNumDone : '',
+                      idx === (selectedMed.titrationStep ?? 0) ? styles.titrationStepNumActive : idx < (selectedMed.titrationStep ?? 0) ? styles.titrationStepNumDone : null,
                     ]}>
                       {idx + 1}
                     </Text>
@@ -174,7 +174,7 @@ export default function DosePlannerScreen() {
                 ))}
               </View>
               <Text style={styles.titrationNote}>
-                Etapa atual: {selectedMed.titrationStep + 1} de {JSON.parse(selectedMed.titrationSchedule).length}
+                Etapa atual: {(selectedMed.titrationStep ?? 0) + 1} de {JSON.parse(selectedMed.titrationSchedule).length}
               </Text>
             </Card>
           )}
@@ -209,7 +209,7 @@ export default function DosePlannerScreen() {
             </View>
 
             <View style={styles.formRow}>
-              <View style={styles.frequencySelector} style={{ flex: 1 }}>
+              <View style={[styles.frequencySelector, { flex: 1 }]}>
                 <Text style={styles.modalSectionTitle}>Frequência</Text>
                 <View style={styles.freqOptions}>
                   {['weekly', 'daily'].map(opt => (
@@ -233,7 +233,7 @@ export default function DosePlannerScreen() {
               </View>
               
               {formData.frequency === 'weekly' && (
-                <View style={styles.daySelector} style={{ flex: 1 }}>
+                <View style={[styles.daySelector, { flex: 1 }]}>
                   <Text style={styles.modalSectionTitle}>Dia da Semana</Text>
                   <View style={styles.dayOptions}>
                     {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, idx) => (
@@ -407,5 +407,5 @@ const styles = StyleSheet.create({
   scheduledActions: { flexDirection: 'row', gap: 8 },
   emptyCard: { padding: 30, alignItems: 'center' },
   emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginBottom: 4 },
-  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
+  section: { gap: 12 },
 });

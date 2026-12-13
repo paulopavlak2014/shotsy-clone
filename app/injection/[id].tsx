@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Alert, Modal, Pressable, TouchableOpacity, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge } from '@/components/ui';
@@ -122,7 +122,7 @@ export default function InjectionDetailScreen() {
       severity: seFormData.severity,
       startedAt: Date.now(),
       endedAt: null,
-      notes: seFormData.seNotes || null,
+      notes: seFormData.notes || null,
     });
     setShowSEModal(false);
     setSEFormData({ name: '', severity: 'mild', notes: '' });
@@ -135,7 +135,7 @@ export default function InjectionDetailScreen() {
     ]);
   };
 
-  const formatDuration = (startedAt: number, endedAt?: number) => {
+  const formatDuration = (startedAt: number, endedAt?: number | null) => {
     const end = endedAt || Date.now();
     const diff = end - startedAt;
     const hours = Math.floor(diff / 3600000);
@@ -180,35 +180,39 @@ export default function InjectionDetailScreen() {
         </View>
 
         {injection.status === 'administered' && (
-          <View style={styles.divider} />
-          <View style={styles.infoRow}>
-            <View style={styles.infoItem}>
-              <Text style={styles.infoLabel}>Dose Aplicada</Text>
-              <Text style={styles.infoValue}>{injection.dose} {injection.doseUnit}</Text>
-            </View>
-            <View style={styles.infoItem}>
-              <Text style={styles.infoLabel}>Aplicada em</Text>
-              <Text style={styles.infoValue}>{formatDate(injection.administeredAt!)}</Text>
-            </View>
-          </View>
-          {injection.site && (
+          <>
+            <View style={styles.divider} />
             <View style={styles.infoRow}>
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Local</Text>
-                <Text style={styles.infoValue}>
-                  {INJECTION_SITES.find(s => s.id === injection.site)?.label || injection.site}
-                </Text>
+                <Text style={styles.infoLabel}>Dose Aplicada</Text>
+                <Text style={styles.infoValue}>{injection.dose} {injection.doseUnit}</Text>
+              </View>
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Aplicada em</Text>
+                <Text style={styles.infoValue}>{formatDate(injection.administeredAt!)}</Text>
               </View>
             </View>
-          )}
+            {injection.site && (
+              <View style={styles.infoRow}>
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Local</Text>
+                  <Text style={styles.infoValue}>
+                    {INJECTION_SITES.find(s => s.id === injection.site)?.label || injection.site}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </>
         )}
 
         {injection.notes && (
-          <View style={[styles.divider, { marginTop: 12 }]} />
-          <View style={styles.infoItem}>
-            <Text style={styles.infoLabel}>Observações</Text>
-            <Text style={styles.infoNotes}>{injection.notes}</Text>
-          </View>
+          <>
+            <View style={[styles.divider, { marginTop: 12 }]} />
+            <View style={styles.infoItem}>
+              <Text style={styles.infoLabel}>Observações</Text>
+              <Text style={styles.infoNotes}>{injection.notes}</Text>
+            </View>
+          </>
         )}
       </Card>
 
@@ -222,7 +226,7 @@ export default function InjectionDetailScreen() {
               <Text> Registrar Aplicação</Text>
             </Button>
             <Button variant="destructive" onPress={handleSkip} style={styles.actionBtn}>
-              <Ionicons name="skip-forward-outline" size={18} color="#fff" />
+              <Ionicons name="play-skip-forward-outline" size={18} color="#fff" />
               <Text> Pular</Text>
             </Button>
           </View>
@@ -312,7 +316,8 @@ export default function InjectionDetailScreen() {
 
       {/* Modal Registrar Aplicação */}
       <Modal visible={showAdministerModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => setShowAdministerModal(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAdministerModal(false)} />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Registrar Aplicação</Text>
@@ -374,7 +379,14 @@ export default function InjectionDetailScreen() {
 
       {/* Modal Novo Efeito */}
       <Modal visible={showSEModal} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay} onTouchStart={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              setShowSEModal(false);
+              setSEFormData({ name: '', severity: 'mild', notes: '' });
+            }}
+          />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Novo Efeito Colateral</Text>

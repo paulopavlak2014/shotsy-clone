@@ -76,6 +76,28 @@ export function useCreateWeightEntry() {
   });
 }
 
+export function useUpdateWeightEntry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: Partial<typeof weightEntries.$inferInsert>;
+    }) => {
+      const entry = { ...data };
+      if (entry.height && entry.weight) {
+        entry.bmi = Math.round((entry.weight / Math.pow(entry.height / 100, 2)) * 10) / 10;
+      }
+      return db.update(weightEntries).set(entry).where(eq(weightEntries.id, id)).run();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['weightEntries'] });
+    },
+  });
+}
+
 export function useDeleteWeightEntry() {
   const queryClient = useQueryClient();
   return useMutation({

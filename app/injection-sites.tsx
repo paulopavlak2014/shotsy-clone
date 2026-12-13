@@ -17,7 +17,7 @@ const INJECTION_SITES = [
   { id: 'arm_right', label: 'Braço Direito', icon: '📍', position: { x: 85, y: 20 }, area: 'arm' },
 ];
 
-const AREA_COLORS = {
+const AREA_COLORS: Record<string, string> = {
   abdomen: '#16a34a',
   thigh: '#3b82f6',
   arm: '#f97316',
@@ -35,7 +35,7 @@ export default function InjectionSitesScreen() {
   const siteStats = INJECTION_SITES.map(site => {
     const siteInjections = administeredInjections.filter(i => i.site === site.id);
     const lastInjection = siteInjections.length > 0 
-      ? siteInjections.sort((a, b) => b.administeredAt - a.administeredAt)[0]
+      ? siteInjections.sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))[0]
       : null;
     return {
       ...site,
@@ -276,7 +276,7 @@ export default function InjectionSitesScreen() {
           <Card style={styles.historyCard}>
             {injections
               .filter(i => i.site === selectedSite.id && i.status === 'administered')
-              .sort((a, b) => b.administeredAt - a.administeredAt)
+              .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))
               .map(inj => (
                 <View key={inj.id} style={styles.historyItem}>
                   <View style={styles.historyItemDate}>
@@ -355,17 +355,15 @@ const styles = StyleSheet.create({
   head: { position: 'absolute', top: '5%', left: '50%', marginLeft: -20, width: 40, height: 30, borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   armLeft: { position: 'absolute', top: '15%', left: '2%', width: 12, height: 60, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   armRight: { position: 'absolute', top: '15%', right: '2%', width: 12, height: 60, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  torso: { position: 'absolute', top: '15%', left: '20%', width: '60%', height: 55%, borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  torso: { position: 'absolute', top: '15%', left: '20%', width: '60%', height: '55%', borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   legLeft: { position: 'absolute', bottom: '2%', left: '35%', width: 12, height: 50, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   legRight: { position: 'absolute', bottom: '2%', right: '35%', width: 12, height: 50, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   sitePin: { position: 'absolute', transform: [{ translateX: -12 }, { translateY: -12 }], zIndex: 10 },
-  sitePinSelected: { zIndex: 20 },
-  sitePinRecommended: { zIndex: 15 },
+  sitePinSelected: { zIndex: 20, transform: [{ translateX: -12 }, { translateY: -12 }, { scale: 1.3 }] },
+  sitePinRecommended: { zIndex: 15, transform: [{ translateX: -12 }, { translateY: -12 }] },
   sitePinLastUsed: { zIndex: 15 },
   sitePinDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', borderWidth: 2, borderColor: '#16a34a', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },
   sitePinLabel: { fontSize: 10 },
-  sitePinSelected: { transform: [{ translateX: -12 }, { translateY: -12 }, { scale: 1.3 }] },
-  sitePinRecommended: { transform: [{ translateX: -12 }, { translateY: -12 }] },
   sitePinRecommended_dot: { borderColor: '#f97316', backgroundColor: '#fff7ed' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, StatCard, ChartCard, Table } from '@/components/ui';
+import { Card, StatCard, ChartCard } from '@/components/ui';
 import { formatNumber, formatDate } from '@/utils/format';
 
 interface Stats {

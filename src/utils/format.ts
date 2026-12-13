@@ -47,6 +47,15 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(seconds / 86400)}d ${Math.floor((seconds % 86400) / 3600)}h`;
 }
 
+/**
+ * Duração entre dois timestamps (em milissegundos).
+ * Quando `end` não é informado, usa o momento atual.
+ */
+export function formatDurationBetween(start: number, end?: number | null): string {
+  const seconds = Math.max(0, Math.round(((end ?? Date.now()) - start) / 1000));
+  return formatDuration(seconds);
+}
+
 export function formatCurrency(value: number, currency = 'BRL', locale = 'pt-BR'): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
 }
@@ -62,6 +71,19 @@ export function truncate(str: string, length: number): string {
 
 export function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+}
+
+/**
+ * Parse seguro de JSON armazenado em coluna TEXT.
+ * Retorna o fallback quando o valor for nulo ou inválido.
+ */
+export function parseJson<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
 }
 
 export function debounce<T extends (...args: any[]) => any>(fn: T, ms: number): T {

@@ -69,7 +69,7 @@ export default function Dashboard() {
               <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
               {!isOverdue && timeUntilNext && (
                 <Text style={styles.nextInjCountdown}>
-                  {daysUntil && daysUntil > 0 ? `${daysUntil}d ${hoursUntil % 24}h` : `${hoursUntil}h`}
+                  {daysUntil && daysUntil > 0 ? `${daysUntil}d ${(hoursUntil ?? 0) % 24}h` : `${hoursUntil ?? 0}h`}
                   {daysUntil && daysUntil > 0 ? ' restantes' : ' restantes'}
                 </Text>
               )}
