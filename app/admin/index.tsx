@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, Text, TextInput, Alert, ActivityIndicator, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, TextInput, ActivityIndicator, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { Button } from '@/components/ui';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -10,6 +10,47 @@ export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [exchangingToken, setExchangingToken] = useState(false);
+
+  // Token vindo por URL (link direto): troca por sessão e entra no painel.
+  useEffect(() => {
+    const token = typeof params.token === 'string' ? params.token : undefined;
+    if (!token) return;
+
+    let cancelled = false;
+    setExchangingToken(true);
+
+    (async () => {
+      try {
+        const res = await fetch('/admin/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+
+        if (res.ok && data.success) {
+          if (Platform.OS !== 'web' && data.token) {
+            await SecureStore.setItemAsync('admin_token', data.token);
+          }
+          router.replace('/admin/dashboard');
+          return;
+        }
+        setError('Link de acesso inválido ou expirado.');
+      } catch {
+        if (!cancelled) setError('Não foi possível autenticar pelo link.');
+      } finally {
+        if (!cancelled) setExchangingToken(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.token]);
 
   const handleLogin = async () => {
     if (!password) {
@@ -27,26 +68,26 @@ export default function AdminLogin() {
         credentials: 'include',
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success) {
         // Store token for mobile
-        if (Platform.OS !== 'web') {
+        if (Platform.OS !== 'web' && data.token) {
           await SecureStore.setItemAsync('admin_token', data.token);
         }
         router.replace('/admin/dashboard');
       } else {
         setError(data.error || 'Senha incorreta');
       }
-    } catch (e) {
+    } catch {
       setError('Erro de conexão. Verifique se o servidor está rodando.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Check for token in URL (for direct links)
-  if (params.token && !loading) {
+  // Troca de token em andamento (link direto)
+  if (exchangingToken) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color="#16a34a" />
