@@ -39,6 +39,8 @@ export const migrations: string[] = [
     frequency TEXT NOT NULL,
     injection_day INTEGER,
     injection_time TEXT,
+    interval_days INTEGER,
+    hold_dose INTEGER DEFAULT 0,
     titration_step INTEGER DEFAULT 0,
     start_date INTEGER NOT NULL,
     end_date INTEGER,
@@ -136,4 +138,7 @@ export const migrations: string[] = [
   `ALTER TABLE medications ADD COLUMN description TEXT;`,
   `ALTER TABLE medications ADD COLUMN label_source TEXT;`,
   `ALTER TABLE medications ADD COLUMN is_unregulated INTEGER DEFAULT 0;`,
+  // Intervalo personalizado (5, 15 dias...) e "manter dose" por tratamento.
+  `ALTER TABLE user_medications ADD COLUMN interval_days INTEGER;`,
+  `ALTER TABLE user_medications ADD COLUMN hold_dose INTEGER DEFAULT 0;`,
 ];

@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 interface Point {
   date: number;
@@ -18,6 +18,7 @@ interface WeightChartProps {
  * Cada coluna é proporcional ao peso; o rótulo mostra o valor e a data.
  */
 export function WeightChart({ points, height = 140, unit = 'kg' }: WeightChartProps) {
+  useTheme(); // assina mudanças de tema
   if (points.length === 0) return null;
 
   const sorted = [...points].sort((a, b) => a.date - b.date);

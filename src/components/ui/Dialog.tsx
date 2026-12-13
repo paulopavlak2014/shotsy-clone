@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, Platform, AccessibilityInfo } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 /**
  * Substituto multiplataforma de `Alert.alert`.
@@ -81,6 +81,7 @@ export const AppAlert = {
 };
 
 export function DialogHost() {
+  useTheme(); // assina mudanças de tema
   const [request, setRequest] = useState<DialogRequest | null>(null);
 
   useEffect(() => {

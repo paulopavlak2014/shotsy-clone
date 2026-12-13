@@ -18,6 +18,10 @@ export interface UserMedicationWithInfo {
   frequency: string;
   injectionDay: number | null;
   injectionTime: string | null;
+  /** Intervalo entre aplicações em dias (5, 10, 15...). Null = usa a frequência. */
+  intervalDays: number | null;
+  /** Mantém a dose atual, sem seguir a titulação para cima. */
+  holdDose: boolean | null;
   titrationStep: number | null;
   startDate: number;
   endDate: number | null;
@@ -56,6 +60,8 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     frequency: um.frequency,
     injectionDay: um.injectionDay,
     injectionTime: um.injectionTime,
+    intervalDays: um.intervalDays,
+    holdDose: um.holdDose,
     titrationStep: um.titrationStep,
     startDate: um.startDate,
     endDate: um.endDate,

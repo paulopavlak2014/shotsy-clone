@@ -35,6 +35,10 @@ interface TreatmentForm {
   frequency: string;
   injectionDay: number;
   injectionTime: string;
+  /** Intervalo em dias entre aplicações (5, 7, 10, 14, 15, 30...). */
+  intervalDays: number;
+  /** Mantém a dose atual, sem seguir a titulação. */
+  holdDose: boolean;
   startDate: number;
   titrationStep: number;
   notes: string;
@@ -47,6 +51,8 @@ const emptyTreatmentForm = (): TreatmentForm => ({
   frequency: 'weekly',
   injectionDay: 0,
   injectionTime: '09:00',
+  intervalDays: 7,
+  holdDose: false,
   startDate: Date.now(),
   titrationStep: 0,
   notes: '',
@@ -180,6 +186,8 @@ export default function SettingsScreen() {
       frequency: med.frequency,
       injectionDay: med.injectionDay ?? 0,
       injectionTime: med.injectionTime ?? '09:00',
+      intervalDays: med.intervalDays ?? 7,
+      holdDose: !!med.holdDose,
       startDate: med.startDate,
       titrationStep: med.titrationStep ?? 0,
       notes: med.notes ?? '',
@@ -210,6 +218,8 @@ export default function SettingsScreen() {
       doseUnit: treatmentForm.doseUnit || 'mg',
       frequency: treatmentForm.frequency,
       injectionDay: treatmentForm.frequency === 'weekly' ? treatmentForm.injectionDay : null,
+      intervalDays: treatmentForm.intervalDays || null,
+      holdDose: treatmentForm.holdDose,
       injectionTime: treatmentForm.injectionTime || '09:00',
       startDate: treatmentForm.startDate,
       titrationStep: treatmentForm.titrationStep || 0,
@@ -956,6 +966,8 @@ function TreatmentCard({
           </View>
           <Text style={styles.medDetail}>
             {formatDose(med.currentDose, med.doseUnit)} • {frequencyLabel(med.frequency)}
+            {med.intervalDays ? ` • a cada ${med.intervalDays} dias` : ''}
+            {med.holdDose ? ' • dose mantida' : ''}
             {med.form === 'oral' ? ' • comprimido' : ''}
           </Text>
           <Text style={styles.medDetail}>Iniciado em {formatDate(med.startDate)}</Text>
@@ -1114,6 +1126,34 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                 </View>
               </>
             )}
+
+            <Text style={styles.modalSectionTitle}>Intervalo entre aplicações</Text>
+            <View style={styles.dayOptions}>
+              {[5, 7, 10, 14, 15, 30].map((dias) => (
+                <TouchableOpacity
+                  key={dias}
+                  style={[styles.dayOpt, form.intervalDays === dias && styles.dayOptSelected]}
+                  onPress={() => setForm({ ...form, intervalDays: dias })}
+                >
+                  <Text style={[styles.dayOptLabel, form.intervalDays === dias && styles.dayOptLabelSelected]}>
+                    {dias}d
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Manter a dose</Text>
+                <Text style={styles.settingDesc}>
+                  Não aumenta a dose com o tempo (ignora a titulação)
+                </Text>
+              </View>
+              <Switch
+                value={!!form.holdDose}
+                onValueChange={(v) => setForm({ ...form, holdDose: v })}
+              />
+            </View>
 
             <Input
               label="Horário"

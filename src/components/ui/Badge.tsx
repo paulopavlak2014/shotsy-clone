@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 type Variant = 'default' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -25,6 +25,7 @@ const sizeStyles = {
 };
 
 export function Badge({ children, variant = 'default', size = 'medium', dot = false, style }: BadgeProps) {
+  useTheme(); // assina mudanças de tema
   const colors = variantColors[variant];
   const s = sizeStyles[size];
 

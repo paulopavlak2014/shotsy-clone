@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate, generateId, formatDose, frequencyLabel, titrationStepLabel } from '@/utils/format';
-import { normalizeSteps, doseAtTime } from '@/utils/dosing';
+import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -55,14 +55,16 @@ export default function DosePlannerScreen() {
     const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
     
     const schedule: { date: number; dose: number }[] = [];
-    const steps = normalizeSteps(
-      selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : []
-    );
+    // "Manter dose" ignora a titulação.
+    const steps = selectedMed.holdDose
+      ? []
+      : normalizeSteps(selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : []);
     const fallback = parseFloat(String(dose).replace(',', '.')) || 0;
     const twice = frequency === 'twice-daily';
+    const stepDays = intervalDaysFor(frequency, selectedMed.intervalDays);
     
     while (current <= end && schedule.length < (twice ? 104 : 52)) {
-      if (frequency === 'weekly') {
+      if (frequency === 'weekly' && stepDays === 7) {
         if (injectionDay !== undefined && current.getDay() !== injectionDay) {
           current.setDate(current.getDate() + 1);
           continue;
@@ -77,6 +79,10 @@ export default function DosePlannerScreen() {
           schedule.push({ date: second.getTime(), dose: doseAtTime(steps, start.getTime(), second.getTime(), fallback) });
         }
         current.setDate(current.getDate() + 1);
+      } else if (stepDays > 0) {
+        // Intervalo personalizado (5, 10, 15, 30 dias...).
+        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
+        current.setDate(current.getDate() + stepDays);
       } else {
         break;
       }
@@ -96,6 +102,8 @@ export default function DosePlannerScreen() {
       dose: parseFloat(String(formData.dose).replace(',', '.')) || undefined,
       doseUnit: selectedMed.doseUnit || 'mg',
       titrationSteps: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [],
+      intervalDays: selectedMed.intervalDays,
+      holdDose: !!selectedMed.holdDose,
     });
     AppAlert.alert('Tudo certo', `${previewSchedule.length} doses agendadas.`);
   };

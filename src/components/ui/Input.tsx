@@ -1,5 +1,5 @@
 import { View, Text, TextInput, StyleProp, TextStyle, ViewStyle, KeyboardTypeOptions, TextInputProps } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 type AutoCapitalize = TextInputProps['autoCapitalize'];
 
@@ -50,6 +50,7 @@ export function Input({
   inputStyle,
   onSubmitEditing,
 }: InputProps) {
+  useTheme(); // assina mudanças de tema
   const isEditable = editable ?? !disabled;
 
   return (

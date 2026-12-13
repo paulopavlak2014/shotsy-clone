@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { injections, userMedications, eq, and, desc, asc, sql, gte } from '@/db/schema';
 
-import { doseAtTime, normalizeSteps, TitrationStep } from '@/utils/dosing';
+import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
 
 export function useInjections(userMedicationId?: string) {
   return useQuery({
@@ -179,6 +179,8 @@ export function useGenerateInjectionSchedule() {
       dose,
       doseUnit = 'mg',
       titrationSteps,
+      intervalDays,
+      holdDose,
     }: { 
       userMedicationId: string; 
       startDate: number; 
@@ -190,6 +192,10 @@ export function useGenerateInjectionSchedule() {
       doseUnit?: string;
       /** Plano de titulação do medicamento, para agendar a dose certa em cada semana. */
       titrationSteps?: TitrationStep[];
+      /** Intervalo em dias (5, 10, 15...). Sobrepõe a frequência. */
+      intervalDays?: number | null;
+      /** Mantém a dose atual sem aumentar. */
+      holdDose?: boolean;
     }) => {
       // Usa a dose do tratamento quando ela não é informada explicitamente.
       let resolvedDose = dose;
@@ -201,7 +207,9 @@ export function useGenerateInjectionSchedule() {
         resolvedDose = um?.currentDose ?? 0;
         resolvedUnit = um?.doseUnit ?? doseUnit;
       }
-      const steps = normalizeSteps(titrationSteps);
+      // "Manter dose": ignora a titulação, sempre a dose atual.
+      const steps = holdDose ? [] : normalizeSteps(titrationSteps);
+      const stepDays = intervalDaysFor(frequency, intervalDays);
 
       const schedule: (typeof injections.$inferInsert)[] = [];
       const [hour, minute] = (injectionTime || '09:00').split(':').map(Number);
@@ -226,16 +234,13 @@ export function useGenerateInjectionSchedule() {
       };
       
       while (current <= end && guard++ < 800) {
-        if (frequency === 'weekly') {
+        if (frequency === 'weekly' && stepDays === 7) {
           if (injectionDay !== undefined && current.getDay() !== injectionDay) {
             current.setDate(current.getDate() + 1);
             continue;
           }
           push(current);
           current.setDate(current.getDate() + 7);
-        } else if (frequency === 'daily') {
-          push(current);
-          current.setDate(current.getDate() + 1);
         } else if (frequency === 'twice-daily') {
           // Duas aplicações no mesmo dia, ~6 h apartadas (padrão da bula).
           push(current);
@@ -243,6 +248,11 @@ export function useGenerateInjectionSchedule() {
           second.setHours(current.getHours() + 6, current.getMinutes(), 0, 0);
           push(second);
           current.setDate(current.getDate() + 1);
+        } else if (stepDays > 0) {
+          // Intervalo personalizado (5, 10, 15, 30 dias...): uma aplicação a
+          // cada N dias, contando a partir da data inicial.
+          push(current);
+          current.setDate(current.getDate() + stepDays);
         } else {
           break;
         }

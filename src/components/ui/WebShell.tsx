@@ -1,5 +1,5 @@
 import { View, useWindowDimensions } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 /**
  * Moldura responsiva do app.
@@ -9,6 +9,7 @@ import { themed } from '@/theme';
  * esticada para a largura inteira do monitor, quebrando as proporções.
  */
 export function WebShell({ children }: { children: React.ReactNode }) {
+  useTheme(); // assina mudanças de tema
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
   const isTablet = width >= 600 && width < 900;

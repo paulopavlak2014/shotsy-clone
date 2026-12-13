@@ -61,6 +61,10 @@ export const userMedications = sqliteTable('user_medications', {
   frequency: text('frequency').notNull(),
   injectionDay: integer('injection_day'), // 0-6 for weekly
   injectionTime: text('injection_time'), // HH:mm
+  /** Intervalo entre aplicações, em dias (5, 7, 10, 14, 15, 30...). Null = usa a frequência. */
+  intervalDays: integer('interval_days'),
+  /** Mantém a dose atual: não segue a titulação para cima. */
+  holdDose: integer('hold_dose', { mode: 'boolean' }).default(false),
   titrationStep: integer('titration_step').default(0),
   startDate: integer('start_date').notNull(),
   endDate: integer('end_date'),

@@ -1,5 +1,5 @@
 import { Pressable, Text, ActivityIndicator, StyleProp, ViewStyle, TextStyle } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 type Variant = 'primary' | 'outline' | 'destructive' | 'ghost';
 type Size = 'small' | 'medium' | 'large';
@@ -61,6 +61,7 @@ export function Button({
   rightIcon,
   testID,
 }: ButtonProps) {
+  useTheme(); // assina mudanças de tema
   const v = variantStyles[variant];
   const s = sizeStyles[size];
   const isDisabled = disabled || loading;

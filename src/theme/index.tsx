@@ -137,8 +137,6 @@ const LIGHT_TO_DARK: Record<string, string> = (() => {
     map[light[l].toLowerCase()] = dark[d];
   }
   // Aliases comuns escritos à mão nas telas.
-  map['#fff'] = dark.surface;
-  map['#ffffff'] = dark.text; // texto branco sobre botão colorido
   map['#15803d'] = dark.primary;
   map['#27272a'] = dark.textSecondary;
   map['#6b7280'] = dark.textMuted;
@@ -172,21 +170,28 @@ function normalizeHex(hex: string): string | null {
   return null;
 }
 
-function recolorValue(value: unknown, isDark: boolean): unknown {
+function recolorValue(value: unknown, isDark: boolean, key?: string): unknown {
   if (typeof value === 'string') {
     if (!isDark) return value;
-    const m = HEX.exec(value);
-    if (!m) return value;
+    // Aceita #abc, #aabbcc e #aabbccdd. Antes a checagem exigia 6 dígitos e
+    // "#fff" era devolvido sem conversão (era a causa dos cartões brancos).
     const base = normalizeHex(value);
     if (!base) return value;
+    const alpha = value.length === 9 ? value.slice(7) : value.length === 5 ? value.slice(4) : '';
+
+    const isText = key === 'color' || key === 'tintColor';
+    if (base === '#ffffff') {
+      return (isText ? dark.background : dark.surface) + alpha;
+    }
+
     const mapped = LIGHT_TO_DARK[base];
     if (!mapped) return value;
-    return mapped + (m[2] ?? '');
+    return mapped + alpha;
   }
-  if (Array.isArray(value)) return value.map((v) => recolorValue(v, isDark));
+  if (Array.isArray(value)) return value.map((v) => recolorValue(v, isDark, key));
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = recolorValue(v, isDark);
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = recolorValue(v, isDark, k);
     return out;
   }
   return value;
@@ -273,9 +278,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const resolved: 'light' | 'dark' = scheme === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : scheme;
 
-  // Deixa visível para o `themed()` (fora do React) e para o Appearance do SO.
+  // Sincroniza ANTES de renderizar os filhos: `themed()` lê este valor no
+  // momento em que o estilo é acessado. Se fosse só num efeito (que roda
+  // depois do render), a troca de tema pintaria um render com as cores antigas.
+  currentDark = resolved === 'dark';
+
+  // Efeitos colaterais (SO, janela do navegador).
   useEffect(() => {
-    currentDark = resolved === 'dark';
     try {
       if (scheme !== 'system') Appearance.setColorScheme(scheme);
     } catch {

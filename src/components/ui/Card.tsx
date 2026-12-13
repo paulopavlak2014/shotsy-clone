@@ -1,5 +1,5 @@
 import { View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
 
 interface CardProps {
   children: React.ReactNode;
@@ -11,6 +11,7 @@ interface CardProps {
 }
 
 export function Card({ children, style, onPress, padding = 16, bordered = true, shadow = true }: CardProps) {
+  useTheme(); // assina mudanças de tema
   const baseStyle = [
     styles.card,
     { padding, borderWidth: bordered ? 1 : 0, borderColor: '#e4e4e7' },

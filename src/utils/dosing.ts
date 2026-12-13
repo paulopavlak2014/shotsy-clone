@@ -9,6 +9,27 @@ export interface TitrationStep {
   dose: number;
 }
 
+/**
+ * Intervalo entre aplicações, em dias.
+ * Prefere o intervalo escolhido pelo usuário; senão usa a frequência do
+ * medicamento (semanal = 7, diária = 1, 2× ao dia = 1 dia com duas aplicações).
+ */
+export function intervalDaysFor(
+  frequency: string | null | undefined,
+  intervalDays?: number | null
+): number {
+  if (intervalDays && intervalDays > 0) return Math.round(intervalDays);
+  switch (frequency) {
+    case 'weekly':
+      return 7;
+    case 'daily':
+    case 'twice-daily':
+      return 1;
+    default:
+      return 7;
+  }
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Converte uma etapa para "dias completos desde o início". */

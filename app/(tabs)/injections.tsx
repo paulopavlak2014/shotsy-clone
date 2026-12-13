@@ -90,6 +90,8 @@ export default function InjectionsScreen() {
       doseUnit: activeMed.doseUnit,
       // Sem o plano de titulação a agenda nasceria toda na dose atual.
       titrationSteps: parseJson(activeMed.titrationSchedule, []),
+      intervalDays: activeMed.intervalDays,
+      holdDose: !!activeMed.holdDose,
     });
     setShowScheduleModal(false);
     AppAlert.alert('Tudo certo', `${generated} doses agendadas.`);
