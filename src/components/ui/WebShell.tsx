@@ -11,10 +11,11 @@ import { themed, useTheme } from '@/theme';
 export function WebShell({ children }: { children: React.ReactNode }) {
   useTheme(); // assina mudanças de tema
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 900;
-  const isTablet = width >= 600 && width < 900;
+  const isDesktop = width >= 960;
+  const isTablet = width >= 600 && width < 960;
 
-  const maxWidth = isDesktop ? 880 : isTablet ? 680 : width;
+  // Desktop: sidebar (248) + conteúdo (~872). Mobile: largura total.
+  const maxWidth = isDesktop ? 1120 : isTablet ? 680 : width;
 
   return (
     <View style={styles.outer}>

@@ -4,6 +4,7 @@ export * from './Input';
 export * from './DateField';
 export * from './TimeField';
 export * from './ErrorBoundary';
+export * from './AppSidebar';
 export * from './Badge';
 export * from './Switch';
 export * from './ScreenHeader';

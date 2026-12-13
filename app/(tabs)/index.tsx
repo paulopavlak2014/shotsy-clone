@@ -1,28 +1,113 @@
 'use client';
 
-import { useState } from 'react';
-import { View, Text, ScrollView, RefreshControl } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, StatCard, Button, WeightChart } from '@/components/ui';
 import { formatDate, formatDose, formatPercentage, frequencyLabel } from '@/utils/format';
-import { useActiveMedication, useNextInjection, useInjectionStats, useLatestWeight, useWeightStats, useActiveSideEffects } from '@/hooks';
+import {
+  useActiveMedication,
+  useNextInjection,
+  useLatestWeight,
+  useActiveSideEffects,
+  useWeightEntries,
+  useInjections,
+  useSideEffects,
+} from '@/hooks';
 import { themed, useTheme } from '@/theme';
+
+const DAY = 24 * 60 * 60 * 1000;
+const PERIODS = [7, 30, 90] as const;
+type Period = (typeof PERIODS)[number];
+
+const SEVERITY_LABEL: Record<string, string> = {
+  mild: 'Leve',
+  moderate: 'Moderado',
+  severe: 'Severo',
+};
 
 export default function Dashboard() {
   useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
-  
+  const [period, setPeriod] = useState<Period>(30);
+
   const { data: activeMed, isLoading: medLoading } = useActiveMedication();
   const { data: nextInjection, isLoading: injLoading } = useNextInjection(activeMed?.id);
-  const { data: injStats } = useInjectionStats(activeMed?.id);
   const { data: latestWeight } = useLatestWeight();
-  const { data: weightStats } = useWeightStats();
   const { data: activeSideEffects } = useActiveSideEffects(activeMed?.id);
+  const { data: entries = [] } = useWeightEntries();
+  const { data: injections = [] } = useInjections(activeMed?.id);
+  const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
 
-  const onRefresh = () => { setRefreshing(true); setTimeout(() => setRefreshing(false), 1000); };
+  // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.invalidateQueries();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const periodData = useMemo(() => {
+    const since = Date.now() - period * DAY;
+
+    const periodInjections = injections.filter(
+      (i) => (i.administeredAt ?? i.scheduledAt) >= since
+    );
+    const done = periodInjections.filter((i) => i.status === 'administered').length;
+    const missed = periodInjections.filter(
+      (i) => i.status === 'missed' || i.status === 'skipped'
+    ).length;
+    const adherence = done + missed > 0 ? Math.round((done / (done + missed)) * 100) : null;
+
+    const weights = entries
+      .filter((e) => e.measuredAt >= since)
+      .sort((a, b) => a.measuredAt - b.measuredAt);
+    const change =
+      weights.length > 1 ? Math.round((weights[weights.length - 1].weight - weights[0].weight) * 10) / 10 : null;
+    const changePercent =
+      change != null && weights[0].weight > 0
+        ? Math.round((change / weights[0].weight) * 1000) / 10
+        : null;
+
+    const events = [
+      ...periodInjections
+        .filter((i) => i.status !== 'pending')
+        .map((i) => ({
+          key: `inj-${i.id}`,
+          at: i.administeredAt ?? i.scheduledAt,
+          icon: '💉',
+          title: i.status === 'administered' ? 'Injeção registrada' : 'Injeção pulada',
+          detail: `${formatDose(i.dose, i.doseUnit)}${i.site ? ` • ${i.site.replace('_', ' ')}` : ''}`,
+        })),
+      ...sideEffects
+        .filter((se) => se.startedAt >= since)
+        .map((se) => ({
+          key: `se-${se.id}`,
+          at: se.startedAt,
+          icon: '⚠️',
+          title: `Efeito: ${se.name}`,
+          detail: SEVERITY_LABEL[se.severity] ?? se.severity,
+        })),
+      ...weights.map((w) => ({
+        key: `weight-${w.id}`,
+        at: w.measuredAt,
+        icon: '⚖️',
+        title: 'Peso registrado',
+        detail: formatDose(w.weight, 'kg'),
+      })),
+    ]
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 8);
+
+    return { periodInjections, done, missed, adherence, weights, change, changePercent, events };
+  }, [period, injections, sideEffects, entries]);
 
   if (medLoading || injLoading) {
     return (
@@ -51,6 +136,32 @@ export default function Dashboard() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#16a34a']} />}
       contentContainerStyle={styles.content}
     >
+      {/* Cabeçalho + período */}
+      <View style={styles.topRow}>
+        <View style={styles.topInfo}>
+          <Text style={styles.pageTitle}>Visão geral</Text>
+          <Text style={styles.pageSubtitle}>
+            {activeMed
+              ? `${activeMed.name} • ${formatDose(activeMed.currentDose, activeMed.doseUnit)}`
+              : 'Acompanhamento GLP-1'}
+          </Text>
+        </View>
+        <View style={styles.periodRow}>
+          {PERIODS.map((p) => (
+            <TouchableOpacity
+              key={p}
+              onPress={() => setPeriod(p)}
+              style={[styles.periodButton, period === p && styles.periodButtonActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: period === p }}
+              accessibilityLabel={`Últimos ${p} dias`}
+            >
+              <Text style={[styles.periodLabel, period === p && styles.periodLabelActive]}>{p}d</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
       {/* Próxima Injeção - Card Principal */}
       {activeMed && (
         <Card style={styles.mainCard}>
@@ -126,14 +237,14 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {/* Stats Grid */}
+      {/* Stats do período */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Resumo</Text>
+        <Text style={styles.sectionTitle}>Últimos {period} dias</Text>
         <View style={styles.grid}>
           <StatCard
             title="Injeções realizadas"
-            value={injStats?.administered || 0}
-            delta={injStats?.adherence}
+            value={periodData.done}
+            delta={periodData.adherence ?? undefined}
             deltaLabel="% aderência"
             icon="✅"
             color="#16a34a"
@@ -141,25 +252,29 @@ export default function Dashboard() {
           <StatCard
             title="Peso atual"
             value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
-            delta={weightStats?.start != null ? weightStats.totalLost : undefined}
+            delta={periodData.change ?? undefined}
             deltaLabel={
-              weightStats?.start != null
-                ? `perdidos (${formatPercentage(weightStats.totalLostPercent)})`
-                : 'sem dados'
+              periodData.change == null
+                ? 'sem variação no período'
+                : `variação (${formatPercentage(periodData.changePercent ?? 0)})`
             }
             icon="⚖️"
             color="#3b82f6"
           />
           <StatCard
-            title="IMC atual"
-            value={latestWeight?.bmi ? latestWeight.bmi.toFixed(1) : '—'}
-            icon="📊"
-            color="#f97316"
+            title="Variação no período"
+            value={
+              periodData.change == null
+                ? '—'
+                : `${periodData.change > 0 ? '+' : ''}${formatDose(periodData.change, 'kg')}`
+            }
+            icon="📉"
+            color="#8b5cf6"
           />
           <StatCard
             title="Efeitos ativos"
             value={activeSideEffects?.length || 0}
-            delta={activeSideEffects?.filter(s => s.severity === 'severe').length}
+            delta={activeSideEffects?.filter((s) => s.severity === 'severe').length}
             deltaLabel="severos"
             icon="⚠️"
             color="#ef4444"
@@ -169,42 +284,42 @@ export default function Dashboard() {
 
       {/* Ações Rápidas */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Ações Rápidas</Text>
+        <Text style={styles.sectionTitle}>Ações rápidas</Text>
         <View style={styles.grid}>
           <Card onPress={() => router.push('/injections')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>➕</Text>
-            <Text style={styles.actionTitle}>Registrar Injeção</Text>
+            <Text style={styles.actionTitle}>Registrar injeção</Text>
             <Text style={styles.actionDesc}>Marcar dose como realizada</Text>
           </Card>
           <Card onPress={() => router.push('/progress')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>⚖️</Text>
-            <Text style={styles.actionTitle}>Registrar Peso</Text>
+            <Text style={styles.actionTitle}>Registrar peso</Text>
             <Text style={styles.actionDesc}>Atualizar progresso</Text>
           </Card>
           <Card onPress={() => router.push('/side-effects')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>📝</Text>
-            <Text style={styles.actionTitle}>Novo Efeito</Text>
+            <Text style={styles.actionTitle}>Novo efeito</Text>
             <Text style={styles.actionDesc}>Registrar sintoma</Text>
           </Card>
           <Card onPress={() => router.push('/injection-sites')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>🔄</Text>
-            <Text style={styles.actionTitle}>Rotação de Locais</Text>
+            <Text style={styles.actionTitle}>Rotação de locais</Text>
             <Text style={styles.actionDesc}>Ver próximo local</Text>
           </Card>
         </View>
       </View>
 
-      {/* Efeitos Colaterais Ativos */}
+      {/* Efeitos ativos */}
       {activeSideEffects && activeSideEffects.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Efeitos Colaterais Ativos</Text>
+          <Text style={styles.sectionTitle}>Efeitos ativos</Text>
           <View style={styles.list}>
-            {activeSideEffects.slice(0, 3).map(se => (
+            {activeSideEffects.slice(0, 3).map((se) => (
               <Card key={se.id} style={styles.seCard}>
                 <View style={styles.seHeader}>
                   <Text style={styles.seName}>{se.name}</Text>
                   <Text style={[styles.seSeverity, { backgroundColor: se.severity === 'severe' ? '#fef2f2' : se.severity === 'moderate' ? '#fff7ed' : '#dcfce7', color: se.severity === 'severe' ? '#ef4444' : se.severity === 'moderate' ? '#f97316' : '#16a34a' }]}>
-                    {se.severity === 'severe' ? 'Severo' : se.severity === 'moderate' ? 'Moderado' : 'Leve'}
+                    {SEVERITY_LABEL[se.severity] ?? se.severity}
                   </Text>
                 </View>
                 <Text style={styles.seDate}>Iniciado em {formatDate(se.startedAt, true)}</Text>
@@ -219,26 +334,57 @@ export default function Dashboard() {
         </View>
       )}
 
-      {/* Progresso Recente */}
-      {weightStats && weightStats.trend.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Tendência de Peso (30 dias)</Text>
-          <Card style={styles.chartCard}>
-            <WeightChart
-              points={weightStats.trend.map((p) => ({ date: p.date, weight: p.weight }))}
-              height={120}
-            />
-            <Text style={styles.chartDesc}>
-              Inicial: {formatDose(weightStats.start, 'kg')} • Atual: {formatDose(weightStats.current, 'kg')} •{' '}
-              {weightStats.totalLost > 0
-                ? `Perda: ${formatDose(weightStats.totalLost, 'kg')} (${formatPercentage(weightStats.totalLostPercent)})`
-                : 'Sem perda registrada'}
-            </Text>
-          </Card>
-        </View>
-      )}
+      {/* Tendência de peso do período */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Tendência de peso</Text>
+        <Card style={styles.chartCard}>
+          {periodData.weights.length > 0 ? (
+            <>
+              <WeightChart
+                points={periodData.weights.map((p) => ({ date: p.measuredAt, weight: p.weight }))}
+                height={120}
+              />
+              <Text style={styles.chartDesc}>
+                {periodData.weights.length === 1
+                  ? 'Registre mais de uma medição para ver a variação.'
+                  : periodData.change != null && periodData.change !== 0
+                  ? `${periodData.change > 0 ? 'Ganho' : 'Perda'} de ${formatDose(Math.abs(periodData.change), 'kg')} em ${period} dias.`
+                  : 'Peso estável no período.'}
+              </Text>
+            </>
+          ) : (
+            <View style={styles.emptyChart}>
+              <Text style={styles.emptyChartIcon}>📊</Text>
+              <Text style={styles.emptyChartText}>Nenhuma medição nos últimos {period} dias</Text>
+              <Button variant="outline" size="small" onPress={() => router.push('/progress')}>
+                Registrar peso
+              </Button>
+            </View>
+          )}
+        </Card>
+      </View>
 
-      {/* Footer */}
+      {/* Atividades recentes */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Atividades recentes</Text>
+        <Card style={styles.activityCard}>
+          {periodData.events.length === 0 ? (
+            <Text style={styles.activityEmpty}>Nada registrado neste período.</Text>
+          ) : (
+            periodData.events.map((event) => (
+              <View key={event.key} style={styles.activityRow}>
+                <Text style={styles.activityIcon}>{event.icon}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.activityTitle}>{event.title}</Text>
+                  <Text style={styles.activityDetail}>{event.detail}</Text>
+                </View>
+                <Text style={styles.activityWhen}>{formatDate(event.at, true)}</Text>
+              </View>
+            ))
+          )}
+        </Card>
+      </View>
+
       <View style={styles.footer}>
         <Text style={styles.footerText}>Shotsy • Acompanhamento GLP-1</Text>
         <Text style={styles.footerText}>Dados salvos localmente no seu dispositivo</Text>
@@ -252,6 +398,17 @@ const styles = themed({
   loadingText: { color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
+
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  topInfo: { gap: 2 },
+  pageTitle: { fontSize: 26, fontWeight: '800', color: '#18181b', letterSpacing: -0.4 },
+  pageSubtitle: { fontSize: 13, color: '#71717a' },
+  periodRow: { flexDirection: 'row', backgroundColor: '#f4f4f5', borderRadius: 10, padding: 3, gap: 2 },
+  periodButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+  periodButtonActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 2 },
+  periodLabel: { fontSize: 12.5, fontWeight: '600', color: '#71717a' },
+  periodLabelActive: { color: '#16a34a', fontWeight: '700' },
+
   mainCard: { padding: 0, overflow: 'hidden' },
   mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   medInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
@@ -288,8 +445,17 @@ const styles = themed({
   seSeverity: { fontSize: 11, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
   seDate: { fontSize: 12, color: '#71717a' },
   chartCard: { padding: 20, alignItems: 'center' },
-  chartPlaceholder: { fontSize: 16, color: '#a1a1aa', marginBottom: 8 },
-  chartDesc: { fontSize: 13, color: '#71717a', textAlign: 'center' },
+  chartDesc: { fontSize: 13, color: '#71717a', textAlign: 'center', marginTop: 4 },
+  emptyChart: { padding: 24, alignItems: 'center', gap: 10 },
+  emptyChartIcon: { fontSize: 36 },
+  emptyChartText: { fontSize: 13, color: '#71717a', textAlign: 'center' },
+  activityCard: { padding: 0 },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f4f4f5' },
+  activityIcon: { fontSize: 18 },
+  activityTitle: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  activityDetail: { fontSize: 12, color: '#71717a', marginTop: 1 },
+  activityWhen: { fontSize: 11, color: '#a1a1aa' },
+  activityEmpty: { padding: 20, fontSize: 13, color: '#71717a', textAlign: 'center' },
   footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 12, color: '#a1a1aa' },
 });

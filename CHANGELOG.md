@@ -2,6 +2,19 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.2.0] — 2026-12-13
+
+### Interface
+- **Sidebar no desktop** (≥960 px): navegação lateral com Início, Injeções, Efeitos, Progresso,
+  Ajustes e Ferramentas (Planejador, Rotação); a barra inferior desaparece nesse tamanho.
+  No mobile/tablet tudo continua em abas inferiores.
+- **Dashboard com período**: 7, 30 ou 90 dias. Injeções realizadas, aderência, variação de peso
+  e gráfico usam **apenas dados reais** do período selecionado.
+- **Atividades recentes**: injeções, efeitos e pesos do período, ordenados por data.
+- Atualização por “puxar para atualizar” agora invalida as consultas de verdade (antes era um
+  `setTimeout` de 1 s).
+- Estado vazio do gráfico com ação para registrar peso.
+
 ## [1.1.0] — 2026-12-13
 
 ### Segurança (API)

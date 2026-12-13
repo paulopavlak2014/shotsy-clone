@@ -1,11 +1,16 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { View, useWindowDimensions } from 'react-native';
+import { AppSidebar } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
   const { isDark, colors } = useTheme();
+  const { width } = useWindowDimensions();
+  // Em telas grandes a navegação vira sidebar e a barra inferior some.
+  const showSidebar = width >= 960;
 
-  return (
+  const tabs = (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
@@ -23,6 +28,7 @@ export default function TabsLayout() {
           height: 64,
           paddingTop: 6,
           paddingBottom: 8,
+          ...(showSidebar ? { display: 'none' as const } : null),
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
         tabBarIconStyle: { marginBottom: 2 },
@@ -75,5 +81,14 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+  );
+
+  if (!showSidebar) return tabs;
+
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <AppSidebar />
+      <View style={{ flex: 1 }}>{tabs}</View>
+    </View>
   );
 }
