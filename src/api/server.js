@@ -8,6 +8,9 @@ const path = require('path');
 const sqlite3 = require('better-sqlite3');
 
 const app = express();
+// Há exatamente um proxy à frente (nginx do container). Sem isso o
+// express-rate-limit não identifica o IP real e registra ValidationError.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const DB_PATH = process.env.DATABASE_URL?.replace('file:', '') || '/data/shotsy.db';
