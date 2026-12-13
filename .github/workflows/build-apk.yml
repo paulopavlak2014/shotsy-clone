@@ -49,6 +49,9 @@ jobs:
       - name: TypeScript (deve passar sem erros)
         run: pnpm exec tsc --noEmit
 
+      - name: ESLint
+        run: pnpm lint
+
       - name: Testes (API + regras)
         run: pnpm test
 

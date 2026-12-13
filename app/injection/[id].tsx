@@ -77,7 +77,7 @@ export default function InjectionDetailScreen() {
         { text: 'OK', onPress: () => router.replace('/injections') },
       ]);
     }
-  }, [injectionId, found, isLoadingInjection]);
+  }, [injectionId, found, isLoadingInjection, router]);
 
   if (isLoadingInjection || !injection) {
     return (

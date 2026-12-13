@@ -5,7 +5,7 @@ import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField } from '@/components/ui';
-import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
+import { formatDate, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';

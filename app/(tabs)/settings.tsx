@@ -227,6 +227,9 @@ export default function SettingsScreen() {
     return () => {
       cancelled = true;
     };
+    // Dependências escalares de propósito: usar os objetos faria o efeito
+    // reexecutar a cada render e reagendar notificações sem parar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     settings?.injectionReminderEnabled,
     settings?.injectionReminderTime,

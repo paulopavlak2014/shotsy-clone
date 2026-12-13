@@ -270,7 +270,7 @@ export default function ProgressScreen() {
           <Card style={styles.emptyCard}>
             <Text style={styles.emptyIcon}>⚖️</Text>
             <Text style={styles.emptyText}>Nenhum registro de peso</Text>
-            <Text style={styles.emptyDesc}>Toque em "Registrar" para começar</Text>
+            <Text style={styles.emptyDesc}>Toque em “Registrar” para começar</Text>
           </Card>
         ) : (
           <View style={styles.list}>

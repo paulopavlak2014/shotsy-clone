@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
 import { formatDate } from '@/utils/format';
@@ -25,7 +25,7 @@ export default function AdminUsers() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/admin/api/users?page=${page}&search=${encodeURIComponent(search)}`, { credentials: 'include' });
@@ -35,14 +35,14 @@ export default function AdminUsers() {
         setTotal(data.total);
         setTotalPages(Math.ceil(data.total / 20));
       }
-    } catch (e) {
+    } catch {
       AppAlert.alert('Erro', 'Não foi possível carregar usuários');
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, search]);
 
-  useEffect(() => { fetchUsers(); }, [page, search]);
+  useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
   const filteredUsers = users;
 

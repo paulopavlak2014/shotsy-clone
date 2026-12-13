@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, StatCard, ChartCard, ScreenHeader, AppAlert } from '@/components/ui';
@@ -30,7 +30,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const res = await fetch('/admin/api/stats', { credentials: 'include' });
       if (res.ok) {
@@ -39,15 +39,15 @@ export default function AdminDashboard() {
       } else if (res.status === 401) {
         router.replace('/admin');
       }
-    } catch (e) {
+    } catch {
       AppAlert.alert('Erro', 'Não foi possível carregar estatísticas');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [router]);
 
-  useEffect(() => { fetchStats(); }, []);
+  useEffect(() => { fetchStats(); }, [fetchStats]);
 
   const onRefresh = () => { setRefreshing(true); fetchStats(); };
 

@@ -2,6 +2,21 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.2.3] — 2026-12-13
+
+### Qualidade (lint de verdade)
+- **ESLint configurado** (ESLint 8 + `eslint-config-expo` + resolver de alias `@/`).
+  `pnpm lint` agora existe e passa com **0 problemas**.
+- CI executa **lint** antes dos testes e do APK.
+- Corrigidos: hooks com dependências (`useCallback`), imports não usados, aspas em JSX,
+  ambiente Node para a API e o botão “Ver mais” dos efeitos (antes era `onPress={() => {}}`).
+
+### Visual
+- **Injeções**: faixa de resumo (Próximas · Realizadas · Aderência) e cartão de dose
+  atrasada destacado em vermelho.
+- **Efeitos**: filtros **Todos / Ativos / Resolvidos** com contagem; “Mostrar mais”
+  pagina os resolvidos de verdade.
+
 ## [1.2.2] — 2026-12-13
 
 ### Catálogo e busca

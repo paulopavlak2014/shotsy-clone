@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
 import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
-import { useActiveMedication, useInjections, useUpcomingInjections, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
+import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -32,6 +32,7 @@ export default function InjectionsScreen() {
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: upcoming = [] } = useUpcomingInjections(activeMed?.id, 10);
+  const { data: stats } = useInjectionStats(activeMed?.id);
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const generateSchedule = useGenerateInjectionSchedule();
@@ -175,6 +176,24 @@ export default function InjectionsScreen() {
         </Button>
       </View>
 
+      {/* Resumo rápido */}
+      <View style={styles.summaryRow}>
+        <Card style={styles.summaryCard}>
+          <Text style={styles.summaryValue}>{upcoming.length}</Text>
+          <Text style={styles.summaryLabel}>Próximas</Text>
+        </Card>
+        <Card style={styles.summaryCard}>
+          <Text style={styles.summaryValue}>{stats?.administered ?? 0}</Text>
+          <Text style={styles.summaryLabel}>Realizadas</Text>
+        </Card>
+        <Card style={styles.summaryCard}>
+          <Text style={[styles.summaryValue, { color: '#16a34a' }]}>
+            {stats ? `${stats.adherence}%` : '—'}
+          </Text>
+          <Text style={styles.summaryLabel}>Aderência</Text>
+        </Card>
+      </View>
+
       {/* Próximas Injeções */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Próximas ({upcoming.length})</Text>
@@ -188,7 +207,7 @@ export default function InjectionsScreen() {
         ) : (
           <View style={styles.list}>
             {upcoming.slice(0, 10).map(inj => (
-              <Card key={inj.id} style={styles.injCard}>
+              <Card key={inj.id} style={[styles.injCard, inj.scheduledAt < Date.now() && styles.injCardOverdue]}>
                 <View style={styles.injRow}>
                   <View style={styles.injDate}>
                     <Text style={styles.injDay}>{new Date(inj.scheduledAt).getDate()}</Text>
@@ -489,6 +508,11 @@ const styles = themed({
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
+  summaryRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  summaryCard: { flex: 1, minWidth: 100, paddingVertical: 14, alignItems: 'center', gap: 2 },
+  summaryValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
+  summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
+  injCardOverdue: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   emptyCard: { padding: 20, alignItems: 'center' },

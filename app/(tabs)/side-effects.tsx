@@ -30,6 +30,8 @@ export default function SideEffectsScreen() {
 
   const [showModal, setShowModal] = useState(false);
   const [editingSE, setEditingSE] = useState<typeof sideEffects[0] | null>(null);
+  const [filter, setFilter] = useState<'all' | 'active' | 'resolved'>('all');
+  const [resolvedLimit, setResolvedLimit] = useState(10);
   const [formData, setFormData] = useState({
     name: '',
     severity: 'mild' as 'mild' | 'moderate' | 'severe',
@@ -114,7 +116,29 @@ export default function SideEffectsScreen() {
         </Button>
       </View>
 
+      {/* Filtros rápidos */}
+      <View style={styles.filterRow}>
+        {([
+          { id: 'all', label: `Todos (${sideEffects.length})` },
+          { id: 'active', label: `Ativos (${activeSE.length})` },
+          { id: 'resolved', label: `Resolvidos (${resolvedEffects.length})` },
+        ] as const).map((item) => (
+          <TouchableOpacity
+            key={item.id}
+            style={[styles.filterChip, filter === item.id && styles.filterChipActive]}
+            onPress={() => setFilter(item.id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === item.id }}
+          >
+            <Text style={[styles.filterChipText, filter === item.id && styles.filterChipTextActive]}>
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {/* Efeitos Ativos */}
+      {filter !== 'resolved' && (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Ativos ({activeSE.length})</Text>
@@ -158,13 +182,20 @@ export default function SideEffectsScreen() {
           </View>
         )}
       </View>
+      )}
 
       {/* Efeitos Resolvidos */}
-      {resolvedEffects.length > 0 && (
+      {(filter === 'resolved' || resolvedEffects.length > 0) && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Resolvidos ({resolvedEffects.length})</Text>
+          {resolvedEffects.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyIcon}>🕘</Text>
+              <Text style={styles.emptyText}>Nenhum efeito resolvido ainda</Text>
+            </Card>
+          ) : (
           <View style={styles.list}>
-            {resolvedEffects.slice(0, 10).map(se => (
+            {resolvedEffects.slice(0, resolvedLimit).map(se => (
               <Card key={se.id} style={styles.seCardResolved}>
                 <View style={styles.seResolvedRow}>
                   <View style={styles.seInfo}>
@@ -189,12 +220,17 @@ export default function SideEffectsScreen() {
                 </View>
               </Card>
             ))}
-            {resolvedEffects.length > 10 && (
-              <Button variant="ghost" size="small" onPress={() => {}}>
-                Ver mais ({resolvedEffects.length})
+            {resolvedEffects.length > resolvedLimit && (
+              <Button
+                variant="ghost"
+                size="small"
+                onPress={() => setResolvedLimit((limit) => limit + 20)}
+              >
+                Mostrar mais ({resolvedEffects.length - resolvedLimit})
               </Button>
             )}
           </View>
+          )}
         </View>
       )}
 
@@ -302,6 +338,18 @@ const styles = themed({
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
+  filterRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    backgroundColor: '#fff',
+  },
+  filterChipActive: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  filterChipText: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
+  filterChipTextActive: { color: '#16a34a' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   emptyCard: { padding: 30, alignItems: 'center' },
