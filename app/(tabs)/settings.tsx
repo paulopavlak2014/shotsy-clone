@@ -93,6 +93,8 @@ interface CatalogForm {
   defaultDose: string;
   doseUnit: string;
   maxDose: string;
+  /** Meia-vida em horas (opcional), para a curva estimada. */
+  halfLifeHours: string;
   frequency: string;
   color: string;
   icon: string;
@@ -107,6 +109,7 @@ const emptyCatalogForm = (): CatalogForm => ({
   defaultDose: '',
   doseUnit: 'mg',
   maxDose: '',
+  halfLifeHours: '',
   frequency: 'weekly',
   color: MED_COLORS[0],
   icon: MED_ICONS[0],
@@ -389,6 +392,7 @@ export default function SettingsScreen() {
       defaultDose: String(med.defaultDose ?? ''),
       doseUnit: med.doseUnit ?? 'mg',
       maxDose: String(med.maxDose ?? ''),
+      halfLifeHours: med.halfLifeHours != null ? String(med.halfLifeHours) : '',
       frequency: med.frequency,
       color: med.color ?? MED_COLORS[0],
       icon: med.icon ?? MED_ICONS[0],
@@ -416,6 +420,17 @@ export default function SettingsScreen() {
     const defaultDose = parseFloat(String(catalogForm.defaultDose).replace(',', '.')) || 0;
     const maxDose = parseFloat(String(catalogForm.maxDose).replace(',', '.')) || null;
 
+    const halfLifeRaw = catalogForm.halfLifeHours.trim();
+    const halfLifeParsed = halfLifeRaw ? parseFloat(halfLifeRaw.replace(',', '.')) : null;
+    if (
+      halfLifeRaw &&
+      (halfLifeParsed == null || !Number.isFinite(halfLifeParsed) || halfLifeParsed <= 0 || halfLifeParsed > 2000)
+    ) {
+      AppAlert.alert('Meia-vida inválida', 'Informe um número de horas entre 1 e 2000, ou deixe em branco.');
+      return;
+    }
+    const halfLifeHours = halfLifeParsed != null && Number.isFinite(halfLifeParsed) ? halfLifeParsed : null;
+
     const payload = {
       name,
       brandName: catalogForm.brandName.trim() || null,
@@ -426,6 +441,7 @@ export default function SettingsScreen() {
       defaultDose: defaultDose || null,
       doseUnit: catalogForm.doseUnit || 'mg',
       maxDose,
+      halfLifeHours,
       color: catalogForm.color,
       icon: catalogForm.icon,
     };
@@ -586,6 +602,7 @@ export default function SettingsScreen() {
           defaultDose: med.defaultDose ?? null,
           doseUnit: med.doseUnit ?? 'mg',
           maxDose: med.maxDose ?? null,
+          halfLifeHours: med.halfLifeHours ?? null,
           titrationSchedule: med.titrationSchedule ?? null,
           injectionSites: med.injectionSites ?? null,
           color: med.color ?? MED_COLORS[0],
@@ -1454,6 +1471,14 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
               onChangeText={(v) => setForm({ ...form, maxDose: v })}
               placeholder="Ex: 3.0"
               keyboardType="decimal-pad"
+            />
+            <Input
+              label="Meia-vida (horas)"
+              value={String(form.halfLifeHours ?? '')}
+              onChangeText={(v) => setForm({ ...form, halfLifeHours: v })}
+              placeholder="Opcional — ex.: 168"
+              keyboardType="decimal-pad"
+              helperText="Usada apenas para estimar o nível no corpo. Em branco = curva indisponível."
             />
 
             <Text style={styles.modalSectionTitle}>Frequência</Text>

@@ -1,13 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightChart, AppAlert, DateField } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, WeightChart, MedicationLevelChart, AppAlert, DateField } from '@/components/ui';
 import { formatDose } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
+import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, type DoseEvent } from '@/utils/medicationLevel';
 import { themed, useTheme } from '@/theme';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 export default function ProgressScreen() {
   useTheme(); // assina mudanças de tema — as cores vêm de themed()
@@ -22,6 +25,35 @@ export default function ProgressScreen() {
   const deleteEntry = useDeleteWeightEntry();
 
   const [exporting, setExporting] = useState(false);
+  const [levelPeriod, setLevelPeriod] = useState<30 | 90>(30);
+
+  const levelData = useMemo(() => {
+    const halfLife = activeMed?.halfLifeHours ?? null;
+    const now = Date.now();
+    const from = now - levelPeriod * DAY;
+
+    // Todas as aplicações realizadas entram no cálculo (inclusive antigas,
+    // que ainda podem ter resíduo no período exibido).
+    const doses: DoseEvent[] = injections
+      .filter((injection) => injection.status === 'administered')
+      .map((injection) => ({
+        at: injection.administeredAt ?? injection.scheduledAt,
+        amount: injection.dose,
+        applied: true,
+      }));
+
+    const series = isValidHalfLife(halfLife)
+      ? buildLevelSeries(doses, halfLife, from, now, 60)
+      : [];
+
+    return {
+      halfLife,
+      unit: activeMed?.doseUnit ?? 'mg',
+      series,
+      current: levelAt(doses, halfLife, now),
+      peak: peakLevel(series),
+    };
+  }, [activeMed, injections, levelPeriod]);
 
   const reportData = () => ({
     title: 'Relatório de Progresso',
@@ -236,6 +268,51 @@ export default function ProgressScreen() {
         </Card>
       </View>
 
+      {/* Nível estimado do medicamento */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Nível estimado</Text>
+          <View style={styles.levelPeriods}>
+            {([30, 90] as const).map((days) => (
+              <TouchableOpacity
+                key={days}
+                style={[styles.levelPeriod, levelPeriod === days && styles.levelPeriodActive]}
+                onPress={() => setLevelPeriod(days)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: levelPeriod === days }}
+                accessibilityLabel={`Últimos ${days} dias`}
+              >
+                <Text style={[styles.levelPeriodText, levelPeriod === days && styles.levelPeriodTextActive]}>
+                  {days}d
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+        <Card style={styles.chartCard}>
+          {!isValidHalfLife(levelData.halfLife) ? (
+            <View style={styles.emptyChart}>
+              <Text style={styles.emptyChartIcon}>💧</Text>
+              <Text style={styles.emptyChartText}>Curva indisponível</Text>
+              <Text style={styles.emptyChartDesc}>
+                Cadastre a meia-vida do medicamento em Ajustes → Catálogo → medicamento
+                personalizado para estimar o nível no corpo. É uma estimativa, não uma medição.
+              </Text>
+            </View>
+          ) : levelData.series.length === 0 || levelData.peak === 0 ? (
+            <View style={styles.emptyChart}>
+              <Text style={styles.emptyChartIcon}>💧</Text>
+              <Text style={styles.emptyChartText}>Sem aplicações no período</Text>
+              <Text style={styles.emptyChartDesc}>
+                Registre uma aplicação para ver a curva estimada de nível.
+              </Text>
+            </View>
+          ) : (
+            <MedicationLevelChart points={levelData.series} unit={levelData.unit} height={150} />
+          )}
+        </Card>
+      </View>
+
       {/* Composição Corporal */}
       {(latestWeight?.bodyFat || latestWeight?.muscleMass) && (
         <View style={styles.section}>
@@ -426,6 +503,11 @@ const styles = themed({
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  levelPeriods: { flexDirection: 'row', backgroundColor: '#f4f4f5', borderRadius: 10, padding: 3, gap: 2 },
+  levelPeriod: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
+  levelPeriodActive: { backgroundColor: '#fff' },
+  levelPeriodText: { fontSize: 12, fontWeight: '600', color: '#71717a' },
+  levelPeriodTextActive: { color: '#16a34a', fontWeight: '700' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   chartCard: { padding: 20 },

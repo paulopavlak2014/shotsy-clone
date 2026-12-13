@@ -2,6 +2,19 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.3.0] — 2026-12-13
+
+### Curva estimada de nível do medicamento
+- Nova coluna opcional `medications.half_life_hours` (migração aditiva, sem tocar em dados).
+- Lógica pura em `src/utils/medicationLevel.ts`: decaimento exponencial (0,5^(t/meia-vida)),
+  soma de doses, ignora doses puladas/perdidas e doses futuras.
+- Componente `MedicationLevelChart` na tela de Progresso, com período **30/90 dias**.
+- **Sem meia-vida cadastrada a curva não aparece** e a tela explica como habilitar
+  (Ajustes → Catálogo → medicamento personalizado → “Meia-vida (horas)”).
+- Texto fixo deixando claro que é **estimativa matemática**, não medição nem orientação médica.
+- 7 testes unitários: dose única, várias doses, dose pulada, histórico vazio, meia-vida
+  inválida, amostragem/pico e dose futura.
+
 ## [1.2.3] — 2026-12-13
 
 ### Qualidade (lint de verdade)

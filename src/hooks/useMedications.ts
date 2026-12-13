@@ -39,6 +39,8 @@ export interface UserMedicationWithInfo {
   icon: string | null;
   maxDose: number | null;
   titrationSchedule: string | null;
+  /** Meia-vida (horas) para a curva estimada de nível. Nulo = indisponível. */
+  halfLifeHours: number | null;
   description: string | null;
   labelSource: string | null;
   isCustom: boolean | null;
@@ -78,6 +80,7 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     icon: med?.icon ?? '💉',
     maxDose: med?.maxDose ?? null,
     titrationSchedule: med?.titrationSchedule ?? null,
+    halfLifeHours: med?.halfLifeHours ?? null,
     description: med?.description ?? null,
     labelSource: med?.labelSource ?? null,
     isCustom: med?.isCustom ?? false,

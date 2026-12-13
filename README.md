@@ -17,7 +17,8 @@ usuário, não em um servidor.
 - **Injeções**: registrar aplicação (dose real, local, observações), pular, histórico e
   agendamento com intervalo configurável (5, 7, 10, 14, 15 ou 30 dias).
 - **Efeitos colaterais**: registro por severidade, duração e resolução.
-- **Progresso**: peso, IMC, composição corporal, gráfico e relatórios PDF/CSV.
+- **Progresso**: peso, IMC, composição corporal, gráfico, curva **estimada** de nível do
+  medicamento (30/90 dias, quando a meia-vida está cadastrada) e relatórios PDF/CSV.
 - **Planejador de doses**: titulação por semana/dia, “manter a dose”, prévia e geração da agenda.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,

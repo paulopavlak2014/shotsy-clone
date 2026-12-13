@@ -38,6 +38,8 @@ export const medications = sqliteTable('medications', {
   defaultDose: real('default_dose'),
   doseUnit: text('dose_unit'), // 'mg' | 'units'
   maxDose: real('max_dose'),
+  /** Meia-vida em horas, usada apenas para estimar o nível no corpo. Opcional. */
+  halfLifeHours: real('half_life_hours'),
   titrationSchedule: text('titration_schedule'), // JSON string
   injectionSites: text('injection_sites'), // JSON array
   color: text('color').default('#16a34a'),

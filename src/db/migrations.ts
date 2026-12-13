@@ -141,4 +141,6 @@ export const migrations: string[] = [
   // Intervalo personalizado (5, 15 dias...) e "manter dose" por tratamento.
   `ALTER TABLE user_medications ADD COLUMN interval_days INTEGER;`,
   `ALTER TABLE user_medications ADD COLUMN hold_dose INTEGER DEFAULT 0;`,
+  // Meia-vida (horas) para a curva estimada de nível. Nulo = curva indisponível.
+  `ALTER TABLE medications ADD COLUMN half_life_hours REAL;`,
 ];
