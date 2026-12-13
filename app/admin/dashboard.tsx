@@ -161,6 +161,8 @@ export default function AdminDashboard() {
       <View style={styles.actions}>
         <Text style={styles.sectionTitle}>Ações Rápidas</Text>
         <View style={styles.grid}>
+          {stats.available && (
+            <>
           <Card onPress={() => router.push('/admin/users')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>👥</Text>
             <Text style={styles.actionTitle}>Gerenciar Usuários</Text>
@@ -176,6 +178,8 @@ export default function AdminDashboard() {
             <Text style={styles.actionTitle}>Exportar Dados</Text>
             <Text style={styles.actionDesc}>CSV, JSON, relatórios</Text>
           </Card>
+            </>
+          )}
           <Card onPress={() => router.push('/admin/settings')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>⚙️</Text>
             <Text style={styles.actionTitle}>Configurações</Text>

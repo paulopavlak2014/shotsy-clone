@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Implementação web do banco de dados (SQLite via sql.js carregado do CDN).
+ * Implementação web do banco de dados (SQLite via sql.js servido pelo próprio app,
+ * em `public/sqljs` — sem CDN externo).
  * O Metro resolve este arquivo (index.web.ts) quando a plataforma é "web",
  * substituindo o index.ts nativo (expo-sqlite não suporta navegador).
  */

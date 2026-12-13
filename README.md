@@ -23,6 +23,10 @@ usuário, não em um servidor.
   observações) com histórico em calendário.
 - **Insights**: correlações descritivas entre dose, efeitos, peso e diário, com a base de
   cálculo e sem linguagem de causa.
+- **Estoque e custo**: doses restantes, validade, preço, desconto automático na aplicação,
+  avisos de reposição e custo por dose.
+- **Meta de peso**: alvo, data, progresso e previsão pela tendência, com linha no gráfico.
+- **Relatório de consulta**: PDF de uma página com resumo, peso, aplicações, efeitos e diário.
 - **Planejador de doses**: titulação por semana/dia, “manter a dose”, prévia e geração da agenda.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,

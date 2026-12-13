@@ -1389,6 +1389,9 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               multiline
               numberOfLines={3}
             />
+            <Text style={styles.modalHint}>
+              Este app não substitui orientação médica. Siga sempre a prescrição.
+            </Text>
           </ScrollView>
 
           <View style={styles.modalFooter}>

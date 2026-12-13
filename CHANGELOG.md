@@ -2,6 +2,34 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.6.0] — 2026-12-13
+
+### Estoque e custo
+- Tabela `inventory_items` (doses compradas/restantes, validade, preço, compra) com índice.
+- **Desconto automático** de 1 dose ao registrar aplicação (item mais antigo com saldo).
+- Avisos com **2 doses ou menos** e **validade em até 30 dias** na tela de Estoque e em Injeções.
+- Resumo de doses, gasto total e custo médio por dose; 6 testes unitários.
+
+### Meta de peso
+- Peso-alvo e data em `settings`, com validação (30–300 kg, data no futuro).
+- Card na tela de Progresso com percentual do caminho e **previsão pela tendência** recente;
+  sem dados suficientes, informa isso.
+- **Linha da meta** no gráfico de peso.
+- 4 testes unitários (validação, progresso, tendência, previsão).
+
+### Relatório para consulta
+- Builder puro `consultationReport` (resumo, peso, aplicações, efeitos por gravidade e
+  observações do diário em 90 dias) reutilizando `exportReportPdf`.
+- Card “Relatório de consulta” na tela de Progresso (web e Android).
+- 4 testes unitários.
+
+### Qualidade (#9, parte)
+- Comentário desatualizado do CDN corrigido.
+- Telas do admin que só mostravam “indisponível” (usuários, analytics, exports) ocultas
+  no dashboard quando não há dados no servidor.
+- Aviso fixo “não substitui orientação médica” no Planejador, em Injeções e no cadastro
+  de tratamento.
+
 ## [1.5.0] — 2026-12-13
 
 ### Insights automáticos

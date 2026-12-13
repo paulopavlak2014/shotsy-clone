@@ -172,6 +172,9 @@ export default function DosePlannerScreen() {
         title="Planejador de Doses"
         subtitle="Crie agendamentos automáticos de injeções"
       />
+      <Text style={styles.medicalNote}>
+        Ferramenta de organização pessoal. Não substitui orientação médica.
+      </Text>
 
       {/* Medicamento Selector */}
       <Card style={styles.medSelector}>
@@ -456,6 +459,7 @@ const styles = themed({
   titrationNote: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   configCard: { padding: 16 },
   invalidDate: { fontSize: 12, color: '#ef4444', fontWeight: '600' },
+  medicalNote: { fontSize: 11.5, color: '#71717a', lineHeight: 16 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 16 },
   formRow: { flexDirection: 'row', gap: 12 },
   frequencySelector: { flex: 1 },
