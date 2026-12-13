@@ -11,7 +11,10 @@ import { seedDefaultMedications } from './seed';
 import { defaultSettingsRows } from './defaults';
 
 const SQLJS_VERSION = '1.13.0';
-const SQLJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}`;
+// Arquivos servidos pelo próprio app (public/sqljs). Antes vinham de um CDN
+// externo: sem internet ou com CSP restritiva o banco não abria, e cada
+// abertura fazia uma requisição a terceiros.
+const SQLJS_BASE = '/sqljs';
 const STORAGE_KEY = 'shotsy-web-db';
 
 let realDb: any = null;
@@ -271,14 +274,14 @@ function loadScript(src: string): Promise<void> {
 export async function initDatabase(): Promise<void> {
   if (realDb) return;
 
-  await loadScript(`${SQLJS_BASE}/sql-wasm.js`);
+  await loadScript(`${SQLJS_BASE}/sql-wasm.js?v=${SQLJS_VERSION}`);
   const initSqlJs = (window as any).initSqlJs;
   if (typeof initSqlJs !== 'function') {
     throw new Error('sql.js não carregou corretamente (window.initSqlJs ausente)');
   }
 
   const SQL = await initSqlJs({
-    locateFile: (file: string) => `${SQLJS_BASE}/${file}`,
+    locateFile: (file: string) => `${SQLJS_BASE}/${file}?v=${SQLJS_VERSION}`,
   });
 
   sqliteDb = loadFromLocalStorage(SQL) || new SQL.Database();
