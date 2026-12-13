@@ -1,10 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet, Platform, Pressable } from 'react-native';
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { Providers } from '@/providers';
 import { ThemeProvider, useTheme } from '@/theme';
-import { DialogHost, WebShell } from '@/components/ui';
+import { DialogHost, WebShell, ErrorBoundary } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 
@@ -52,6 +52,21 @@ function AppShell() {
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fatalError, setFatalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Em release, um erro JS fatal encerra o processo no Android (o app
+    // "fecha sozinho"). Aqui ele é registrado e mostrado numa tela amigável.
+    if (Platform.OS === 'web') return;
+    const errorUtils = (globalThis as any).ErrorUtils;
+    if (!errorUtils?.setGlobalHandler) return;
+    errorUtils.setGlobalHandler((fatal: any, isFatal?: boolean) => {
+      console.error('[Shotsy] erro não tratado:', fatal);
+      if (isFatal) {
+        setFatalError(String(fatal?.message ?? fatal ?? 'Erro desconhecido'));
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,26 +95,44 @@ export default function RootLayout() {
     );
   }
 
+  if (fatalError) {
+    return (
+      <View style={styles.splash}>
+        <View style={styles.errorCard}>
+          <Text style={styles.errorTitle}>O app encontrou um erro</Text>
+          <Text selectable style={styles.errorText}>{fatalError}</Text>
+        </View>
+        <Pressable style={styles.retryButton} onPress={() => setFatalError(null)} accessibilityRole="button">
+          <Text style={styles.retryText}>Tentar novamente</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <Providers>
-      {error ? (
-        <View style={styles.splash}>
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Não foi possível abrir o banco</Text>
-            <Text style={styles.errorText}>{error}</Text>
+      <ErrorBoundary>
+        {error ? (
+          <View style={styles.splash}>
+            <View style={styles.errorCard}>
+              <Text style={styles.errorTitle}>Não foi possível abrir o banco</Text>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
           </View>
-        </View>
-      ) : null}
-      <ThemeProvider>
-        <AppShell />
-      </ThemeProvider>
+        ) : null}
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
+      </ErrorBoundary>
     </Providers>
   );
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa', padding: 24 },
-  errorCard: { backgroundColor: '#fef2f2', borderColor: '#fecaca', borderWidth: 1, borderRadius: 12, padding: 16, gap: 6 },
+  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa', padding: 24, gap: 16 },
+  errorCard: { backgroundColor: '#fef2f2', borderColor: '#fecaca', borderWidth: 1, borderRadius: 12, padding: 16, gap: 6, maxWidth: 520 },
   errorTitle: { fontSize: 15, fontWeight: '700', color: '#991b1b' },
   errorText: { fontSize: 13, color: '#7f1d1d' },
+  retryButton: { backgroundColor: '#16a34a', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 },
+  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
 });

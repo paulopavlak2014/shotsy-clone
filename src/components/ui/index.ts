@@ -2,6 +2,8 @@ export * from './Button';
 export * from './Card';
 export * from './Input';
 export * from './DateField';
+export * from './TimeField';
+export * from './ErrorBoundary';
 export * from './Badge';
 export * from './Switch';
 export * from './ScreenHeader';

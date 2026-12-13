@@ -18,7 +18,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
 
   return (
     <View style={styles.outer}>
-      <View style={[styles.inner, { maxWidth }]}>{children}</View>
+      <View style={[styles.inner, isDesktop && styles.innerDesktop, { maxWidth }]}>{children}</View>
     </View>
   );
 }
@@ -26,4 +26,7 @@ export function WebShell({ children }: { children: React.ReactNode }) {
 const styles = themed({
   outer: { flex: 1, backgroundColor: '#fafafa', alignItems: 'center' },
   inner: { flex: 1, width: '100%' },
+  // No desktop a coluna central ganha limites visíveis: sem isso a barra de
+  // rolagem ficava solta no meio da tela, sem referência de onde o app começa.
+  innerDesktop: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#e4e4e7' },
 });

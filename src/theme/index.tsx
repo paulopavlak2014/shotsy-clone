@@ -272,6 +272,34 @@ function persistScheme(scheme: ThemeScheme) {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/**
+ * Estilos que o `+html.tsx` não aplica quando `web.output` é "single".
+ * Aqui ficam só as barras de rolagem: as nativas do Windows/Chrome apareciam
+ * grossas e com setas dentro da coluna central, chamando mais atenção que a
+ * interface.
+ */
+const WEB_STYLE_ID = 'shotsy-web-style';
+
+function ensureWebStyle() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById(WEB_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = WEB_STYLE_ID;
+  style.textContent = `
+    * { scrollbar-width: thin; scrollbar-color: rgba(120,126,136,0.45) transparent; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+    *::-webkit-scrollbar-thumb {
+      background-color: rgba(120,126,136,0.4);
+      border-radius: 99px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    *::-webkit-scrollbar-thumb:hover { background-color: rgba(120,126,136,0.65); }
+  `;
+  document.head.appendChild(style);
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [scheme, setSchemeState] = useState<ThemeScheme>(() => readStoredScheme());
@@ -290,8 +318,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // nem todas as plataformas permitem sobrescrever
     }
-    // Na web, pinta a janela inteira (evita borda branca ao redor da coluna).
+      // Na web, pinta a janela inteira (evita borda branca ao redor da coluna).
     if (typeof document !== 'undefined') {
+      ensureWebStyle();
       const bg = resolved === 'dark' ? dark.background : light.background;
       document.documentElement.style.setProperty('background-color', bg);
       document.body.style.setProperty('background-color', bg);

@@ -502,7 +502,7 @@ const styles = themed({
   seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
   seActions: { flexDirection: 'row', gap: 8 },
   seResolved: { fontSize: 12, color: '#16a34a', fontWeight: '600', marginTop: 8 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
   modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },

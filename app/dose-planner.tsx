@@ -4,8 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField } from '@/components/ui';
-import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput } from '@/utils/format';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField } from '@/components/ui';
+import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -75,7 +75,7 @@ export default function DosePlannerScreen() {
     const schedule: { date: number; dose: number }[] = [];
     const steps = selectedMed.holdDose
       ? []
-      : normalizeSteps(selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : []);
+      : normalizeSteps(parseJson<any[]>(selectedMed.titrationSchedule, []));
     const fallback = parseFloat(String(dose).replace(',', '.')) || 0;
     const stepDays = intervalDaysFor(frequency, intervalDays);
     let guard = 0;
@@ -120,7 +120,7 @@ export default function DosePlannerScreen() {
       injectionTime: formData.injectionTime,
       dose: parseFloat(String(formData.dose).replace(',', '.')) || undefined,
       doseUnit: selectedMed.doseUnit || 'mg',
-      titrationSteps: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [],
+      titrationSteps: parseJson<any[]>(selectedMed.titrationSchedule, []),
       intervalDays: formData.intervalDays,
       holdDose: !!selectedMed.holdDose,
     });
@@ -203,7 +203,7 @@ export default function DosePlannerScreen() {
             <Card style={styles.titrationCard}>
               <Text style={styles.sectionTitle}>Titulação Atual</Text>
               <View style={styles.titrationSteps}>
-                {JSON.parse(selectedMed.titrationSchedule).map((step: any, idx: number) => (
+                {parseJson<any[]>(selectedMed.titrationSchedule, []).map((step: any, idx: number) => (
                   <View key={idx} style={[
                     styles.titrationStep,
                     idx === (selectedMed.titrationStep ?? 0) && styles.titrationStepActive,
@@ -223,7 +223,7 @@ export default function DosePlannerScreen() {
                 ))}
               </View>
               <Text style={styles.titrationNote}>
-                Etapa atual: {(selectedMed.titrationStep ?? 0) + 1} de {JSON.parse(selectedMed.titrationSchedule).length}
+                Etapa atual: {(selectedMed.titrationStep ?? 0) + 1} de {parseJson<any[]>(selectedMed.titrationSchedule, []).length}
               </Text>
             </Card>
           )}
@@ -331,12 +331,11 @@ export default function DosePlannerScreen() {
               ))}
             </View>
 
-            <Input
+            <TimeField
               label="Horário"
               value={formData.injectionTime}
-              onChangeText={v => setFormData({ ...formData, injectionTime: v })}
-              placeholder="09:00"
-              keyboardType="numeric"
+              onChange={(time) => setFormData({ ...formData, injectionTime: time })}
+              step={30}
             />
           </Card>
 

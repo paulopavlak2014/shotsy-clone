@@ -460,7 +460,7 @@ const styles = themed({
   actionTitle: { fontSize: 14, fontWeight: '600', color: '#18181b', textAlign: 'center' },
   actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   formRow: { flexDirection: 'row', gap: 12 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
   modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },

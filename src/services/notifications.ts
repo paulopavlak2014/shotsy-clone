@@ -78,6 +78,16 @@ export interface InjectionReminderOptions {
  */
 export async function scheduleInjectionReminder(options: InjectionReminderOptions): Promise<boolean> {
   if (!notificationsSupported) return false;
+  try {
+    return await scheduleInner(options);
+  } catch (error) {
+    // Nunca deixa um erro de agendamento derrubar o app.
+    console.warn('[Shotsy] falha ao agendar lembrete:', error);
+    return false;
+  }
+}
+
+async function scheduleInner(options: InjectionReminderOptions): Promise<boolean> {
   configureHandler();
 
   const granted = await ensurePermission();

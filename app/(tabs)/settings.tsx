@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
-import { Card, Button, Input, Badge, AppAlert, DateField } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
 import { formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
 import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, UserMedicationWithInfo } from '@/hooks';
 import * as FileSystem from 'expo-file-system';
@@ -836,11 +836,11 @@ export default function SettingsScreen() {
               <Text style={styles.settingLabel}>Horário</Text>
               <Text style={styles.settingDesc}>Quando receber o lembrete</Text>
             </View>
-            <Input
+            <TimeField
               value={String(settings?.injectionReminderTime ?? '09:00')}
-              onChangeText={(v) => updateSetting.mutate({ key: 'injectionReminderTime', value: v })}
-              placeholder="09:00"
-              style={{ width: 110 }}
+              onChange={(time) => updateSetting.mutate({ key: 'injectionReminderTime', value: time })}
+              step={30}
+              style={{ width: 130 }}
             />
           </View>
           <View style={styles.settingRow}>
@@ -1321,11 +1321,12 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               />
             </View>
 
-            <Input
+            <TimeField
               label="Horário"
               value={form.injectionTime}
-              onChangeText={(v) => setForm({ ...form, injectionTime: v })}
-              placeholder="09:00"
+              onChange={(time) => setForm({ ...form, injectionTime: time })}
+              step={30}
+              helperText="Horário em que a aplicação deve aparecer na agenda"
             />
 
             <DateField
@@ -1588,7 +1589,7 @@ const styles = themed({
   footerText: { fontSize: 12, color: '#a1a1aa' },
 
   // Modais
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
   modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '90%', overflow: 'hidden', maxWidth: 520, },
   modalHeader: {
     flexDirection: 'row',

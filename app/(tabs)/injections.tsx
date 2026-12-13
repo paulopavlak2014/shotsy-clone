@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, DateField } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
 import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { useActiveMedication, useInjections, useUpcomingInjections, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -408,12 +408,11 @@ export default function InjectionsScreen() {
                 </View>
               )}
 
-              <Input
+              <TimeField
                 label="Horário"
                 value={scheduleData.injectionTime}
-                onChangeText={v => setScheduleData({ ...scheduleData, injectionTime: v })}
-                placeholder="09:00"
-                keyboardType="numeric"
+                onChange={(time) => setScheduleData({ ...scheduleData, injectionTime: time })}
+                step={30}
               />
             </View>
 
@@ -468,7 +467,7 @@ const styles = themed({
   historyDose: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   historyMeta: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   historyNotes: { fontSize: 12, color: '#71717a', marginTop: 8, fontStyle: 'italic' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
   modalContent: { backgroundColor: '#fff', borderRadius: 16, maxHeight: '85%', width: '100%', maxWidth: 520, },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },

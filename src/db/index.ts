@@ -1,5 +1,5 @@
 import { openDatabaseSync, SQLiteDatabase } from 'expo-sqlite/next';
-import { drizzle } from 'drizzle-orm/expo-sqlite';
+import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import * as schema from './schema';
 import { migrations } from './migrations';
 import { seedDefaultMedications } from './seed';
@@ -8,10 +8,36 @@ import { defaultSettingsRows } from './defaults';
 /**
  * Camada de acesso ao banco (SQLite nativo via expo-sqlite/next).
  * A versão web é resolvida automaticamente pelo Metro através de `index.web.ts`.
+ *
+ * A abertura do banco é adiada: antes `openDatabaseSync` rodava no topo do
+ * módulo e, se falhasse (arquivo corrompido, disco cheio), a exceção acontecia
+ * durante o import — antes de qualquer tela — e o Android encerrava o app.
+ * Agora a falha cai no try/catch do layout, que mostra uma mensagem.
  */
-const sqlite: SQLiteDatabase = openDatabaseSync('shotsy.db');
+let sqlite: SQLiteDatabase | null = null;
+let drizzleDb: any = null;
 
-export const db = drizzle(sqlite, { schema });
+function sqliteHandle(): SQLiteDatabase {
+  if (!sqlite) sqlite = openDatabaseSync('shotsy.db');
+  return sqlite;
+}
+
+function drizzleHandle() {
+  if (!drizzleDb) drizzleDb = drizzle(sqliteHandle(), { schema });
+  return drizzleDb;
+}
+
+// Proxy: os hooks importam `db` no topo do módulo, antes do initDatabase().
+const dbProxy = new Proxy({} as any, {
+  get(_target, prop) {
+    const instance = drizzleHandle();
+    const value = instance[prop as any];
+    return typeof value === 'function' ? value.bind(instance) : value;
+  },
+});
+
+// O tipo vem do drizzle para que as consultas continuem tipadas nas telas.
+export const db = dbProxy as ExpoSQLiteDatabase<typeof schema>;
 
 export * from './schema';
 
@@ -31,23 +57,26 @@ function applyStatement(run: () => void) {
 
 /** Executa todas as migrations (idempotente) e popula o catálogo padrão. */
 export function runMigrations() {
+  const handle = sqliteHandle();
   for (const migration of migrations) {
-    applyStatement(() => sqlite.execSync(migration));
+    applyStatement(() => handle.execSync(migration));
   }
   seedDefaultMedications(db as any);
 }
 
 export async function initDatabase(): Promise<void> {
+  const handle = sqliteHandle();
   // WAL melhora a concorrência; foreign_keys garante integridade referencial.
-  sqlite.execSync('PRAGMA journal_mode = WAL;');
-  sqlite.execSync('PRAGMA foreign_keys = ON;');
+  handle.execSync('PRAGMA journal_mode = WAL;');
+  handle.execSync('PRAGMA foreign_keys = ON;');
   runMigrations();
 }
 
 /** Apaga todos os dados do usuário e recria o catálogo/configurações padrão. */
 export async function resetDatabase(): Promise<void> {
-  sqlite.execSync('PRAGMA foreign_keys = OFF;');
-  sqlite.execSync('BEGIN');
+  const handle = sqliteHandle();
+  handle.execSync('PRAGMA foreign_keys = OFF;');
+  handle.execSync('BEGIN');
   try {
     for (const table of [
       'reminders',
@@ -59,10 +88,10 @@ export async function resetDatabase(): Promise<void> {
       'settings',
       'medications',
     ]) {
-      sqlite.execSync(`DELETE FROM ${table};`);
+      handle.execSync(`DELETE FROM ${table};`);
     }
     for (const row of defaultSettingsRows()) {
-      sqlite.runSync(
+      handle.runSync(
         'INSERT INTO settings (key, value, type, updated_at) VALUES (?, ?, ?, ?)',
         row.key,
         row.value,
@@ -70,12 +99,12 @@ export async function resetDatabase(): Promise<void> {
         Date.now()
       );
     }
-    sqlite.execSync('COMMIT');
+    handle.execSync('COMMIT');
   } catch (error) {
-    sqlite.execSync('ROLLBACK');
+    handle.execSync('ROLLBACK');
     throw error;
   } finally {
-    sqlite.execSync('PRAGMA foreign_keys = ON;');
+    handle.execSync('PRAGMA foreign_keys = ON;');
   }
   seedDefaultMedications(db as any);
 }
