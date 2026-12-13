@@ -19,7 +19,6 @@ import { themed, useTheme } from '@/theme';
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal', icon: '📅' },
   { value: 'daily', label: 'Diária', icon: '☀️' },
-  { value: 'twice-daily', label: '2× ao dia', icon: '🕐' },
 ];
 
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];

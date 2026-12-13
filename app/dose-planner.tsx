@@ -230,7 +230,7 @@ export default function DosePlannerScreen() {
               <View style={[styles.frequencySelector, { flex: 1 }]}>
                 <Text style={styles.modalSectionTitle}>Frequência</Text>
                 <View style={styles.freqOptions}>
-                  {(['weekly', 'daily', 'twice-daily'] as const).map(opt => (
+                  {(['weekly', 'daily'] as const).map(opt => (
                     <TouchableOpacity
                       key={opt}
                       style={[
