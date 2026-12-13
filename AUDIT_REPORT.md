@@ -160,6 +160,7 @@ Não havia procedimento documentado. **Corrigido:** `DEPLOY.md` com backup do vo
 | Horário era texto livre (aceitava “25:00”) | Média | `TimeField` com lista válida |
 | JSON de titulação inválido derrubava a tela (app fechava no Android) | Crítica | `parseJson` + `ErrorBoundary` (1.0.9) |
 | Barra de rolagem nativa feia no desktop | Baixa | Removida no desktop (1.0.10) |
+| `sql.js` carregado de CDN externo (quebra offline e com CSP) | Alta | Vendorizado em `public/sqljs` (1.1.0) |
 | Sem testes de UI/regras | Alta | 10 testes de regras; UI coberta manualmente |
 | Acessibilidade parcial (botões de ícone sem rótulo) | Baixa | Rótulos adicionados nas telas principais |
 | Sem paginação nas listas locais (histórico limitado a 50) | Baixa | Limite explícito na tela |

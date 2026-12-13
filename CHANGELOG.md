@@ -31,6 +31,11 @@ Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 - Nginx: CSP, Permissions-Policy, `server_tokens off`, limite de corpo.
 - `JWT_SECRET` (não usado) removido das variáveis e do compose.
 
+### Web
+- `sql.js` deixou de ser carregado de CDN: os arquivos ficam em `public/sqljs` e são
+  servidos pelo app. A CSP ganhou `wasm-unsafe-eval` e o MIME `application/wasm`.
+  Sem internet (ou com CSP), o banco continua abrindo; nenhuma requisição vai a terceiros.
+
 ### Testes e documentação
 - 14 testes de contrato/segurança da API e 10 testes de regras de dose/datas.
 - `pnpm test` / `pnpm test:api` / `pnpm test:unit`.
