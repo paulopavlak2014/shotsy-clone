@@ -34,15 +34,17 @@ function deliver(req: DialogRequest) {
     listener(req);
     return;
   }
-  // Sem <DialogHost /> montado: não deixa o usuário sem feedback.
-  queue.push(req);
   if (typeof window !== 'undefined') {
+    // Sem <DialogHost /> montado: não deixa o usuário sem feedback e NÃO
+    // enfileira, senão o mesmo diálogo apareceria de novo depois.
     const text = req.message ? `${req.title}\n\n${req.message}` : req.title;
     // eslint-disable-next-line no-alert
     const chosen = req.buttons.length > 1 ? window.confirm(text) : true;
     const target = chosen ? req.buttons.find((b) => b.style !== 'cancel') : req.buttons.find((b) => b.style === 'cancel');
     target?.onPress?.();
+    return;
   }
+  queue.push(req);
 }
 
 export const AppAlert = {

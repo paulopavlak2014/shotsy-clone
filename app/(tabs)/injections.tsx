@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
-import { formatDate, parseJson } from '@/utils/format';
+import { Card, Button, Input, Badge, AppAlert, DateField } from '@/components/ui';
+import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { useActiveMedication, useInjections, useUpcomingInjections, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -60,11 +60,20 @@ export default function InjectionsScreen() {
       AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
+    const dose = parseFloat(String(formData.dose).replace(',', '.'));
+    if (!Number.isFinite(dose) || dose <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
+    // A dose editada precisa ser salva: antes o modal pedia a dose e o valor
+    // digitado era descartado, ficando a dose programada no histórico.
     await administerInjection.mutateAsync({
       id: inj.id,
       administeredAt: Date.now(),
       site: formData.site || undefined,
       notes: formData.notes || undefined,
+      dose,
+      doseUnit: activeMed?.doseUnit,
     });
     setShowModal(false);
     resetForm();
@@ -79,10 +88,19 @@ export default function InjectionsScreen() {
 
   const handleSaveSchedule = async () => {
     if (!activeMed) return;
-    const generated = await generateSchedule.mutateAsync({
+    const endMs = scheduleData.endDate ? parseDateInput(scheduleData.endDate) : null;
+    if (scheduleData.endDate && endMs == null) {
+      AppAlert.alert('Data inválida', 'Use o formato dd/mm/aaaa, por exemplo 31/12/2026.');
+      return;
+    }
+    if (endMs != null && endMs < scheduleData.startDate) {
+      AppAlert.alert('Data inválida', 'A data de fim precisa ser depois do início.');
+      return;
+    }
+    const result = await generateSchedule.mutateAsync({
       userMedicationId: activeMed.id,
       startDate: scheduleData.startDate,
-      endDate: scheduleData.endDate ? new Date(scheduleData.endDate).getTime() : undefined,
+      endDate: endMs ?? undefined,
       frequency: scheduleData.frequency,
       injectionDay: scheduleData.frequency === 'weekly' ? scheduleData.injectionDay : undefined,
       injectionTime: scheduleData.injectionTime,
@@ -94,7 +112,11 @@ export default function InjectionsScreen() {
       holdDose: !!activeMed.holdDose,
     });
     setShowScheduleModal(false);
-    AppAlert.alert('Tudo certo', `${generated} doses agendadas.`);
+    AppAlert.alert(
+      'Tudo certo',
+      `${result.created} dose(s) agendada(s).` +
+        (result.replaced ? ` ${result.replaced} pendente(s) anterior(es) substituída(s).` : '')
+    );
   };
 
   const resetForm = () => {
@@ -132,7 +154,7 @@ export default function InjectionsScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.pageTitle}>Injeções</Text>
-          <Text style={styles.pageSubtitle}>{activeMed.name} • {activeMed.currentDose} {activeMed.doseUnit}</Text>
+          <Text style={styles.pageSubtitle}>{activeMed.name} • {formatDose(activeMed.currentDose, activeMed.doseUnit)}</Text>
         </View>
         <Button variant="outline" size="small" onPress={() => setShowScheduleModal(true)}>
           <Ionicons name="calendar-outline" size={18} color="#16a34a" />
@@ -152,7 +174,7 @@ export default function InjectionsScreen() {
           </Card>
         ) : (
           <View style={styles.list}>
-            {upcoming.slice(0, 5).map(inj => (
+            {upcoming.slice(0, 10).map(inj => (
               <Card key={inj.id} style={styles.injCard}>
                 <View style={styles.injRow}>
                   <View style={styles.injDate}>
@@ -162,14 +184,28 @@ export default function InjectionsScreen() {
                   <View style={styles.injInfo}>
                     <Text style={styles.injTime}>{new Date(inj.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
                     <View style={styles.injStatusRow}>
-                      <Badge variant="warning" size="small">{STATUS_LABELS.pending.label}</Badge>
+                      {inj.scheduledAt < Date.now() ? (
+                        <Badge variant="danger" size="small">Atrasada</Badge>
+                      ) : (
+                        <Badge variant="warning" size="small">{STATUS_LABELS.pending.label}</Badge>
+                      )}
                     </View>
                   </View>
                   <View style={styles.injActions}>
-                    <Button variant="primary" size="small" onPress={() => openAdministerModal(inj)}>
+                    <Button
+                      variant="primary"
+                      size="small"
+                      accessibilityLabel={`Registrar aplicação de ${formatDateOnly(inj.scheduledAt)}`}
+                      onPress={() => openAdministerModal(inj)}
+                    >
                       <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
                     </Button>
-                    <Button variant="outline" size="small" onPress={() => handleSkip(inj)}>
+                    <Button
+                      variant="outline"
+                      size="small"
+                      accessibilityLabel={`Pular aplicação de ${formatDateOnly(inj.scheduledAt)}`}
+                      onPress={() => handleSkip(inj)}
+                    >
                       <Ionicons name="play-skip-forward-outline" size={18} color="#6b7280" />
                     </Button>
                   </View>
@@ -190,11 +226,9 @@ export default function InjectionsScreen() {
             <Text style={styles.emptyText}>Nenhuma injeção realizada ainda</Text>
           </Card>
         ) : (
-          <FlatList
-            data={pastInjections}
-            keyExtractor={item => item.id}
-            renderItem={({ item }) => (
-              <Card style={styles.historyCard}>
+          <View style={styles.list}>
+            {pastInjections.slice(0, 50).map(item => (
+              <Card key={item.id} style={styles.historyCard}>
                 <View style={styles.historyRow}>
                   <View style={styles.historyDate}>
                     <Text style={styles.historyDay}>{new Date(item.administeredAt || item.scheduledAt).getDate()}</Text>
@@ -219,9 +253,11 @@ export default function InjectionsScreen() {
                   </View>
                 </View>
               </Card>
+            ))}
+            {pastInjections.length > 50 && (
+              <Text style={styles.historyNotes}>Mostrando as 50 mais recentes.</Text>
             )}
-            ListEmptyComponent={() => null}
-          />
+          </View>
         )}
       </View>
 
@@ -309,18 +345,18 @@ export default function InjectionsScreen() {
             </View>
 
             <View style={styles.modalBody}>
-              <Input
+              <DateField
                 label="Data de início"
-                value={formatDate(scheduleData.startDate).split(' ')[0]}
-                onChangeText={() => {}}
-                editable={false}
+                value={scheduleData.startDate}
+                onChange={(ms) => setScheduleData({ ...scheduleData, startDate: ms })}
               />
 
               <Input
                 label="Data de fim (opcional)"
-                value={scheduleData.endDate ? formatDate(new Date(scheduleData.endDate).getTime()).split(' ')[0] : ''}
-                onChangeText={v => setScheduleData({ ...scheduleData, endDate: v })}
-                placeholder="Deixe vazio para 1 ano"
+                value={scheduleData.endDate}
+                onChangeText={v => setScheduleData({ ...scheduleData, endDate: maskDateInput(v) })}
+                placeholder="dd/mm/aaaa — vazio = 1 ano"
+                keyboardType="numeric"
               />
 
               <View style={styles.modalSectionTitle}>Frequência</View>
@@ -343,6 +379,11 @@ export default function InjectionsScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+              {activeMed.intervalDays ? (
+                <Text style={styles.freqHint}>
+                  Intervalo do tratamento: a cada {activeMed.intervalDays} dias (definido em Ajustes).
+                </Text>
+              ) : null}
 
               {scheduleData.frequency === 'weekly' && (
                 <View>
@@ -454,6 +495,7 @@ const styles = themed({
   freqOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   freqLabelSelected: { color: '#16a34a' },
+  freqHint: { fontSize: 12, color: '#71717a' },
   dayOptions: { flexDirection: 'row', gap: 8 },
   dayOption: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
   dayOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },

@@ -225,7 +225,7 @@ export function useActiveMedication() {
         .from(userMedications)
         .leftJoin(medications, eq(userMedications.medicationId, medications.id))
         .where(eq(userMedications.isActive, true))
-        .orderBy(desc(userMedications.startDate))
+        .orderBy(desc(userMedications.startDate), desc(userMedications.createdAt))
         .limit(1)
         .all();
       return rows.length ? toUserMedicationWithInfo(rows[0]) : null;

@@ -37,9 +37,11 @@ export function useActiveSideEffects(userMedicationId?: string) {
       return db.select().from(sideEffects)
         .where(and(
           eq(sideEffects.userMedicationId, userMedicationId),
-          sql`${sideEffects.endedAt} IS NULL OR ${sideEffects.endedAt} > ${now}`
+          // Parênteses obrigatórios: sem eles o OR escapava do filtro e
+          // efeitos de OUTROS tratamentos apareciam como ativos.
+          sql`(${sideEffects.endedAt} IS NULL OR ${sideEffects.endedAt} > ${now})`
         ))
-        .orderBy(desc(sideEffects.severity))
+        .orderBy(desc(sideEffects.startedAt))
         .all();
     },
     enabled: !!userMedicationId,
@@ -133,4 +135,14 @@ export function useResolveSideEffect() {
 
 export function useCommonSideEffects() {
   return { data: COMMON_SIDE_EFFECTS };
+}
+
+/** Todos os efeitos, de todos os tratamentos (usado no backup). */
+export function useAllSideEffects() {
+  return useQuery({
+    queryKey: ['sideEffects', 'all'],
+    queryFn: async () => {
+      return db.select().from(sideEffects).orderBy(desc(sideEffects.startedAt)).all();
+    },
+  });
 }

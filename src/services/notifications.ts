@@ -64,6 +64,12 @@ export interface InjectionReminderOptions {
   dose?: string | null;
   /** Para tratamentos diários, repete todo dia. */
   daily?: boolean;
+  /**
+   * Aviso único numa data específica.
+   * Necessário para intervalos personalizados (5, 10, 15, 30 dias), que não
+   * cabem no agendamento semanal/diário do sistema.
+   */
+  at?: Date | null;
 }
 
 /**
@@ -86,6 +92,7 @@ export async function scheduleInjectionReminder(options: InjectionReminderOption
     .map((v) => (Number.isFinite(v) ? v : 0));
 
   const doseText = options.dose ? ` Dose: ${options.dose}.` : '';
+  const when = options.at && options.at.getTime() > Date.now() ? options.at : null;
 
   const id = await Notifications.scheduleNotificationAsync({
     content: {
@@ -93,7 +100,10 @@ export async function scheduleInjectionReminder(options: InjectionReminderOption
       body: `Não esqueça da sua aplicação de hoje.${doseText}`,
       ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
     },
-    trigger: options.daily
+    trigger: when
+      ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ({ date: when } as any)
+      : options.daily
       ? { hour, minute, repeats: true }
       : {
           // expo usa 1 = domingo … 7 = sábado

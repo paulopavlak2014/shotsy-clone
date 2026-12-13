@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { injections, userMedications, eq, and, desc, asc, sql, gte } from '@/db/schema';
+import { injections, userMedications, eq, and, desc, asc, sql } from '@/db/schema';
 
 import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
 
@@ -17,15 +17,25 @@ export function useInjections(userMedicationId?: string) {
   });
 }
 
+/** Todas as injeções, de todos os tratamentos (usado no backup). */
+export function useAllInjections() {
+  return useQuery({
+    queryKey: ['injections', 'all'],
+    queryFn: async () => {
+      return db.select().from(injections).orderBy(desc(injections.scheduledAt)).all();
+    },
+  });
+}
+
 export function useUpcomingInjections(userMedicationId?: string, limit = 5) {
   return useQuery({
     queryKey: ['injections', 'upcoming', userMedicationId],
     queryFn: async () => {
-      const now = Date.now();
+      // Inclui pendentes atrasadas (scheduledAt no passado): antes elas não
+      // apareciam em nenhuma lista e a dose ficava "presa" sem poder registrar.
       return db.select().from(injections)
         .where(and(
           eq(injections.status, 'pending'),
-          gte(injections.scheduledAt, now),
           userMedicationId ? eq(injections.userMedicationId, userMedicationId) : sql`1=1`
         ))
         .orderBy(asc(injections.scheduledAt))
@@ -115,21 +125,26 @@ export function useUpdateInjection() {
 export function useAdministerInjection() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, administeredAt, site, notes, sideEffects }: { 
-      id: string; 
-      administeredAt: number; 
-      site?: string; 
-      notes?: string; 
-      sideEffects?: string[] 
+    mutationFn: async ({ id, administeredAt, site, notes, sideEffects, dose, doseUnit }: {
+      id: string;
+      administeredAt: number;
+      site?: string;
+      notes?: string;
+      sideEffects?: string[];
+      /** Dose realmente aplicada, quando difere da programada. */
+      dose?: number;
+      doseUnit?: string;
     }) => {
       return db.update(injections)
-        .set({ 
-          status: 'administered', 
-          administeredAt, 
-          site, 
-          notes, 
+        .set({
+          status: 'administered',
+          administeredAt,
+          site,
+          notes,
+          ...(dose != null && Number.isFinite(dose) ? { dose } : {}),
+          ...(doseUnit ? { doseUnit } : {}),
           sideEffects: JSON.stringify(sideEffects || []),
-          updatedAt: Date.now() 
+          updatedAt: Date.now()
         })
         .where(eq(injections.id, id))
         .run();
@@ -168,6 +183,7 @@ export function useDeleteInjection() {
 }
 
 export function useGenerateInjectionSchedule() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ 
       userMedicationId, 
@@ -258,11 +274,28 @@ export function useGenerateInjectionSchedule() {
         }
       }
       
+      let replaced = 0;
       if (schedule.length > 0) {
+        // Substitui a agenda pendente em vez de acumular: gerar duas vezes
+        // criava doses duplicadas no mesmo dia.
+        const pending = db.select().from(injections)
+          .where(and(
+            eq(injections.userMedicationId, userMedicationId),
+            eq(injections.status, 'pending')
+          ))
+          .all();
+        for (const row of pending) {
+          db.delete(injections).where(eq(injections.id, row.id)).run();
+          replaced++;
+        }
         db.insert(injections).values(schedule).run();
       }
       
-      return schedule.length;
+      return { created: schedule.length, replaced };
+    },
+    // Sem invalidar, a lista de agendadas continuava vazia depois de gerar.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['injections'] });
     },
   });
 }

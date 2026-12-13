@@ -9,12 +9,12 @@ import { useActiveMedication, useInjections } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
-  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍', position: { x: 30, y: 35 }, area: 'abdomen' },
-  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍', position: { x: 70, y: 35 }, area: 'abdomen' },
-  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍', position: { x: 25, y: 70 }, area: 'thigh' },
-  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍', position: { x: 75, y: 70 }, area: 'thigh' },
-  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍', position: { x: 15, y: 20 }, area: 'arm' },
-  { id: 'arm_right', label: 'Braço Direito', icon: '📍', position: { x: 85, y: 20 }, area: 'arm' },
+  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍', position: { x: 38, y: 34 }, area: 'abdomen' },
+  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍', position: { x: 62, y: 34 }, area: 'abdomen' },
+  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍', position: { x: 41, y: 74 }, area: 'thigh' },
+  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍', position: { x: 59, y: 74 }, area: 'thigh' },
+  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍', position: { x: 19, y: 30 }, area: 'arm' },
+  { id: 'arm_right', label: 'Braço Direito', icon: '📍', position: { x: 81, y: 30 }, area: 'arm' },
 ];
 
 const AREA_COLORS: Record<string, string> = {
@@ -110,7 +110,6 @@ export default function InjectionSitesScreen() {
         <Text style={styles.sectionTitle}>Mapa Corporal</Text>
         <Card style={styles.bodyMapCard}>
           <View style={styles.bodyMap}>
-            {/* SVG-style body map using positioned views */}
             <View style={styles.bodyOutline}>
               {/* Head */}
               <View style={styles.head} />
@@ -118,82 +117,30 @@ export default function InjectionSitesScreen() {
               <View style={styles.armLeft} />
               <View style={styles.armRight} />
               {/* Torso */}
-              <View style={styles.torso}>
-                {/* Abdomen sites */}
-                {INJECTION_SITES.filter(s => s.area === 'abdomen').map(site => (
-                  <TouchableOpacity
-                    key={site.id}
-                    style={[
-                      styles.sitePin,
-                      { left: `${site.position.x}%`, top: `${site.position.y}%` },
-                      selectedSite?.id === site.id && styles.sitePinSelected,
-                      site.id === recommendedSite.id && styles.sitePinRecommended,
-                      lastUsedSite?.id === site.id && styles.sitePinLastUsed,
-                    ]}
-                    onPress={() => { setSelectedSite(site); }}
-                  >
-                    <View style={styles.sitePinDot} />
-                    <Text style={styles.sitePinLabel}>{site.icon}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <View style={styles.torso} />
               {/* Legs */}
               <View style={styles.legLeft} />
-              <View style={styles.legRight}>
-                {INJECTION_SITES.filter(s => s.area === 'thigh').map(site => (
-                  <TouchableOpacity
-                    key={site.id}
-                    style={[
-                      styles.sitePin,
-                      { left: `${site.position.x - 25}%`, top: `${site.position.y - 70}%` },
-                      selectedSite?.id === site.id && styles.sitePinSelected,
-                      site.id === recommendedSite.id && styles.sitePinRecommended,
-                      lastUsedSite?.id === site.id && styles.sitePinLastUsed,
-                    ]}
-                    onPress={() => { setSelectedSite(site); }}
-                  >
-                    <View style={styles.sitePinDot} />
-                    <Text style={styles.sitePinLabel}>{site.icon}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              {/* Arm sites on arms */}
-              <View style={styles.armLeft}>
-                {INJECTION_SITES.filter(s => s.area === 'arm' && s.id.includes('left')).map(site => (
-                  <TouchableOpacity
-                    key={site.id}
-                    style={[
-                      styles.sitePin,
-                      { left: `${site.position.x}%`, top: `${site.position.y}%` },
-                      selectedSite?.id === site.id && styles.sitePinSelected,
-                      site.id === recommendedSite.id && styles.sitePinRecommended,
-                      lastUsedSite?.id === site.id && styles.sitePinLastUsed,
-                    ]}
-                    onPress={() => { setSelectedSite(site); }}
-                  >
-                    <View style={styles.sitePinDot} />
-                    <Text style={styles.sitePinLabel}>{site.icon}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <View style={styles.armRight}>
-                {INJECTION_SITES.filter(s => s.area === 'arm' && s.id.includes('right')).map(site => (
-                  <TouchableOpacity
-                    key={site.id}
-                    style={[
-                      styles.sitePin,
-                      { left: `${site.position.x - 85}%`, top: `${site.position.y}%` },
-                      selectedSite?.id === site.id && styles.sitePinSelected,
-                      site.id === recommendedSite.id && styles.sitePinRecommended,
-                      lastUsedSite?.id === site.id && styles.sitePinLastUsed,
-                    ]}
-                    onPress={() => { setSelectedSite(site); }}
-                  >
-                    <View style={styles.sitePinDot} />
-                    <Text style={styles.sitePinLabel}>{site.icon}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <View style={styles.legRight} />
+              {/* Todos os 6 locais posicionados sobre o corpo.
+                  Antes os pinos de coxa/braço ficavam dentro de views de 12px
+                  de largura e apareciam fora do lugar. */}
+              {INJECTION_SITES.map(site => (
+                <TouchableOpacity
+                  key={site.id}
+                  style={[
+                    styles.sitePin,
+                    { left: `${site.position.x}%`, top: `${site.position.y}%` },
+                    selectedSite?.id === site.id && styles.sitePinSelected,
+                    site.id === recommendedSite.id && styles.sitePinRecommended,
+                    lastUsedSite?.id === site.id && styles.sitePinLastUsed,
+                  ]}
+                  onPress={() => setSelectedSite(site)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Selecionar ${site.label}`}
+                >
+                  <View style={[styles.sitePinDot, { borderColor: AREA_COLORS[site.area], backgroundColor: `${AREA_COLORS[site.area]}22` }]} />
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
 
@@ -273,25 +220,27 @@ export default function InjectionSitesScreen() {
             </Button>
           </View>
           <Card style={styles.historyCard}>
-            {injections
-              .filter(i => i.site === selectedSite.id && i.status === 'administered')
-              .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))
-              .map(inj => (
-                <View key={inj.id} style={styles.historyItem}>
-                  <View style={styles.historyItemDate}>
-                    <Text style={styles.historyItemDay}>{new Date(inj.administeredAt!).getDate()}</Text>
-                    <Text style={styles.historyItemMonth}>{new Date(inj.administeredAt!).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
+            <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled>
+              {injections
+                .filter(i => i.site === selectedSite.id && i.status === 'administered')
+                .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))
+                .map(inj => (
+                  <View key={inj.id} style={styles.historyItem}>
+                    <View style={styles.historyItemDate}>
+                      <Text style={styles.historyItemDay}>{new Date(inj.administeredAt!).getDate()}</Text>
+                      <Text style={styles.historyItemMonth}>{new Date(inj.administeredAt!).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
+                    </View>
+                    <View style={styles.historyItemInfo}>
+                      <Text style={styles.historyItemTime}>{new Date(inj.administeredAt!).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
+                      <Text style={styles.historyItemDose}>{inj.dose} {inj.doseUnit}</Text>
+                    </View>
+                    {inj.notes && <Text style={styles.historyItemNotes}>{inj.notes}</Text>}
                   </View>
-                  <View style={styles.historyItemInfo}>
-                    <Text style={styles.historyItemTime}>{new Date(inj.administeredAt!).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
-                    <Text style={styles.historyItemDose}>{inj.dose} {inj.doseUnit}</Text>
-                  </View>
-                  {inj.notes && <Text style={styles.historyItemNotes}>{inj.notes}</Text>}
-                </View>
-              ))}
-            {injections.filter(i => i.site === selectedSite.id && i.status === 'administered').length === 0 && (
-              <Text style={styles.noHistory}>Nenhuma injeção neste local ainda</Text>
-            )}
+                ))}
+              {injections.filter(i => i.site === selectedSite.id && i.status === 'administered').length === 0 && (
+                <Text style={styles.noHistory}>Nenhuma injeção neste local ainda</Text>
+              )}
+            </ScrollView>
           </Card>
         </View>
       )}
@@ -351,17 +300,17 @@ const styles = themed({
   bodyMapCard: { padding: 0, overflow: 'hidden' },
   bodyMap: { height: 400, position: 'relative' },
   bodyOutline: { flex: 1, position: 'relative' },
-  head: { position: 'absolute', top: '5%', left: '50%', marginLeft: -20, width: 40, height: 30, borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  armLeft: { position: 'absolute', top: '15%', left: '2%', width: 12, height: 60, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  armRight: { position: 'absolute', top: '15%', right: '2%', width: 12, height: 60, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  torso: { position: 'absolute', top: '15%', left: '20%', width: '60%', height: '55%', borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  legLeft: { position: 'absolute', bottom: '2%', left: '35%', width: 12, height: 50, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  legRight: { position: 'absolute', bottom: '2%', right: '35%', width: 12, height: 50, borderRadius: 6, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  head: { position: 'absolute', top: '2%', left: '50%', marginLeft: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  armLeft: { position: 'absolute', top: '17%', left: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  armRight: { position: 'absolute', top: '17%', right: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  torso: { position: 'absolute', top: '17%', left: '28%', width: '44%', height: '40%', borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  legLeft: { position: 'absolute', top: '58%', left: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  legRight: { position: 'absolute', top: '58%', right: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
   sitePin: { position: 'absolute', transform: [{ translateX: -12 }, { translateY: -12 }], zIndex: 10 },
   sitePinSelected: { zIndex: 20, transform: [{ translateX: -12 }, { translateY: -12 }, { scale: 1.3 }] },
   sitePinRecommended: { zIndex: 15, transform: [{ translateX: -12 }, { translateY: -12 }] },
   sitePinLastUsed: { zIndex: 15 },
-  sitePinDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', borderWidth: 2, borderColor: '#16a34a', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },
+  sitePinDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },
   sitePinLabel: { fontSize: 10 },
   sitePinRecommended_dot: { borderColor: '#f97316', backgroundColor: '#fff7ed' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7' },

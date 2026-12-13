@@ -1,11 +1,12 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
-import { formatDate, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, UserMedicationWithInfo } from '@/hooks';
+import appConfig from '../../app.json';
+import { Card, Button, Input, Badge, AppAlert, DateField } from '@/components/ui';
+import { formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, UserMedicationWithInfo } from '@/hooks';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
@@ -27,6 +28,32 @@ const MED_COLORS = ['#16a34a', '#3b82f6', '#f97316', '#8b5cf6', '#ef4444', '#0d9
 
 const MED_ICONS = ['💉', '💊', '🩹', '🧪', '⚕️', '🩺'];
 
+/**
+ * Salva um arquivo gerado.
+ * Na web `expo-file-system` não funciona: baixar via Blob era a única forma de
+ * o backup sair do navegador (antes o botão sempre caía no alerta de erro).
+ */
+async function saveBackupFile(content: string, fileName: string, mimeType: string) {
+  if (Platform.OS === 'web') {
+    const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+
+  const uri = `${FileSystem.cacheDirectory}${fileName}`;
+  await FileSystem.writeAsStringAsync(uri, content);
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Exportar backup' });
+  }
+}
+
 interface TreatmentForm {
   medicationId: string;
   currentDose: string;
@@ -34,8 +61,8 @@ interface TreatmentForm {
   frequency: string;
   injectionDay: number;
   injectionTime: string;
-  /** Intervalo em dias entre aplicações (5, 7, 10, 14, 15, 30...). */
-  intervalDays: number;
+  /** Intervalo em dias entre aplicações (5, 7, 10, 14, 15, 30...). Null = usa a frequência. */
+  intervalDays: number | null;
   /** Mantém a dose atual, sem seguir a titulação. */
   holdDose: boolean;
   startDate: number;
@@ -50,7 +77,7 @@ const emptyTreatmentForm = (): TreatmentForm => ({
   frequency: 'weekly',
   injectionDay: 0,
   injectionTime: '09:00',
-  intervalDays: 7,
+  intervalDays: null,
   holdDose: false,
   startDate: Date.now(),
   titrationStep: 0,
@@ -91,6 +118,9 @@ export default function SettingsScreen() {
   const { data: allMeds = [] } = useMedications();
   const { data: settings } = useSettings();
   const { data: weightEntries = [] } = useWeightEntries();
+  const { data: allInjections = [] } = useAllInjections();
+  const { data: allSideEffects = [] } = useAllSideEffects();
+  const appVersion = appConfig.expo.version;
 
   const updateSetting = useUpdateSetting();
   const resetApp = useResetApp();
@@ -102,6 +132,9 @@ export default function SettingsScreen() {
   const createMed = useCreateMedication();
   const updateMed = useUpdateMedication();
   const deleteMed = useDeleteMedication();
+  const createWeight = useCreateWeightEntry();
+  const createInjection = useCreateInjection();
+  const createSideEffect = useCreateSideEffect();
 
   // ---- modal de tratamento (adicionar/editar) ----
   const [treatmentVisible, setTreatmentVisible] = useState(false);
@@ -126,6 +159,19 @@ export default function SettingsScreen() {
   const [reminderState, setReminderState] = useState('Verificando…');
   const primaryTreatment = activeTreatments[0];
 
+  // Próxima injeção pendente do tratamento principal: base do aviso único para
+  // intervalos personalizados (5, 10, 15, 30 dias), que não são semanais.
+  const nextPendingInjection = useMemo(() => {
+    if (!primaryTreatment) return null;
+    return (
+      allInjections
+        .filter(
+          (i) => i.userMedicationId === primaryTreatment.id && i.status === 'pending'
+        )
+        .sort((a, b) => a.scheduledAt - b.scheduledAt)[0] ?? null
+    );
+  }, [allInjections, primaryTreatment]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -137,13 +183,33 @@ export default function SettingsScreen() {
       try {
         const enabled = !!settings?.injectionReminderEnabled;
         if (enabled && primaryTreatment) {
-          await scheduleInjectionReminder({
-            medicationName: primaryTreatment.name,
-            weekday: primaryTreatment.injectionDay ?? 0,
-            time: String(settings?.injectionReminderTime ?? '09:00'),
-            dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
-            daily: primaryTreatment.frequency === 'daily' || primaryTreatment.frequency === 'twice-daily',
-          });
+          const interval = primaryTreatment.intervalDays;
+          const customInterval = interval != null && interval !== 1 && interval !== 7;
+          if (customInterval) {
+            if (nextPendingInjection) {
+              // Aviso 30 min antes da próxima dose agendada.
+              const at = new Date(Math.max(Date.now() + 60_000, nextPendingInjection.scheduledAt - 30 * 60_000));
+              await scheduleInjectionReminder({
+                medicationName: primaryTreatment.name,
+                dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
+                at,
+              });
+            } else {
+              await cancelInjectionReminder();
+              if (!cancelled) {
+                setReminderState('Sem próxima injeção agendada para avisar');
+              }
+              return;
+            }
+          } else {
+            await scheduleInjectionReminder({
+              medicationName: primaryTreatment.name,
+              weekday: primaryTreatment.injectionDay ?? 0,
+              time: String(settings?.injectionReminderTime ?? '09:00'),
+              dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
+              daily: primaryTreatment.frequency === 'daily',
+            });
+          }
         } else if (!enabled) {
           await cancelInjectionReminder();
         }
@@ -164,6 +230,10 @@ export default function SettingsScreen() {
     primaryTreatment?.id,
     primaryTreatment?.injectionDay,
     primaryTreatment?.frequency,
+    primaryTreatment?.intervalDays,
+    primaryTreatment?.currentDose,
+    nextPendingInjection?.id,
+    nextPendingInjection?.scheduledAt,
   ]);
   const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
 
@@ -185,7 +255,7 @@ export default function SettingsScreen() {
       frequency: med.frequency,
       injectionDay: med.injectionDay ?? 0,
       injectionTime: med.injectionTime ?? '09:00',
-      intervalDays: med.intervalDays ?? 7,
+      intervalDays: med.intervalDays ?? null,
       holdDose: !!med.holdDose,
       startDate: med.startDate,
       titrationStep: med.titrationStep ?? 0,
@@ -217,7 +287,7 @@ export default function SettingsScreen() {
       doseUnit: treatmentForm.doseUnit || 'mg',
       frequency: treatmentForm.frequency,
       injectionDay: treatmentForm.frequency === 'weekly' ? treatmentForm.injectionDay : null,
-      intervalDays: treatmentForm.intervalDays || null,
+      intervalDays: treatmentForm.intervalDays ?? null,
       holdDose: treatmentForm.holdDose,
       injectionTime: treatmentForm.injectionTime || '09:00',
       startDate: treatmentForm.startDate,
@@ -285,6 +355,13 @@ export default function SettingsScreen() {
   };
 
   const openEditCatalog = (med: (typeof allMeds)[number]) => {
+    if (!med.isCustom) {
+      AppAlert.alert(
+        'Medicamento padrão',
+        `"${med.name}" vem do catálogo com a dose conferida na bula e é atualizado junto com o app. Para ajustar algo, crie um medicamento personalizado.`
+      );
+      return;
+    }
     setEditingCatalog({ id: med.id });
     setCatalogForm({
       id: med.id,
@@ -355,6 +432,13 @@ export default function SettingsScreen() {
   };
 
   const confirmDeleteCatalog = (med: (typeof allMeds)[number]) => {
+    if (!med.isCustom) {
+      AppAlert.alert(
+        'Medicamento padrão',
+        'Os medicamentos do catálogo não podem ser excluídos — eles são a referência de dose. Crie um personalizado se precisar de outro.'
+      );
+      return;
+    }
     const inUse = userMeds.some((u) => u.medicationId === med.id);
     if (inUse) {
       AppAlert.alert(
@@ -387,8 +471,8 @@ export default function SettingsScreen() {
     try {
       const base = {
         exportedAt: new Date().toISOString(),
-        version: '1.0',
-        app: 'Shotsy Clone',
+        version: '1.1',
+        app: 'Shotsy',
       };
 
       let content: string;
@@ -407,12 +491,23 @@ export default function SettingsScreen() {
             m.isActive ? 'Ativo' : 'Encerrado',
           ]);
         });
-        content = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+        content =
+          '\uFEFF' +
+          rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
         fileName = `shotsy-medicamentos-${Date.now()}.csv`;
         mimeType = 'text/csv';
       } else {
+        // Backup completo: sem pesos/injeções/efeitos o "restaurar" perderia
+        // justamente o histórico que o usuário quer preservar.
         content = JSON.stringify(
-          { ...base, medications: allMeds, treatments: userMeds, weights: weightEntries },
+          {
+            ...base,
+            medications: allMeds,
+            treatments: userMeds,
+            weights: weightEntries,
+            injections: allInjections,
+            sideEffects: allSideEffects,
+          },
           null,
           2
         );
@@ -420,16 +515,14 @@ export default function SettingsScreen() {
         mimeType = 'application/json';
       }
 
-      const uri = `${FileSystem.documentDirectory}${fileName}`;
-      await FileSystem.writeAsStringAsync(uri, content);
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Exportar Backup' });
-      }
+      await saveBackupFile(content, fileName, mimeType);
       setExportVisible(false);
       AppAlert.alert('Sucesso', 'Backup exportado.');
-    } catch {
-      AppAlert.alert('Erro', 'Falha ao exportar o backup.');
+    } catch (error) {
+      AppAlert.alert(
+        'Falha ao exportar',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
     }
   };
 
@@ -440,14 +533,31 @@ export default function SettingsScreen() {
       return;
     }
 
+    let data: any;
     try {
-      const data = JSON.parse(text);
-      const meds: any[] = Array.isArray(data.medications) ? data.medications : [];
-      const treatments: any[] = Array.isArray(data.treatments) ? data.treatments : [];
+      data = JSON.parse(text);
+    } catch {
+      AppAlert.alert('JSON inválido', 'Verifique o conteúdo e tente novamente.');
+      return;
+    }
 
-      let created = 0;
+    const meds: any[] = Array.isArray(data?.medications) ? data.medications : [];
+    const treatments: any[] = Array.isArray(data?.treatments) ? data.treatments : [];
+    const weights: any[] = Array.isArray(data?.weights) ? data.weights : [];
+    const injections: any[] = Array.isArray(data?.injections) ? data.injections : [];
+    const effects: any[] = Array.isArray(data?.sideEffects) ? data.sideEffects : [];
+
+    if (!meds.length && !treatments.length && !weights.length) {
+      AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
+      return;
+    }
+
+    let created = 0;
+    let skipped = 0;
+    try {
       for (const med of meds) {
-        if (!med?.id || !med?.name || allMeds.some((m) => m.id === med.id)) continue;
+        if (!med?.id || !med?.name) continue;
+        if (allMeds.some((m) => m.id === med.id)) { skipped++; continue; }
         await createMed.mutateAsync({
           id: String(med.id),
           name: String(med.name),
@@ -463,6 +573,8 @@ export default function SettingsScreen() {
           injectionSites: med.injectionSites ?? null,
           color: med.color ?? MED_COLORS[0],
           icon: med.icon ?? MED_ICONS[0],
+          description: med.description ?? null,
+          labelSource: med.labelSource ?? null,
           isCustom: true,
         });
         created++;
@@ -470,7 +582,7 @@ export default function SettingsScreen() {
 
       for (const t of treatments) {
         if (!t?.medicationId || t.currentDose == null) continue;
-        if (userMeds.some((u) => u.id === t.id)) continue;
+        if (userMeds.some((u) => u.id === t.id)) { skipped++; continue; }
         await createUserMed.mutateAsync({
           id: t.id ? String(t.id) : generateId(),
           medicationId: String(t.medicationId),
@@ -479,6 +591,8 @@ export default function SettingsScreen() {
           frequency: String(t.frequency ?? 'weekly'),
           injectionDay: t.injectionDay ?? null,
           injectionTime: t.injectionTime ?? '09:00',
+          intervalDays: t.intervalDays ?? null,
+          holdDose: !!t.holdDose,
           titrationStep: t.titrationStep ?? 0,
           startDate: Number(t.startDate ?? Date.now()),
           endDate: t.endDate ?? null,
@@ -488,11 +602,76 @@ export default function SettingsScreen() {
         created++;
       }
 
+      for (const w of weights) {
+        if (!w?.id || !(Number(w.weight) > 0)) continue;
+        if (weightEntries.some((e) => e.id === w.id)) { skipped++; continue; }
+        await createWeight.mutateAsync({
+          id: String(w.id),
+          weight: Number(w.weight),
+          height: w.height != null ? Number(w.height) : null,
+          bmi: w.bmi != null ? Number(w.bmi) : null,
+          bodyFat: w.bodyFat != null ? Number(w.bodyFat) : null,
+          muscleMass: w.muscleMass != null ? Number(w.muscleMass) : null,
+          measuredAt: Number(w.measuredAt ?? Date.now()),
+          source: 'manual',
+          notes: w.notes ?? null,
+        });
+        created++;
+      }
+
+      const knownTreatments = new Set([
+        ...userMeds.map((u) => u.id),
+        ...treatments.map((t) => (t?.id ? String(t.id) : '')),
+      ]);
+
+      for (const inj of injections) {
+        if (!inj?.id || !inj?.userMedicationId) continue;
+        if (!knownTreatments.has(String(inj.userMedicationId))) { skipped++; continue; }
+        if (allInjections.some((i) => i.id === inj.id)) { skipped++; continue; }
+        await createInjection.mutateAsync({
+          id: String(inj.id),
+          userMedicationId: String(inj.userMedicationId),
+          scheduledAt: Number(inj.scheduledAt ?? Date.now()),
+          administeredAt: inj.administeredAt != null ? Number(inj.administeredAt) : null,
+          dose: Number(inj.dose ?? 0),
+          doseUnit: String(inj.doseUnit ?? 'mg'),
+          site: inj.site ?? null,
+          status: inj.status ?? 'pending',
+          notes: inj.notes ?? null,
+          sideEffects: inj.sideEffects ?? null,
+        });
+        created++;
+      }
+
+      for (const se of effects) {
+        if (!se?.id || !se?.name || !se?.userMedicationId) continue;
+        if (!knownTreatments.has(String(se.userMedicationId))) { skipped++; continue; }
+        if (allSideEffects.some((s) => s.id === se.id)) { skipped++; continue; }
+        await createSideEffect.mutateAsync({
+          id: String(se.id),
+          injectionId: se.injectionId ?? null,
+          userMedicationId: String(se.userMedicationId),
+          name: String(se.name),
+          severity: se.severity ?? 'mild',
+          startedAt: Number(se.startedAt ?? Date.now()),
+          endedAt: se.endedAt != null ? Number(se.endedAt) : null,
+          durationHours: se.durationHours != null ? Number(se.durationHours) : null,
+          notes: se.notes ?? null,
+        });
+        created++;
+      }
+
       setImportVisible(false);
       setImportText('');
-      AppAlert.alert('Importação concluída', `${created} registro(s) importado(s).`);
-    } catch {
-      AppAlert.alert('Erro', 'JSON inválido. Verifique o conteúdo e tente novamente.');
+      AppAlert.alert(
+        'Importação concluída',
+        `${created} registro(s) importado(s).${skipped ? ` ${skipped} já existiam e foram mantidos.` : ''}`
+      );
+    } catch (error) {
+      AppAlert.alert(
+        'Erro na importação',
+        error instanceof Error ? error.message : 'Alguns registros não puderam ser importados.'
+      );
     }
   };
 
@@ -612,8 +791,16 @@ export default function SettingsScreen() {
                 ) : null}
               </View>
               <View style={styles.medActions}>
-                <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} label={`Editar ${med.name}`} />
-                <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} label={`Excluir ${med.name}`} />
+                {med.isCustom ? (
+                  <>
+                    <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} label={`Editar ${med.name}`} />
+                    <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} label={`Excluir ${med.name}`} />
+                  </>
+                ) : (
+                  // Os padrões são reescritos pelo seed a cada abertura: editar
+                  // não adiantaria (a alteração sumiria). Melhor bloquear.
+                  <Ionicons name="lock-closed-outline" size={16} color="#a1a1aa" />
+                )}
               </View>
             </View>
           ))}
@@ -703,17 +890,7 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Backup & Dados</Text>
         <Card style={styles.settingsCard}>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Backup automático</Text>
-              <Text style={styles.settingDesc}>Salvar backup periódico</Text>
-            </View>
-            <Switch
-              value={!!settings?.backupEnabled}
-              onValueChange={(v) => toggleSetting('backupEnabled', v)}
-            />
-          </View>
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
             <Button variant="outline" fullWidth onPress={() => setExportVisible(true)}>
               <Ionicons name="download-outline" size={18} color="#16a34a" />
               <Text style={{ color: '#16a34a', fontWeight: '600' }}> Exportar Backup</Text>
@@ -750,45 +927,24 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.settingRow}>
             <Text style={styles.settingLabel}>Idioma</Text>
-            <Input
-              value={String(settings?.language ?? 'pt-BR')}
-              onChangeText={(v) => updateSetting.mutate({ key: 'language', value: v })}
-              placeholder="pt-BR"
-              style={{ width: 110 }}
-            />
+            <Text style={styles.settingDesc}>Português (Brasil)</Text>
           </View>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <Text style={styles.settingLabel}>Unidades</Text>
-            <View style={styles.themeOptions}>
-              {(['metric', 'imperial'] as const).map((unit) => (
-                <TouchableOpacity
-                  key={unit}
-                  style={[styles.themeOption, settings?.units === unit && styles.themeOptionSelected]}
-                  onPress={() => updateSetting.mutate({ key: 'units', value: unit })}
-                >
-                  <Text style={[styles.themeLabel, settings?.units === unit && styles.themeLabelSelected]}>
-                    {unit === 'metric' ? 'kg/cm' : 'lb/in'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={styles.settingDesc}>Sistema métrico (kg/cm)</Text>
           </View>
         </Card>
       </View>
 
       {/* Segurança */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Segurança</Text>
+        <Text style={styles.sectionTitle}>Privacidade</Text>
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Autenticação biométrica</Text>
-              <Text style={styles.settingDesc}>Face ID / Touch ID / Impressão digital</Text>
-            </View>
-            <Switch
-              value={!!settings?.biometricAuth}
-              onValueChange={(v) => toggleSetting('biometricAuth', v)}
-            />
+            <Ionicons name="lock-closed-outline" size={20} color="#16a34a" />
+            <Text style={[styles.settingDesc, { flex: 1 }]}>
+              Seus dados ficam apenas neste dispositivo. Nada é enviado para servidores.
+            </Text>
           </View>
         </Card>
       </View>
@@ -799,7 +955,7 @@ export default function SettingsScreen() {
         <Card style={styles.settingsCard}>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Versão</Text>
-            <Text style={styles.infoValue}>1.0.0</Text>
+            <Text style={styles.infoValue}>{appVersion}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Banco de dados</Text>
@@ -821,7 +977,7 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Shotsy v1.0.0</Text>
+        <Text style={styles.footerText}>Shotsy v{appVersion}</Text>
         <Text style={styles.footerText}>Dados salvos localmente • Privacidade total</Text>
       </View>
 
@@ -964,12 +1120,12 @@ function TreatmentCard({
             )}
           </View>
           <Text style={styles.medDetail}>
-            {formatDose(med.currentDose, med.doseUnit)} • {frequencyLabel(med.frequency)}
-            {med.intervalDays ? ` • a cada ${med.intervalDays} dias` : ''}
+            {formatDose(med.currentDose, med.doseUnit)} •{' '}
+            {med.intervalDays ? `a cada ${med.intervalDays} dias` : frequencyLabel(med.frequency)}
             {med.holdDose ? ' • dose mantida' : ''}
             {med.form === 'oral' ? ' • comprimido' : ''}
           </Text>
-          <Text style={styles.medDetail}>Iniciado em {formatDate(med.startDate)}</Text>
+          <Text style={styles.medDetail}>Iniciado em {formatDateOnly(med.startDate)}</Text>
         </View>
         <View style={styles.medActions}>
           <IconButton icon="create-outline" color="#3b82f6" onPress={onEdit} label="Editar tratamento" />
@@ -1127,11 +1283,19 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
             )}
 
             <Text style={styles.modalSectionTitle}>Intervalo entre aplicações</Text>
-            <View style={styles.dayOptions}>
+            <View style={[styles.dayOptions, { flexWrap: 'wrap' }]}>
+              <TouchableOpacity
+                style={[styles.dayOpt, { minWidth: 74 }, form.intervalDays == null && styles.dayOptSelected]}
+                onPress={() => setForm({ ...form, intervalDays: null })}
+              >
+                <Text style={[styles.dayOptLabel, form.intervalDays == null && styles.dayOptLabelSelected]}>
+                  Padrão
+                </Text>
+              </TouchableOpacity>
               {[5, 7, 10, 14, 15, 30].map((dias) => (
                 <TouchableOpacity
                   key={dias}
-                  style={[styles.dayOpt, form.intervalDays === dias && styles.dayOptSelected]}
+                  style={[styles.dayOpt, { minWidth: 46 }, form.intervalDays === dias && styles.dayOptSelected]}
                   onPress={() => setForm({ ...form, intervalDays: dias })}
                 >
                   <Text style={[styles.dayOptLabel, form.intervalDays === dias && styles.dayOptLabelSelected]}>
@@ -1140,6 +1304,9 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                 </TouchableOpacity>
               ))}
             </View>
+            <Text style={styles.modalHint}>
+              "Padrão" segue a frequência: semanal a cada 7 dias, diária todos os dias.
+            </Text>
 
             <View style={styles.settingRow}>
               <View style={{ flex: 1 }}>
@@ -1161,11 +1328,10 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               placeholder="09:00"
             />
 
-            <Input
+            <DateField
               label="Data de Início"
-              value={formatDate(form.startDate).split(' ')[0]}
-              onChangeText={() => {}}
-              editable={false}
+              value={form.startDate}
+              onChange={(ms) => setForm({ ...form, startDate: ms })}
             />
 
             <Input
@@ -1435,6 +1601,7 @@ const styles = themed({
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 14 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
+  modalHint: { fontSize: 12, color: '#71717a', marginTop: 6 },
   modalFooter: {
     flexDirection: 'row',
     justifyContent: 'flex-end',

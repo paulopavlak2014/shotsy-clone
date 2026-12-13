@@ -67,7 +67,10 @@ export function StatCard({
       <Text style={styles.statValue}>{value}</Text>
       {delta !== undefined && deltaLabel && (
         <View style={styles.statDelta}>
-          <Text style={[styles.statDeltaText, { color: trendColor }]}>{trendIcon} {delta >= 0 ? '+' : ''}{delta}</Text>
+          <Text style={[styles.statDeltaText, { color: trendColor }]}>
+            {trendIcon} {delta >= 0 ? '+' : ''}
+            {Number(delta).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}
+          </Text>
           <Text style={styles.statDeltaLabel}>{deltaLabel}</Text>
         </View>
       )}

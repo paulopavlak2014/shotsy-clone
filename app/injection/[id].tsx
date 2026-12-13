@@ -94,11 +94,19 @@ export default function InjectionDetailScreen() {
       AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
+    const dose = parseFloat(String(formData.dose).replace(',', '.'));
+    if (!Number.isFinite(dose) || dose <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
     await administerInjection.mutateAsync({
       id: injection.id,
       administeredAt: formData.administeredAt,
       site: formData.site || undefined,
       notes: formData.notes || undefined,
+      // A dose aplicada editada era ignorada: o histórico mostrava a programada.
+      dose,
+      doseUnit: injection.doseUnit,
     });
     setShowAdministerModal(false);
   };
@@ -156,7 +164,12 @@ export default function InjectionDetailScreen() {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
+        >
           <Ionicons name="chevron-back-outline" size={28} color="#18181b" />
         </TouchableOpacity>
         <View style={styles.headerInfo}>

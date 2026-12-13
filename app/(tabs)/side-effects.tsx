@@ -44,8 +44,11 @@ export default function SideEffectsScreen() {
   };
 
   const handleSave = async () => {
-    if (!formData.name.trim() || !activeMed) return;
-    
+    if (!activeMed) return;
+    if (!formData.name.trim()) {
+      AppAlert.alert('Campo obrigatório', 'Informe o nome do efeito.');
+      return;
+    }
     if (editingSE) {
       await updateSE.mutateAsync({ id: editingSE.id, data: formData });
     } else {

@@ -26,6 +26,46 @@ export function formatDate(timestamp: number, relative = false): string {
   });
 }
 
+/** Data curta (dd/mm/aaaa), sem hora e sem a vírgula que sobrava no split(' ')[0]. */
+export function formatDateOnly(timestamp: number | null | undefined): string {
+  if (timestamp == null || !Number.isFinite(Number(timestamp))) return '';
+  return new Date(Number(timestamp)).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+/**
+ * Converte "dd/mm/aaaa" em timestamp local.
+ * Devolve null para data vazia ou impossível (31/02) — nunca NaN, que antes
+ * virava data-fim inválida e gerava uma agenda com zero injeções.
+ */
+export function parseDateInput(text: string | null | undefined): number | null {
+  const digits = String(text ?? '').replace(/\D/g, '');
+  if (digits.length !== 8) return null;
+  const day = Number(digits.slice(0, 2));
+  const month = Number(digits.slice(2, 4));
+  const year = Number(digits.slice(4, 8));
+  const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date.getTime();
+}
+
+/** Máscara progressiva dd/mm/aaaa aplicada enquanto o usuário digita. */
+export function maskDateInput(text: string | null | undefined): string {
+  const digits = String(text ?? '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 export function formatNumber(num: number): string {
   if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';
   if (num >= 1_000) return (num / 1_000).toFixed(1) + 'K';
@@ -61,7 +101,10 @@ export function formatCurrency(value: number, currency = 'BRL', locale = 'pt-BR'
 }
 
 export function formatPercentage(value: number, decimals = 1): string {
-  return `${value.toFixed(decimals)}%`;
+  return `${value.toLocaleString('pt-BR', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}%`;
 }
 
 export function truncate(str: string, length: number): string {

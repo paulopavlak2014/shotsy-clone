@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightChart, AppAlert } from '@/components/ui';
-import { formatDate, formatDose } from '@/utils/format';
+import { Card, Button, Input, StatCard, Badge, WeightChart, AppAlert, DateField } from '@/components/ui';
+import { formatDose } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { themed, useTheme } from '@/theme';
@@ -205,8 +205,8 @@ export default function ProgressScreen() {
           />
           <StatCard
             title="Total Perdido"
-            value={stats?.totalLost ? formatDose(stats.totalLost, 'kg') : '—'}
-            delta={stats?.totalLostPercent}
+            value={stats?.start != null ? formatDose(stats.totalLost, 'kg') : '—'}
+            delta={stats?.start != null ? stats.totalLostPercent : undefined}
             deltaLabel="% do inicial"
             icon="📉"
             color="#16a34a"
@@ -293,10 +293,20 @@ export default function ProgressScreen() {
                     {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
                   </View>
                   <View style={styles.entryActions}>
-                    <Button variant="outline" size="small" onPress={() => openEditModal(entry)}>
+                    <Button
+                      variant="outline"
+                      size="small"
+                      accessibilityLabel="Editar registro de peso"
+                      onPress={() => openEditModal(entry)}
+                    >
                       <Ionicons name="create-outline" size={16} color="#3b82f6" />
                     </Button>
-                    <Button variant="outline" size="small" onPress={() => handleDelete(entry)}>
+                    <Button
+                      variant="outline"
+                      size="small"
+                      accessibilityLabel="Excluir registro de peso"
+                      onPress={() => handleDelete(entry)}
+                    >
                       <Ionicons name="trash-outline" size={16} color="#ef4444" />
                     </Button>
                   </View>
@@ -377,11 +387,10 @@ export default function ProgressScreen() {
                 />
               </View>
 
-              <Input
-                label="Data/Hora"
-                value={formatDate(formData.measuredAt)}
-                onChangeText={() => {}}
-                editable={false}
+              <DateField
+                label="Data"
+                value={formData.measuredAt}
+                onChange={(ms) => setFormData({ ...formData, measuredAt: ms })}
               />
 
               <Input

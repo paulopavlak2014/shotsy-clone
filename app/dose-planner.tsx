@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
-import { formatDate, generateId, formatDose, frequencyLabel, titrationStepLabel } from '@/utils/format';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField } from '@/components/ui';
+import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -29,41 +29,58 @@ export default function DosePlannerScreen() {
     injectionDay: 0,
     injectionTime: '09:00',
     dose: '',
+    intervalDays: null as number | null,
   });
-  const [previewSchedule, setPreviewSchedule] = useState<{ date: number; dose: number }[]>([]);
+
+  // Ao abrir a tela por link direto/recarregar, os dados ainda não chegaram no
+  // primeiro render: sem isto o medicamento ficava nulo e a tela aparecia vazia.
+  useEffect(() => {
+    if (!selectedMed) {
+      const fallback = activeMed || userMeds[0] || null;
+      if (fallback) setSelectedMed(fallback);
+    }
+  }, [activeMed, userMeds, selectedMed]);
 
   useEffect(() => {
     if (selectedMed) {
       setFormData(prev => ({
         ...prev,
-        frequency: selectedMed.frequency,
+        frequency: selectedMed.frequency === 'daily' ? 'daily' : 'weekly',
         injectionDay: selectedMed.injectionDay || 0,
         injectionTime: selectedMed.injectionTime || '09:00',
         dose: String(selectedMed.currentDose),
+        intervalDays: selectedMed.intervalDays ?? null,
       }));
-      generatePreview();
     }
   }, [selectedMed]);
 
-  const generatePreview = () => {
-    if (!selectedMed) return;
-    const { frequency, injectionDay, injectionTime, dose, startDate, endDate } = formData;
-    const [hour, minute] = injectionTime.split(':').map(Number);
+  /**
+   * Prévia calculada a partir do formulário atual.
+   * Antes ela era gerada dentro do onChangeText, então lia o estado ANTERIOR
+   * e mostrava uma dose atrasada em relação ao que estava digitado.
+   */
+  const preview = useMemo(() => {
+    if (!selectedMed) return { schedule: [] as { date: number; dose: number }[], invalidEnd: false };
+
+    const { frequency, injectionDay, injectionTime, dose, startDate, endDate, intervalDays } = formData;
+    const [hour, minute] = (injectionTime || '09:00').split(':').map(Number);
     const start = new Date(startDate);
-    start.setHours(hour, minute, 0, 0);
+    start.setHours(Number.isFinite(hour) ? hour : 9, Number.isFinite(minute) ? minute : 0, 0, 0);
+
+    const endMs = endDate ? parseDateInput(endDate) : null;
+    const invalidEnd = !!endDate && endMs == null;
+    const end = endMs != null ? new Date(endMs) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
+
     let current = new Date(start);
-    const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
-    
     const schedule: { date: number; dose: number }[] = [];
-    // "Manter dose" ignora a titulação.
     const steps = selectedMed.holdDose
       ? []
       : normalizeSteps(selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : []);
     const fallback = parseFloat(String(dose).replace(',', '.')) || 0;
-    const twice = frequency === 'twice-daily';
-    const stepDays = intervalDaysFor(frequency, selectedMed.intervalDays);
-    
-    while (current <= end && schedule.length < (twice ? 104 : 52)) {
+    const stepDays = intervalDaysFor(frequency, intervalDays);
+    let guard = 0;
+
+    while (current <= end && schedule.length < 200 && guard++ < 800) {
       if (frequency === 'weekly' && stepDays === 7) {
         if (injectionDay !== undefined && current.getDay() !== injectionDay) {
           current.setDate(current.getDate() + 1);
@@ -71,41 +88,47 @@ export default function DosePlannerScreen() {
         }
         schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
         current.setDate(current.getDate() + 7);
-      } else if (frequency === 'daily' || twice) {
-        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
-        if (twice) {
-          const second = new Date(current);
-          second.setHours(current.getHours() + 6, current.getMinutes(), 0, 0);
-          schedule.push({ date: second.getTime(), dose: doseAtTime(steps, start.getTime(), second.getTime(), fallback) });
-        }
-        current.setDate(current.getDate() + 1);
       } else if (stepDays > 0) {
-        // Intervalo personalizado (5, 10, 15, 30 dias...).
         schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
         current.setDate(current.getDate() + stepDays);
       } else {
         break;
       }
     }
-    setPreviewSchedule(schedule);
-  };
+    return { schedule, invalidEnd };
+  }, [selectedMed, formData]);
+
+  const previewSchedule = preview.schedule;
 
   const handleGenerate = async () => {
     if (!selectedMed) return;
-    await generateSchedule.mutateAsync({
+    const endMs = formData.endDate ? parseDateInput(formData.endDate) : null;
+    if (formData.endDate && endMs == null) {
+      AppAlert.alert('Data inválida', 'Use o formato dd/mm/aaaa, por exemplo 31/12/2026.');
+      return;
+    }
+    if (endMs != null && endMs < formData.startDate) {
+      AppAlert.alert('Data inválida', 'A data de fim precisa ser depois do início.');
+      return;
+    }
+    const result = await generateSchedule.mutateAsync({
       userMedicationId: selectedMed.id,
       startDate: formData.startDate,
-      endDate: formData.endDate ? new Date(formData.endDate).getTime() : undefined,
+      endDate: endMs ?? undefined,
       frequency: formData.frequency,
       injectionDay: formData.frequency === 'weekly' ? formData.injectionDay : undefined,
       injectionTime: formData.injectionTime,
       dose: parseFloat(String(formData.dose).replace(',', '.')) || undefined,
       doseUnit: selectedMed.doseUnit || 'mg',
       titrationSteps: selectedMed.titrationSchedule ? JSON.parse(selectedMed.titrationSchedule) : [],
-      intervalDays: selectedMed.intervalDays,
+      intervalDays: formData.intervalDays,
       holdDose: !!selectedMed.holdDose,
     });
-    AppAlert.alert('Tudo certo', `${previewSchedule.length} doses agendadas.`);
+    AppAlert.alert(
+      'Tudo certo',
+      `${result.created} dose(s) agendada(s).` +
+        (result.replaced ? ` ${result.replaced} pendente(s) anterior(es) substituída(s).` : '')
+    );
   };
 
   const handleSingleAdd = async () => {
@@ -113,11 +136,16 @@ export default function DosePlannerScreen() {
       AppAlert.alert('Erro', 'Informe a dose');
       return;
     }
+    const dose = parseFloat(String(formData.dose).replace(',', '.'));
+    if (!Number.isFinite(dose) || dose <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
     await createInjection.mutateAsync({
       id: generateId(),
       userMedicationId: selectedMed.id,
       scheduledAt: formData.startDate,
-      dose: parseFloat(String(formData.dose).replace(',', '.')),
+      dose,
       doseUnit: selectedMed.doseUnit,
       status: 'pending',
     });
@@ -159,7 +187,10 @@ export default function DosePlannerScreen() {
               onPress={() => setSelectedMed(med)}
             >
               <Text style={styles.medOptionName}>{med.name}</Text>
-              <Text style={styles.medOptionDetail}>{formatDose(med.currentDose, med.doseUnit)} • {frequencyLabel(med.frequency)}</Text>
+              <Text style={styles.medOptionDetail}>
+                {formatDose(med.currentDose, med.doseUnit)} •{' '}
+                {med.intervalDays ? `a cada ${med.intervalDays} dias` : frequencyLabel(med.frequency)}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -204,27 +235,30 @@ export default function DosePlannerScreen() {
             <Input
               label="Dose Base"
               value={formData.dose}
-              onChangeText={v => { setFormData({ ...formData, dose: v }); generatePreview(); }}
+              onChangeText={v => setFormData({ ...formData, dose: v })}
               placeholder={`${selectedMed.currentDose} ${selectedMed.doseUnit}`}
               keyboardType="decimal-pad"
             />
 
             <View style={styles.formRow}>
-              <Input
+              <DateField
                 label="Início"
-                value={formatDate(formData.startDate).split(' ')[0]}
-                onChangeText={() => {}}
-                editable={false}
+                value={formData.startDate}
+                onChange={(ms) => setFormData({ ...formData, startDate: ms })}
                 style={{ flex: 1 }}
               />
               <Input
                 label="Fim (opcional)"
-                value={formData.endDate ? formatDate(new Date(formData.endDate).getTime()).split(' ')[0] : ''}
-                onChangeText={v => { setFormData({ ...formData, endDate: v }); generatePreview(); }}
-                placeholder="Deixe vazio para 1 ano"
+                value={formData.endDate}
+                onChangeText={v => setFormData({ ...formData, endDate: maskDateInput(v) })}
+                placeholder="dd/mm/aaaa"
+                keyboardType="numeric"
                 style={{ flex: 1 }}
               />
             </View>
+            {preview.invalidEnd && (
+              <Text style={styles.invalidDate}>Data de fim inválida — use dd/mm/aaaa.</Text>
+            )}
 
             <View style={styles.formRow}>
               <View style={[styles.frequencySelector, { flex: 1 }]}>
@@ -237,7 +271,7 @@ export default function DosePlannerScreen() {
                         styles.freqOpt,
                         formData.frequency === opt && styles.freqOptSelected,
                       ]}
-                      onPress={() => { setFormData({ ...formData, frequency: opt }); generatePreview(); }}
+                      onPress={() => setFormData({ ...formData, frequency: opt })}
                     >
                       <Text style={[
                         styles.freqOptLabel,
@@ -261,7 +295,7 @@ export default function DosePlannerScreen() {
                           styles.dayOpt,
                           formData.injectionDay === idx && styles.dayOptSelected,
                         ]}
-                        onPress={() => { setFormData({ ...formData, injectionDay: idx }); generatePreview(); }}
+                        onPress={() => setFormData({ ...formData, injectionDay: idx })}
                       >
                         <Text style={[
                           styles.dayOptLabel,
@@ -274,10 +308,33 @@ export default function DosePlannerScreen() {
               )}
             </View>
 
+            <Text style={styles.modalSectionTitle}>Intervalo entre aplicações</Text>
+            <View style={[styles.dayOptions, { flexWrap: 'wrap' }]}>
+              <TouchableOpacity
+                style={[styles.dayOpt, { minWidth: 74 }, formData.intervalDays == null && styles.dayOptSelected]}
+                onPress={() => setFormData({ ...formData, intervalDays: null })}
+              >
+                <Text style={[styles.dayOptLabel, formData.intervalDays == null && styles.dayOptLabelSelected]}>
+                  Padrão
+                </Text>
+              </TouchableOpacity>
+              {[5, 7, 10, 14, 15, 30].map(dias => (
+                <TouchableOpacity
+                  key={dias}
+                  style={[styles.dayOpt, { minWidth: 46 }, formData.intervalDays === dias && styles.dayOptSelected]}
+                  onPress={() => setFormData({ ...formData, intervalDays: dias })}
+                >
+                  <Text style={[styles.dayOptLabel, formData.intervalDays === dias && styles.dayOptLabelSelected]}>
+                    {dias}d
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             <Input
               label="Horário"
               value={formData.injectionTime}
-              onChangeText={v => { setFormData({ ...formData, injectionTime: v }); generatePreview(); }}
+              onChangeText={v => setFormData({ ...formData, injectionTime: v })}
               placeholder="09:00"
               keyboardType="numeric"
             />
@@ -340,10 +397,19 @@ export default function DosePlannerScreen() {
                       <Badge variant="warning" size="small">Pendente</Badge>
                     </View>
                     <View style={styles.scheduledActions}>
-                      <Button variant="outline" size="small" onPress={() => router.push(`/injection/${inj.id}`)}>
+                      <Button
+                        variant="outline"
+                        size="small"
+                        accessibilityLabel="Editar injeção"
+                        onPress={() => router.push(`/injection/${inj.id}`)}
+                      >
                         <Ionicons name="create-outline" size={16} color="#3b82f6" />
                       </Button>
-                      <Button variant="destructive" size="small" onPress={() => AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
+                      <Button
+                        variant="destructive"
+                        size="small"
+                        accessibilityLabel="Excluir injeção agendada"
+                        onPress={() => AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
                         { text: 'Cancelar', style: 'cancel' },
                         { text: 'Excluir', style: 'destructive', onPress: () => deleteInjection.mutate(inj.id) },
                       ])}>
@@ -390,6 +456,7 @@ const styles = themed({
   titrationDose: { fontSize: 13, fontWeight: '600', color: '#18181b' },
   titrationNote: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   configCard: { padding: 16 },
+  invalidDate: { fontSize: 12, color: '#ef4444', fontWeight: '600' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 16 },
   formRow: { flexDirection: 'row', gap: 12 },
   frequencySelector: { flex: 1 },

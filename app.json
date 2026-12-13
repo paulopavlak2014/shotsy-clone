@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shotsy",
     "slug": "shotsy-clone",
-    "version": "1.0.0",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,13 +11,14 @@
       "resizeMode": "contain",
       "backgroundColor": "#16a34a"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.shotsy.app",
       "infoPlist": {
-        "NSUserNotificationsUsageDescription": "Shotsy precisa enviar lembretes para suas injeções",
-        "NSFaceIDUsageDescription": "Autenticação biométrica para proteger seus dados de saúde"
+        "NSUserNotificationsUsageDescription": "Shotsy precisa enviar lembretes para suas injeções"
       }
     },
     "android": {
@@ -26,11 +27,10 @@
         "backgroundColor": "#16a34a"
       },
       "package": "com.shotsy.app",
+      "versionCode": 8,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.VIBRATE",
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT"
+        "android.permission.VIBRATE"
       ]
     },
     "web": {

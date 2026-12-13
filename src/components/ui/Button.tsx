@@ -18,6 +18,7 @@ interface ButtonProps {
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   testID?: string;
+  accessibilityLabel?: string;
 }
 
 interface VariantStyle {
@@ -60,6 +61,7 @@ export function Button({
   leftIcon,
   rightIcon,
   testID,
+  accessibilityLabel,
 }: ButtonProps) {
   useTheme(); // assina mudanças de tema
   const v = variantStyles[variant];
@@ -77,6 +79,7 @@ export function Button({
       disabled={isDisabled}
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: isDisabled }}
       style={({ pressed }) => [
         styles.button,

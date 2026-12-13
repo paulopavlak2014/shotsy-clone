@@ -11,12 +11,25 @@ interface BadgeProps {
   style?: any;
 }
 
-const variantColors: Record<Variant, { bg: string; text: string; dot: string }> = {
+/**
+ * Cores por variante.
+ * As claras recebem as versões escuras do tema — antes o cartão inteiro ganhava
+ * uma faixa clara em tema escuro, porque a cor era fixa.
+ */
+const LIGHT_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }> = {
   default: { bg: '#f4f4f5', text: '#3f3f46', dot: '#71717a' },
   success: { bg: '#dcfce7', text: '#166534', dot: '#16a34a' },
   warning: { bg: '#fff7ed', text: '#9a3412', dot: '#f97316' },
   danger: { bg: '#fef2f2', text: '#991b1b', dot: '#ef4444' },
   info: { bg: '#dbeafe', text: '#1e40af', dot: '#3b82f6' },
+};
+
+const DARK_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }> = {
+  default: { bg: '#1f252c', text: '#d4d4d8', dot: '#9aa4b0' },
+  success: { bg: '#12291d', text: '#86efac', dot: '#4ade80' },
+  warning: { bg: '#2a1a0d', text: '#fdba74', dot: '#fb923c' },
+  danger: { bg: '#2a1416', text: '#fca5a5', dot: '#f87171' },
+  info: { bg: '#132337', text: '#93c5fd', dot: '#60a5fa' },
 };
 
 const sizeStyles = {
@@ -25,8 +38,8 @@ const sizeStyles = {
 };
 
 export function Badge({ children, variant = 'default', size = 'medium', dot = false, style }: BadgeProps) {
-  useTheme(); // assina mudanças de tema
-  const colors = variantColors[variant];
+  const { isDark } = useTheme();
+  const colors = (isDark ? DARK_VARIANTS : LIGHT_VARIANTS)[variant];
   const s = sizeStyles[size];
 
   return (
@@ -51,7 +64,8 @@ export function Badge({ children, variant = 'default', size = 'medium', dot = fa
 }
 
 const styles = themed({
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // alignSelf evita a faixa esticada quando o badge está numa coluna.
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   text: {},
   textWithDot: { marginLeft: 2 },
   dot: {},

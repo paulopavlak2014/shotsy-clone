@@ -5,7 +5,7 @@ import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, StatCard, Button, WeightChart } from '@/components/ui';
-import { formatDate, formatDose, frequencyLabel } from '@/utils/format';
+import { formatDate, formatDose, formatPercentage, frequencyLabel } from '@/utils/format';
 import { useActiveMedication, useNextInjection, useInjectionStats, useLatestWeight, useWeightStats, useActiveSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -34,8 +34,16 @@ export default function Dashboard() {
 
   const timeUntilNext = nextInjection ? nextInjection.scheduledAt - Date.now() : null;
   const isOverdue = timeUntilNext !== null && timeUntilNext < 0;
-  const hoursUntil = timeUntilNext ? Math.round(timeUntilNext / 3600000) : null;
-  const daysUntil = hoursUntil ? Math.floor(hoursUntil / 24) : null;
+  const hoursUntil = timeUntilNext !== null ? Math.floor(timeUntilNext / 3600000) : null;
+  const daysUntil = hoursUntil !== null ? Math.floor(hoursUntil / 24) : null;
+  const countdown =
+    hoursUntil === null
+      ? null
+      : hoursUntil < 1
+      ? 'em menos de 1 hora'
+      : hoursUntil < 24
+      ? `em ${hoursUntil} h`
+      : `em ${daysUntil} d ${hoursUntil % 24} h`;
 
   return (
     <ScrollView
@@ -56,7 +64,13 @@ export default function Dashboard() {
                   {activeMed.name}
                   {activeMed.brandName && activeMed.brandName !== activeMed.name ? ` (${activeMed.brandName})` : ''}
                 </Text>
-                <Text style={styles.medDose}>{formatDose(activeMed.currentDose, activeMed.doseUnit)} • {frequencyLabel(activeMed.frequency)}</Text>
+                <Text style={styles.medDose}>
+                  {formatDose(activeMed.currentDose, activeMed.doseUnit)} •{' '}
+                  {activeMed.intervalDays
+                    ? `a cada ${activeMed.intervalDays} dias`
+                    : frequencyLabel(activeMed.frequency)}
+                  {activeMed.holdDose ? ' • dose mantida' : ''}
+                </Text>
               </View>
             </View>
             <Button variant="primary" size="small" onPress={() => router.push('/injections')}>
@@ -73,11 +87,8 @@ export default function Dashboard() {
                 </Text>
               </View>
               <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
-              {!isOverdue && timeUntilNext && (
-                <Text style={styles.nextInjCountdown}>
-                  {daysUntil && daysUntil > 0 ? `${daysUntil}d ${(hoursUntil ?? 0) % 24}h` : `${hoursUntil ?? 0}h`}
-                  {daysUntil && daysUntil > 0 ? ' restantes' : ' restantes'}
-                </Text>
+              {!isOverdue && countdown && (
+                <Text style={styles.nextInjCountdown}>{countdown}</Text>
               )}
               <View style={styles.nextInjActions}>
                 <Button variant={isOverdue ? 'destructive' : 'primary'} onPress={() => router.push(`/injection/${nextInjection.id}`)} style={styles.actionBtn}>
@@ -130,8 +141,12 @@ export default function Dashboard() {
           <StatCard
             title="Peso atual"
             value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
-            delta={weightStats?.totalLost}
-            deltaLabel={weightStats?.totalLost && weightStats.totalLost > 0 ? `perdidos (${weightStats.totalLostPercent}%)` : 'sem dados'}
+            delta={weightStats?.start != null ? weightStats.totalLost : undefined}
+            deltaLabel={
+              weightStats?.start != null
+                ? `perdidos (${formatPercentage(weightStats.totalLostPercent)})`
+                : 'sem dados'
+            }
             icon="⚖️"
             color="#3b82f6"
           />
@@ -216,7 +231,7 @@ export default function Dashboard() {
             <Text style={styles.chartDesc}>
               Inicial: {formatDose(weightStats.start, 'kg')} • Atual: {formatDose(weightStats.current, 'kg')} •{' '}
               {weightStats.totalLost > 0
-                ? `Perda: ${weightStats.totalLost} kg (${weightStats.totalLostPercent}%)`
+                ? `Perda: ${formatDose(weightStats.totalLost, 'kg')} (${formatPercentage(weightStats.totalLostPercent)})`
                 : 'Sem perda registrada'}
             </Text>
           </Card>
