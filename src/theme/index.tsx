@@ -286,16 +286,26 @@ function ensureWebStyle() {
   const style = document.createElement('style');
   style.id = WEB_STYLE_ID;
   style.textContent = `
-    * { scrollbar-width: thin; scrollbar-color: rgba(120,126,136,0.45) transparent; }
-    *::-webkit-scrollbar { width: 8px; height: 8px; }
-    *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
-    *::-webkit-scrollbar-thumb {
-      background-color: rgba(120,126,136,0.4);
-      border-radius: 99px;
-      border: 2px solid transparent;
-      background-clip: content-box;
+    /*
+     * Desktop: nenhuma barra de rolagem. A rolagem continua pela roda, pelo
+     * trackpad, pelo teclado e pelo toque — só o "trilho" cinza no meio da
+     * coluna central sai. Em telas de toque, mantém a versão fina.
+     */
+    @media (hover: hover) and (pointer: fine) {
+      * { scrollbar-width: none; }
+      *::-webkit-scrollbar { width: 0; height: 0; display: none; }
     }
-    *::-webkit-scrollbar-thumb:hover { background-color: rgba(120,126,136,0.65); }
+    @media (hover: none), (pointer: coarse) {
+      * { scrollbar-width: thin; scrollbar-color: rgba(120,126,136,0.45) transparent; }
+      *::-webkit-scrollbar { width: 8px; height: 8px; }
+      *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+      *::-webkit-scrollbar-thumb {
+        background-color: rgba(120,126,136,0.4);
+        border-radius: 99px;
+        border: 2px solid transparent;
+        background-clip: content-box;
+      }
+    }
   `;
   document.head.appendChild(style);
 }
