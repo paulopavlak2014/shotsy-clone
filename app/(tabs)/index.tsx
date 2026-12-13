@@ -15,7 +15,9 @@ import {
   useWeightEntries,
   useInjections,
   useSideEffects,
+  useDailyLogs,
 } from '@/hooks';
+import { buildInsights } from '@/utils/insights';
 import { themed, useTheme } from '@/theme';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -43,6 +45,7 @@ export default function Dashboard() {
   const { data: entries = [] } = useWeightEntries();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
+  const { data: dailyLogs = [] } = useDailyLogs(180);
 
   // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
   const onRefresh = async () => {
@@ -108,6 +111,21 @@ export default function Dashboard() {
 
     return { periodInjections, done, missed, adherence, weights, change, changePercent, events };
   }, [period, injections, sideEffects, entries]);
+
+  const insights = useMemo(
+    () =>
+      buildInsights({
+        injections: injections.map((injection) => ({
+          at: injection.administeredAt ?? injection.scheduledAt,
+          dose: injection.dose,
+          status: injection.status ?? 'pending',
+        })),
+        sideEffects,
+        weights: entries.map((entry) => ({ measuredAt: entry.measuredAt, weight: entry.weight })),
+        dailyLogs,
+      }),
+    [injections, sideEffects, entries, dailyLogs]
+  );
 
   if (medLoading || injLoading) {
     return (
@@ -390,6 +408,46 @@ export default function Dashboard() {
         </Card>
       </View>
 
+      {/* Insights */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Insights</Text>
+        {insights.length === 0 ? (
+          <Card style={styles.activityCard}>
+            <Text style={styles.activityEmpty}>
+              Ainda não há registros suficientes para gerar insights. Continue anotando doses,
+              peso, efeitos e o diário.
+            </Text>
+          </Card>
+        ) : (
+          <View style={styles.insightList}>
+            {insights.map((insight) => (
+              <Card
+                key={insight.id}
+                style={[
+                  styles.insightCard,
+                  {
+                    borderLeftColor:
+                      insight.tone === 'positive'
+                        ? '#16a34a'
+                        : insight.tone === 'attention'
+                        ? '#f97316'
+                        : '#3b82f6',
+                  },
+                ]}
+              >
+                <Text style={styles.insightTitle}>{insight.title}</Text>
+                <Text style={styles.insightDetail}>{insight.detail}</Text>
+                <Text style={styles.insightBasis}>Base: {insight.basis}</Text>
+              </Card>
+            ))}
+          </View>
+        )}
+        <Text style={styles.insightNote}>
+          Correlações observadas nos seus próprios registros. Não indicam causa e não substituem
+          orientação médica.
+        </Text>
+      </View>
+
       <View style={styles.footer}>
         <Text style={styles.footerText}>Shotsy • Acompanhamento GLP-1</Text>
         <Text style={styles.footerText}>Dados salvos localmente no seu dispositivo</Text>
@@ -461,6 +519,12 @@ const styles = themed({
   activityDetail: { fontSize: 12, color: '#71717a', marginTop: 1 },
   activityWhen: { fontSize: 11, color: '#a1a1aa' },
   activityEmpty: { padding: 20, fontSize: 13, color: '#71717a', textAlign: 'center' },
+  insightList: { gap: 10 },
+  insightCard: { padding: 14, borderLeftWidth: 3, gap: 6 },
+  insightTitle: { fontSize: 14.5, fontWeight: '700', color: '#18181b' },
+  insightDetail: { fontSize: 13, lineHeight: 19, color: '#52525b' },
+  insightBasis: { fontSize: 11, color: '#71717a' },
+  insightNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
   footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 12, color: '#a1a1aa' },
 });

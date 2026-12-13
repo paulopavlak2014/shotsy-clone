@@ -2,6 +2,18 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.5.0] — 2026-12-13
+
+### Insights automáticos
+- `src/utils/insights.ts`: cruza aplicações, efeitos, peso e diário com regras descritivas.
+- Só aparecem com um mínimo de registros (constante `MIN_DAILY_LOGS` etc.).
+- Linguagem de **correlação** (“tende a”), com a **base de cálculo** em cada card e aviso de
+  que não indica causa nem substitui orientação médica.
+- Regras: apetite ao longo do ciclo, efeito mais registrado, tendência de peso,
+  água × energia e aderência.
+- 8 testes com dados sintéticos (incluindo ausência de dados e mínimo de registros).
+- Seção “Insights” no Início.
+
 ## [1.4.0] — 2026-12-13
 
 ### Diário diário
