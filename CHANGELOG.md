@@ -2,6 +2,24 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.7.0] — 2026-12-13
+
+### Segurança local (PIN e biometria)
+- Bloqueio opcional por **PIN de 4 a 8 dígitos**, guardado como **PBKDF2-SHA256 com salt**
+  (o PIN nunca é armazenado em claro).
+- Bloqueia ao abrir o app e ao voltar do segundo plano; a navegação é preservada após
+  desbloquear (o app não reinicia no Início).
+- **Biometria** opcional no Android (`expo-local-authentication`), com fallback para PIN e
+  aviso na web.
+- 6 testes unitários de PIN/criptografia/base64.
+
+### Backup criptografado
+- Exportação JSON pode ser protegida por **senha do usuário** (AES-256-GCM + PBKDF2,
+  envelope versionado, integridade garantida pelo GCM).
+- Importação reconhece o envelope, pede a senha, **valida versão/estrutura** e só então
+  aplica os dados; senha errada ou arquivo alterado falham sem tocar no banco.
+- Teste real: exportou (58 KB), reimportou e reconheceu 88 registros existentes sem duplicar.
+
 ## [1.6.0] — 2026-12-13
 
 ### Estoque e custo

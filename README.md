@@ -27,6 +27,8 @@ usuário, não em um servidor.
   avisos de reposição e custo por dose.
 - **Meta de peso**: alvo, data, progresso e previsão pela tendência, com linha no gráfico.
 - **Relatório de consulta**: PDF de uma página com resumo, peso, aplicações, efeitos e diário.
+- **Segurança local**: bloqueio por PIN/biometria e backup criptografado por senha, com
+  importação que valida versão e integridade antes de aplicar.
 - **Planejador de doses**: titulação por semana/dia, “manter a dose”, prévia e geração da agenda.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,

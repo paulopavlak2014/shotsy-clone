@@ -7,6 +7,10 @@ export const DEFAULT_SETTINGS = {
   // Meta de peso (opcionais): kg e data-alvo em ms.
   weightGoalKg: null,
   weightGoalDate: null,
+  // Segurança local (nunca sai do dispositivo).
+  securityLockEnabled: false,
+  securityPinHash: '',
+  securityBiometricEnabled: false,
 } as const;
 
 export type SettingsMap = Record<string, any>;

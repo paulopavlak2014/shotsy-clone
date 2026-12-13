@@ -16,6 +16,9 @@ import {
   notificationsSupported,
 } from '@/services/notifications';
 import { themed, useTheme } from '@/theme';
+import { hashPin, isValidPin } from '@/utils/pin';
+import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encryptedBackup';
+import { biometricsAvailable } from '@/services/biometrics';
 
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal', icon: '📅' },
@@ -154,9 +157,30 @@ export default function SettingsScreen() {
   const [importVisible, setImportVisible] = useState(false);
   const [exportType, setExportType] = useState<'json' | 'csv'>('json');
   const [importText, setImportText] = useState('');
+  // Segurança / backup criptografado
+  const [pinVisible, setPinVisible] = useState(false);
+  const [pinValue, setPinValue] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const [exportEncrypt, setExportEncrypt] = useState(false);
+  const [exportPassword, setExportPassword] = useState('');
+  const [importPassword, setImportPassword] = useState('');
   // Catálogo recolhido por padrão: a lista completa ocupava a página inteira.
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    if (Platform.OS !== 'web') {
+      biometricsAvailable().then((available) => {
+        if (!cancelled) setBioAvailable(available);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeTreatments = useMemo(() => userMeds.filter((m) => m.isActive), [userMeds]);
   const inactiveTreatments = useMemo(() => userMeds.filter((m) => !m.isActive), [userMeds]);
@@ -548,9 +572,24 @@ export default function SettingsScreen() {
         mimeType = 'application/json';
       }
 
+      if (exportType === 'json' && exportEncrypt) {
+        if (exportPassword.length < 8) {
+          AppAlert.alert('Senha curta', 'Use pelo menos 8 caracteres para proteger o backup.');
+          return;
+        }
+        content = encryptBackup(content, exportPassword);
+        fileName = `shotsy-backup-${Date.now()}.shotsy.json`;
+      }
+
       await saveBackupFile(content, fileName, mimeType);
       setExportVisible(false);
-      AppAlert.alert('Sucesso', 'Backup exportado.');
+      setExportPassword('');
+      AppAlert.alert(
+        'Sucesso',
+        exportType === 'json' && exportEncrypt
+          ? 'Backup criptografado exportado. Guarde a senha: sem ela não é possível restaurar.'
+          : 'Backup exportado.'
+      );
     } catch (error) {
       AppAlert.alert(
         'Falha ao exportar',
@@ -566,9 +605,26 @@ export default function SettingsScreen() {
       return;
     }
 
+    let raw = text;
+    if (isEncryptedBackup(raw)) {
+      if (!importPassword) {
+        AppAlert.alert('Senha necessária', 'Este backup é criptografado. Informe a senha para abrir.');
+        return;
+      }
+      try {
+        raw = decryptBackup(raw, importPassword);
+      } catch (error) {
+        AppAlert.alert(
+          'Não foi possível abrir',
+          error instanceof Error ? error.message : 'Senha incorreta ou arquivo corrompido.'
+        );
+        return;
+      }
+    }
+
     let data: any;
     try {
-      data = JSON.parse(text);
+      data = JSON.parse(raw);
     } catch {
       AppAlert.alert('JSON inválido', 'Verifique o conteúdo e tente novamente.');
       return;
@@ -697,6 +753,7 @@ export default function SettingsScreen() {
 
       setImportVisible(false);
       setImportText('');
+      setImportPassword('');
       AppAlert.alert(
         'Importação concluída',
         `${created} registro(s) importado(s).${skipped ? ` ${skipped} já existiam e foram mantidos.` : ''}`
@@ -728,6 +785,48 @@ export default function SettingsScreen() {
   };
 
   const toggleSetting = (key: string, value: boolean) => updateSetting.mutate({ key, value });
+
+  // -------------------------------------------------------------------------
+  // Segurança local (PIN / biometria)
+  // -------------------------------------------------------------------------
+  const openPinSetup = () => {
+    setPinValue('');
+    setPinConfirm('');
+    setPinError('');
+    setPinVisible(true);
+  };
+
+  const handleSavePin = async () => {
+    if (!isValidPin(pinValue)) {
+      setPinError('Use de 4 a 8 dígitos.');
+      return;
+    }
+    if (pinValue !== pinConfirm) {
+      setPinError('Os PINs não conferem.');
+      return;
+    }
+    try {
+      await updateSetting.mutateAsync({ key: 'securityPinHash', value: hashPin(pinValue) });
+      await updateSetting.mutateAsync({ key: 'securityLockEnabled', value: true });
+      setPinVisible(false);
+      AppAlert.alert(
+        'PIN definido',
+        'Ao abrir o app ou voltar do segundo plano, ele pedirá o PIN. Guarde bem: não há recuperação sem reinstalar.'
+      );
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : 'Não foi possível salvar o PIN.');
+    }
+  };
+
+  const handleLockToggle = async (value: boolean) => {
+    if (value) {
+      openPinSetup();
+      return;
+    }
+    await updateSetting.mutateAsync({ key: 'securityLockEnabled', value: false });
+    await updateSetting.mutateAsync({ key: 'securityPinHash', value: '' });
+    await updateSetting.mutateAsync({ key: 'securityBiometricEnabled', value: false });
+  };
 
   // -------------------------------------------------------------------------
   // Render
@@ -963,6 +1062,49 @@ export default function SettingsScreen() {
 
       {/* Segurança */}
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Segurança</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Bloqueio por PIN</Text>
+              <Text style={styles.settingDesc}>
+                Pede o PIN ao abrir e ao voltar do segundo plano
+              </Text>
+            </View>
+            <Switch value={!!settings?.securityLockEnabled} onValueChange={handleLockToggle} />
+          </View>
+          {settings?.securityLockEnabled && (
+            <View style={styles.settingRow}>
+              <Text style={styles.settingLabel}>PIN cadastrado</Text>
+              <Button variant="outline" size="small" onPress={openPinSetup}>
+                Alterar PIN
+              </Button>
+            </View>
+          )}
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Biometria</Text>
+              <Text style={styles.settingDesc}>
+                {Platform.OS === 'web'
+                  ? 'Disponível apenas no app Android'
+                  : bioAvailable
+                  ? 'Digital ou reconhecimento facial'
+                  : 'Nenhuma biometria cadastrada no aparelho'}
+              </Text>
+            </View>
+            <Switch
+              value={!!settings?.securityBiometricEnabled}
+              disabled={!settings?.securityLockEnabled || !bioAvailable}
+              onValueChange={(value) =>
+                updateSetting.mutate({ key: 'securityBiometricEnabled', value })
+              }
+            />
+          </View>
+        </Card>
+      </View>
+
+      {/* Privacidade */}
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>Privacidade</Text>
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
@@ -1056,6 +1198,29 @@ export default function SettingsScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+              {exportType === 'json' && (
+                <>
+                  <View style={styles.settingRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.settingLabel}>Proteger com senha</Text>
+                      <Text style={styles.settingDesc}>
+                        Criptografa o arquivo (AES-256). Sem a senha não há como restaurar.
+                      </Text>
+                    </View>
+                    <Switch value={exportEncrypt} onValueChange={setExportEncrypt} />
+                  </View>
+                  {exportEncrypt && (
+                    <Input
+                      label="Senha do backup"
+                      value={exportPassword}
+                      onChangeText={setExportPassword}
+                      secureTextEntry
+                      placeholder="mínimo 8 caracteres"
+                      helperText="Guarde esta senha. Ela não fica salva no app."
+                    />
+                  )}
+                </>
+              )}
             </View>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setExportVisible(false)}>Cancelar</Button>
@@ -1085,6 +1250,13 @@ export default function SettingsScreen() {
                 numberOfLines={6}
                 inputStyle={{ minHeight: 140 }}
               />
+              <Input
+                label="Senha (se criptografado)"
+                value={importPassword}
+                onChangeText={setImportPassword}
+                secureTextEntry
+                placeholder="Somente para backups protegidos"
+              />
             </View>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setImportVisible(false)}>Cancelar</Button>
@@ -1093,6 +1265,55 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+      <Modal visible={pinVisible} transparent animationType="fade" onRequestClose={() => setPinVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPinVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Definir PIN</Text>
+              <TouchableOpacity onPress={() => setPinVisible(false)} hitSlop={12}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Text style={styles.settingDesc}>
+                Use de 4 a 8 dígitos. O PIN fica apenas neste dispositivo e não pode ser recuperado.
+              </Text>
+              <Input
+                label="PIN"
+                value={pinValue}
+                onChangeText={(value) => {
+                  setPinValue(value.replace(/\D/g, '').slice(0, 8));
+                  setPinError('');
+                }}
+                secureTextEntry
+                keyboardType="numeric"
+                placeholder="••••"
+                autoFocus
+              />
+              <Input
+                label="Confirmar PIN"
+                value={pinConfirm}
+                onChangeText={(value) => {
+                  setPinConfirm(value.replace(/\D/g, '').slice(0, 8));
+                  setPinError('');
+                }}
+                secureTextEntry
+                keyboardType="numeric"
+                placeholder="••••"
+              />
+              {pinError ? <Text style={styles.pinError}>{pinError}</Text> : null}
+            </View>
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setPinVisible(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={handleSavePin} loading={updateSetting.isPending}>
+                Salvar PIN
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
     </ScrollView>
   );
 }
@@ -1622,6 +1843,7 @@ const styles = themed({
   // Configurações genéricas
   settingsCard: { padding: 0 },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
+  pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -5,6 +5,7 @@ import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from '@rea
 import { Providers } from '@/providers';
 import { ThemeProvider, useTheme } from '@/theme';
 import { DialogHost, WebShell, ErrorBoundary } from '@/components/ui';
+import { SecurityGate } from '@/components/security/SecurityGate';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 
@@ -123,7 +124,9 @@ export default function RootLayout() {
           </View>
         ) : null}
         <ThemeProvider>
-          <AppShell />
+          <SecurityGate>
+            <AppShell />
+          </SecurityGate>
         </ThemeProvider>
       </ErrorBoundary>
     </Providers>

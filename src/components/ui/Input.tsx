@@ -25,6 +25,7 @@ interface InputProps {
   style?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
   onSubmitEditing?: () => void;
+  autoFocus?: boolean;
 }
 
 export function Input({
@@ -49,6 +50,7 @@ export function Input({
   style,
   inputStyle,
   onSubmitEditing,
+  autoFocus = false,
 }: InputProps) {
   useTheme(); // assina mudanças de tema
   const isEditable = editable ?? !disabled;
@@ -86,6 +88,7 @@ export function Input({
           numberOfLines={numberOfLines}
           maxLength={maxLength}
           onSubmitEditing={onSubmitEditing}
+          autoFocus={autoFocus}
         />
         {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
       </View>
