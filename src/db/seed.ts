@@ -1,10 +1,13 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import * as schema from './schema';
 
 type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
+  /** expo-sqlite (execSync exposto como exec pelo drizzle/sql.js) */
+  exec?: (sql: string) => unknown;
+  run?: (sql: string) => unknown;
 };
 
 /**
@@ -332,5 +335,25 @@ export function seedDefaultMedications(db: DbLike) {
     } catch (error) {
       console.error('Falha ao carregar o medicamento', med.id, error);
     }
+  }
+
+  // Entradas de versões antigas que não estão mais no catálogo (ex.: itens
+  // manipulados criados por outra versão do app) passam a ser tratadas como
+  // personalizadas — assim a UI não as apresenta como "Padrão".
+  try {
+    db.update(schema.medications)
+      .set({ isCustom: true })
+      .where(
+        and(
+          eq(schema.medications.isCustom, false),
+          notInArray(
+            schema.medications.id,
+            DEFAULT_MEDICATIONS.map((m) => m.id)
+          )
+        )
+      )
+      .run();
+  } catch (error) {
+    console.warn('Não foi possível migrar medicamentos legados:', error);
   }
 }
