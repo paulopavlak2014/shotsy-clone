@@ -143,6 +143,23 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer('updated_at').default(nowExpr),
 });
 
+/**
+ * Estoque por tratamento: quantas doses foram compradas, quantas restam,
+ * validade, preço e data de compra. O desconto é feito ao registrar aplicação.
+ */
+export const inventoryItems = sqliteTable('inventory_items', {
+  id: text('id').primaryKey(),
+  userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
+  dosesTotal: integer('doses_total'),
+  dosesRemaining: integer('doses_remaining').notNull(),
+  expiryDate: integer('expiry_date'),
+  price: real('price'),
+  purchaseDate: integer('purchase_date').notNull(),
+  notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
+});
+
 export const reminders = sqliteTable('reminders', {
   id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),

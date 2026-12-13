@@ -42,6 +42,7 @@ function AppShell() {
           <Stack.Screen name="dose-planner" />
           <Stack.Screen name="injection-sites" />
           <Stack.Screen name="daily-log" />
+          <Stack.Screen name="inventory" />
           <Stack.Screen name="admin" />
         </Stack>
       </WebShell>

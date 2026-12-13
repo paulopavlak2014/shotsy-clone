@@ -6,7 +6,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
 import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
-import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule } from '@/hooks';
+import { inventoryWarnings } from '@/utils/inventory';
+import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule, useInventory } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -33,6 +34,7 @@ export default function InjectionsScreen() {
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: upcoming = [] } = useUpcomingInjections(activeMed?.id, 10);
   const { data: stats } = useInjectionStats(activeMed?.id);
+  const { data: inventory = [] } = useInventory(activeMed?.id);
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const generateSchedule = useGenerateInjectionSchedule();
@@ -176,6 +178,10 @@ export default function InjectionsScreen() {
         </Button>
       </View>
 
+      <Text style={styles.medicalNote}>
+        Registro pessoal. Não substitui orientação médica.
+      </Text>
+
       {/* Resumo rápido */}
       <View style={styles.summaryRow}>
         <Card style={styles.summaryCard}>
@@ -193,6 +199,21 @@ export default function InjectionsScreen() {
           <Text style={styles.summaryLabel}>Aderência</Text>
         </Card>
       </View>
+
+      {/* Aviso de estoque */}
+      {inventoryWarnings(inventory).length > 0 && (
+        <Card style={styles.stockWarning}>
+          <Text style={styles.stockWarningTitle}>Estoque</Text>
+          {inventoryWarnings(inventory).map((warning, index) => (
+            <Text key={`${warning.itemId}-${warning.kind}-${index}`} style={styles.stockWarningText}>
+              • {warning.message}
+            </Text>
+          ))}
+          <Button variant="ghost" size="small" onPress={() => router.push('/inventory')}>
+            Ver estoque
+          </Button>
+        </Card>
+      )}
 
       {/* Próximas Injeções */}
       <View style={styles.section}>
@@ -513,6 +534,10 @@ const styles = themed({
   summaryValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
   summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   injCardOverdue: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
+  stockWarning: { padding: 14, gap: 4, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
+  stockWarningTitle: { fontSize: 13, fontWeight: '700', color: '#9a3412' },
+  stockWarningText: { fontSize: 12, color: '#7c2d12', lineHeight: 17 },
+  medicalNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   emptyCard: { padding: 20, alignItems: 'center' },

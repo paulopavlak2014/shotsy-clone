@@ -324,6 +324,11 @@ export default function Dashboard() {
             <Text style={styles.actionTitle}>Diário do dia</Text>
             <Text style={styles.actionDesc}>Apetite, energia e humor</Text>
           </Card>
+          <Card onPress={() => router.push('/inventory')} style={styles.actionCard}>
+            <Text style={styles.actionIcon}>📦</Text>
+            <Text style={styles.actionTitle}>Estoque</Text>
+            <Text style={styles.actionDesc}>Doses, validade e custo</Text>
+          </Card>
           <Card onPress={() => router.push('/injection-sites')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>🔄</Text>
             <Text style={styles.actionTitle}>Rotação de locais</Text>

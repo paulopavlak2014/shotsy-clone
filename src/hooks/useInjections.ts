@@ -1,8 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { injections, userMedications, eq, and, desc, asc, sql } from '@/db/schema';
+import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } from '@/db/schema';
 
 import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
+import { pickItemToDecrement } from '@/utils/inventory';
 
 export function useInjections(userMedicationId?: string) {
   return useQuery({
@@ -135,7 +136,7 @@ export function useAdministerInjection() {
       dose?: number;
       doseUnit?: string;
     }) => {
-      return db.update(injections)
+      const result = db.update(injections)
         .set({
           status: 'administered',
           administeredAt,
@@ -148,9 +149,29 @@ export function useAdministerInjection() {
         })
         .where(eq(injections.id, id))
         .run();
+
+      // Desconta uma dose do estoque mais antigo com saldo, se houver.
+      const row = db.select().from(injections).where(eq(injections.id, id)).get();
+      if (row) {
+        const items = db
+          .select()
+          .from(inventoryItems)
+          .where(eq(inventoryItems.userMedicationId, row.userMedicationId))
+          .all();
+        const target = pickItemToDecrement(items);
+        if (target) {
+          db.update(inventoryItems)
+            .set({ dosesRemaining: target.dosesRemaining - 1, updatedAt: Date.now() })
+            .where(eq(inventoryItems.id, target.id))
+            .run();
+        }
+      }
+
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
 }
