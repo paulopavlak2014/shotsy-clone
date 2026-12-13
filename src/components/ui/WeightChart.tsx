@@ -11,20 +11,24 @@ interface WeightChartProps {
   /** Altura da área do gráfico. */
   height?: number;
   unit?: string;
+  /** Peso-alvo (kg). Desenha uma linha tracejada quando informado. */
+  goal?: number | null;
 }
 
 /**
  * Gráfico de colunas do peso, feito só com Views (sem biblioteca externa).
  * Cada coluna é proporcional ao peso; o rótulo mostra o valor e a data.
  */
-export function WeightChart({ points, height = 140, unit = 'kg' }: WeightChartProps) {
+export function WeightChart({ points, height = 140, unit = 'kg', goal = null }: WeightChartProps) {
   useTheme(); // assina mudanças de tema
   if (points.length === 0) return null;
 
+  const goalValue = goal != null && Number.isFinite(Number(goal)) ? Number(goal) : null;
   const sorted = [...points].sort((a, b) => a.date - b.date);
   const weights = sorted.map((p) => p.weight);
-  const rawMin = Math.min(...weights);
-  const rawMax = Math.max(...weights);
+  const domainValues = goalValue != null ? [...weights, goalValue] : weights;
+  const rawMin = Math.min(...domainValues);
+  const rawMax = Math.max(...domainValues);
   // Domínio com folga: sem isso uma diferença de 0,7 kg viraria "barra cheia
   // vs barra minúscula" e daria a impressão errada de variação enorme.
   const span = rawMax - rawMin || 1;
@@ -60,6 +64,17 @@ export function WeightChart({ points, height = 140, unit = 'kg' }: WeightChartPr
             </View>
           );
         })}
+        {goalValue != null && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.goalLine,
+              { bottom: ((goalValue - domainMin) / (domainMax - domainMin)) * height },
+            ]}
+          >
+            <Text style={styles.goalLabel}>Meta {formatKg(goalValue)}</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.footer}>
@@ -103,6 +118,15 @@ const styles = themed({
   value: { fontSize: 9, color: '#71717a' },
   valueStrong: { color: '#16a34a', fontWeight: '700' },
   bar: { width: '100%', maxWidth: 34, borderRadius: 4, minHeight: 6 },
+  goalLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#f97316',
+  },
+  goalLabel: { position: 'absolute', right: 0, top: -14, fontSize: 9, fontWeight: '700', color: '#f97316' },
   date: { fontSize: 9, color: '#a1a1aa' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   footerText: { fontSize: 11, color: '#71717a' },

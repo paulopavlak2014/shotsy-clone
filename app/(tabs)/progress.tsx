@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge, WeightChart, MedicationLevelChart, AppAlert, DateField } from '@/components/ui';
-import { formatDose } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections } from '@/hooks';
+import { formatDateOnly, formatDose } from '@/utils/format';
+import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
+import { buildConsultationReport } from '@/utils/consultationReport';
 import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, type DoseEvent } from '@/utils/medicationLevel';
+import { forecastGoalDate, goalProgress, validateWeightGoal, weeklyTrend } from '@/utils/weightGoal';
 import { themed, useTheme } from '@/theme';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -20,12 +22,60 @@ export default function ProgressScreen() {
   const { data: stats } = useWeightStats();
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
+  const { data: settings } = useSettings();
+  const updateSetting = useUpdateSetting();
+  const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
+  const { data: dailyLogs = [] } = useDailyLogs(180);
   const createEntry = useCreateWeightEntry();
   const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
 
   const [exporting, setExporting] = useState(false);
   const [levelPeriod, setLevelPeriod] = useState<30 | 90>(30);
+  const [goalVisible, setGoalVisible] = useState(false);
+  const [goalInput, setGoalInput] = useState('');
+  const [goalDateInput, setGoalDateInput] = useState<number | null>(null);
+
+  const goalKgRaw = Number(settings?.weightGoalKg);
+  const savedGoalKg = Number.isFinite(goalKgRaw) && goalKgRaw > 0 ? goalKgRaw : null;
+  const goalDateRaw = Number(settings?.weightGoalDate);
+  const savedGoalDate = Number.isFinite(goalDateRaw) && goalDateRaw > 0 ? goalDateRaw : null;
+  const goalPct = goalProgress(stats?.start ?? null, stats?.current ?? null, savedGoalKg);
+  const goalForecast = forecastGoalDate(stats?.current ?? null, savedGoalKg, weeklyTrend(entries));
+
+  const openGoalModal = () => {
+    setGoalInput(savedGoalKg != null ? String(savedGoalKg).replace('.', ',') : '');
+    setGoalDateInput(savedGoalDate);
+    setGoalVisible(true);
+  };
+
+  const saveGoal = async () => {
+    const kg = Number(goalInput.replace(',', '.'));
+    const error = validateWeightGoal(kg, goalDateInput);
+    if (error) {
+      AppAlert.alert('Meta inválida', error);
+      return;
+    }
+
+    try {
+      await updateSetting.mutateAsync({ key: 'weightGoalKg', value: kg });
+      await updateSetting.mutateAsync({ key: 'weightGoalDate', value: goalDateInput });
+      setGoalVisible(false);
+      AppAlert.alert('Salvo', 'Meta de peso atualizada.');
+    } catch (errorSave) {
+      AppAlert.alert('Erro ao salvar', errorSave instanceof Error ? errorSave.message : 'Tente novamente.');
+    }
+  };
+
+  const clearGoal = async () => {
+    try {
+      await updateSetting.mutateAsync({ key: 'weightGoalKg', value: null });
+      await updateSetting.mutateAsync({ key: 'weightGoalDate', value: null });
+      setGoalVisible(false);
+    } catch {
+      AppAlert.alert('Erro', 'Não foi possível remover a meta.');
+    }
+  };
 
   const levelData = useMemo(() => {
     const halfLife = activeMed?.halfLifeHours ?? null;
@@ -91,6 +141,34 @@ export default function ProgressScreen() {
       },
     ],
   });
+
+  const handleConsultationReport = async () => {
+    setExporting(true);
+    try {
+      const report = buildConsultationReport({
+        periodDays: 90,
+        medicationName: activeMed?.name ?? null,
+        weights: entries.map((entry) => ({ measuredAt: entry.measuredAt, weight: entry.weight })),
+        injections: injections.map((injection) => ({
+          scheduledAt: injection.scheduledAt,
+          administeredAt: injection.administeredAt,
+          dose: injection.dose,
+          doseUnit: injection.doseUnit,
+          status: injection.status ?? 'pending',
+        })),
+        sideEffects,
+        notes: dailyLogs,
+      });
+      await exportReportPdf(report);
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível gerar',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleExportPdf = async () => {
     setExporting(true);
@@ -257,13 +335,64 @@ export default function ProgressScreen() {
         <Text style={styles.sectionTitle}>Evolução do Peso</Text>
         <Card style={styles.chartCard}>
           {stats && stats.trend.length > 1 ? (
-            <WeightChart points={stats.trend.map((p) => ({ date: p.date, weight: p.weight }))} height={150} />
+            <WeightChart
+              points={stats.trend.map((p) => ({ date: p.date, weight: p.weight }))}
+              height={150}
+              goal={savedGoalKg}
+            />
           ) : (
             <View style={styles.emptyChart}>
               <Text style={styles.emptyChartIcon}>📊</Text>
               <Text style={styles.emptyChartText}>Adicione medições para ver o gráfico</Text>
               <Text style={styles.emptyChartDesc}>Mínimo 2 pontos para tendência</Text>
             </View>
+          )}
+        </Card>
+      </View>
+
+      {/* Meta de peso */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Meta de peso</Text>
+          {savedGoalKg != null && (
+            <Button variant="ghost" size="small" onPress={openGoalModal}>
+              Editar
+            </Button>
+          )}
+        </View>
+        <Card style={styles.goalCard}>
+          {savedGoalKg == null ? (
+            <View style={styles.goalEmpty}>
+              <Text style={styles.goalEmptyText}>Nenhuma meta definida.</Text>
+              <Button variant="outline" size="small" onPress={openGoalModal}>
+                Definir meta
+              </Button>
+            </View>
+          ) : (
+            <>
+              <View style={styles.goalHeader}>
+                <Text style={styles.goalValue}>{formatDose(savedGoalKg, 'kg')}</Text>
+                {savedGoalDate != null && (
+                  <Text style={styles.goalDate}>até {formatDateOnly(savedGoalDate)}</Text>
+                )}
+              </View>
+              <View style={styles.goalTrack}>
+                <View style={[styles.goalFill, { width: `${goalPct ?? 0}%` }]} />
+              </View>
+              <Text style={styles.goalMeta}>
+                {goalPct != null
+                  ? `${goalPct}% do caminho entre o peso inicial e a meta`
+                  : 'Registre peso para acompanhar o progresso.'}
+              </Text>
+              <Text style={styles.goalMeta}>
+                {goalForecast != null
+                  ? `Previsão pela tendência recente: ${formatDateOnly(goalForecast)}`
+                  : 'Sem dados suficientes para prever uma data.'}
+              </Text>
+              <Text style={styles.goalNote}>
+                Previsão matemática baseada nos seus registros; não é promessa nem orientação médica.
+              </Text>
+            </>
           )}
         </Card>
       </View>
@@ -408,6 +537,13 @@ export default function ProgressScreen() {
             <Text style={styles.actionTitle}>Exportar CSV</Text>
             <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
           </Card>
+          <Card onPress={handleConsultationReport} style={styles.actionCard}>
+            <Text style={styles.actionIcon}>📋</Text>
+            <Text style={styles.actionTitle}>Relatório de consulta</Text>
+            <Text style={styles.actionDesc}>
+              {exporting ? 'Gerando…' : '1 página em PDF (90 dias)'}
+            </Text>
+          </Card>
         </View>
       </View>
 
@@ -491,6 +627,45 @@ export default function ProgressScreen() {
           </View>
         </View>
       </Modal>
+      <Modal visible={goalVisible} animationType="slide" transparent onRequestClose={() => setGoalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setGoalVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Meta de peso</Text>
+              <TouchableOpacity onPress={() => setGoalVisible(false)}>
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalBody}>
+              <Input
+                label="Peso-alvo (kg)"
+                value={goalInput}
+                onChangeText={setGoalInput}
+                placeholder="Ex.: 72,5"
+                keyboardType="decimal-pad"
+              />
+              <DateField
+                label="Data-alvo (opcional)"
+                value={goalDateInput}
+                onChange={(ms) => setGoalDateInput(ms)}
+              />
+              <Text style={styles.goalNote}>
+                A meta é um alvo pessoal e não substitui orientação médica.
+              </Text>
+            </View>
+            <View style={styles.modalFooter}>
+              {savedGoalKg != null && (
+                <Button variant="ghost" onPress={clearGoal}>
+                  Remover meta
+                </Button>
+              )}
+              <Button variant="outline" onPress={() => setGoalVisible(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={saveGoal} loading={updateSetting.isPending}>Salvar</Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -511,6 +686,16 @@ const styles = themed({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   chartCard: { padding: 20 },
+  goalCard: { padding: 16, gap: 8 },
+  goalHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  goalValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
+  goalDate: { fontSize: 12.5, color: '#71717a' },
+  goalTrack: { height: 8, borderRadius: 4, backgroundColor: '#f4f4f5', overflow: 'hidden', marginTop: 4 },
+  goalFill: { height: 8, borderRadius: 4, backgroundColor: '#16a34a' },
+  goalMeta: { fontSize: 12.5, color: '#52525b' },
+  goalNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
+  goalEmpty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  goalEmptyText: { fontSize: 13, color: '#71717a' },
   chartWrapper: { alignItems: 'center' },
   chartPlaceholder: { fontSize: 16, color: '#a1a1aa', marginBottom: 8 },
   chartDesc: { fontSize: 12, color: '#71717a', textAlign: 'center', marginBottom: 16 },

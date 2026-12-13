@@ -4,6 +4,9 @@ export const DEFAULT_SETTINGS = {
   injectionReminderEnabled: true,
   injectionReminderTime: '09:00',
   theme: 'system', // 'light' | 'dark' | 'system'
+  // Meta de peso (opcionais): kg e data-alvo em ms.
+  weightGoalKg: null,
+  weightGoalDate: null,
 } as const;
 
 export type SettingsMap = Record<string, any>;
