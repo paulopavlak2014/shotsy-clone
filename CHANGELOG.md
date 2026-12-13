@@ -2,6 +2,22 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.2.2] — 2026-12-13
+
+### Catálogo e busca
+- **Catálogo recolhido** por padrão nos Ajustes: mostra só os medicamentos personalizados e um
+  botão “Ver catálogo (N)”. A página ficou bem mais curta.
+- Ao expandir, há **busca** por nome ou princípio ativo (ex.: “mounjaro” filtra na hora).
+- **Busca no seletor de medicamento** do formulário de tratamento — não é mais preciso rolar
+  a lista inteira para achar um remédio.
+
+### Lembretes honestos
+- Removida a **“Antecedência (dias)”**: ela não agendava nada.
+- Também saíram “Mudança de dose” e “Reabastecimento”, que só guardavam uma preferência sem
+  enviar notificação. Ficou apenas o lembrete de injeção (real) e o horário.
+- Uma nota na tela explica por que os outros não existem.
+- Configurações padrão limpas (sem chaves órfãs de recursos que não existem).
+
 ## [1.2.1] — 2026-12-13
 
 ### Intervalo da toma

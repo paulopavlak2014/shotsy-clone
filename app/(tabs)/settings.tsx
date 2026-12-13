@@ -151,6 +151,9 @@ export default function SettingsScreen() {
   const [importVisible, setImportVisible] = useState(false);
   const [exportType, setExportType] = useState<'json' | 'csv'>('json');
   const [importText, setImportText] = useState('');
+  // Catálogo recolhido por padrão: a lista completa ocupava a página inteira.
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState('');
 
   const activeTreatments = useMemo(() => userMeds.filter((m) => m.isActive), [userMeds]);
   const inactiveTreatments = useMemo(() => userMeds.filter((m) => !m.isActive), [userMeds]);
@@ -236,6 +239,17 @@ export default function SettingsScreen() {
     nextPendingInjection?.scheduledAt,
   ]);
   const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
+
+  // Recolhido mostra só os personalizados (os que o usuário pode editar).
+  // Aberto mostra tudo, com busca por nome/princípio ativo.
+  const catalogList = useMemo(() => {
+    const source = catalogOpen ? allMeds : customMeds;
+    const query = catalogQuery.trim().toLowerCase();
+    if (!query) return source;
+    return source.filter((m) =>
+      `${m.name} ${m.brandName ?? ''} ${m.activeIngredient}`.toLowerCase().includes(query)
+    );
+  }, [allMeds, customMeds, catalogOpen, catalogQuery]);
 
   // -------------------------------------------------------------------------
   // Tratamentos (medicamento + dose do usuário)
@@ -743,23 +757,49 @@ export default function SettingsScreen() {
       {/* Catálogo de medicamentos */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Catálogo de Medicamentos</Text>
-          <Button variant="outline" size="small" onPress={openNewCatalog}>
-            <Ionicons name="add-outline" size={16} color="#16a34a" />
-            <Text style={{ color: '#16a34a', fontWeight: '600' }}> Criar</Text>
-          </Button>
+          <Text style={styles.sectionTitle}>Catálogo</Text>
+          <View style={styles.catalogActions}>
+            <Button variant="outline" size="small" onPress={openNewCatalog}>
+              <Ionicons name="add-outline" size={16} color="#16a34a" />
+              <Text style={{ color: '#16a34a', fontWeight: '600' }}> Criar</Text>
+            </Button>
+            <Button
+              variant="ghost"
+              size="small"
+              onPress={() => {
+                setCatalogOpen((open) => !open);
+                setCatalogQuery('');
+              }}
+            >
+              {catalogOpen ? 'Recolher' : `Ver catálogo (${allMeds.length})`}
+            </Button>
+          </View>
         </View>
         <Text style={styles.sectionHint}>
-          {customMeds.length > 0
-            ? 'Você pode editar ou excluir os medicamentos que você criou. Os padrões têm a dose conferida na bula.'
-            : 'Catálogo com 10 terapias GLP-1 de uso comum. Doses, unidades e titulações transcritas das bulas da FDA — cada item mostra a revisão usada.'}
+          {catalogOpen
+            ? 'Doses e titulações conferidas na bula (FDA). Os padrões têm cadeado; os personalizados podem ser editados.'
+            : 'Mostrando só os seus medicamentos personalizados. Use "Ver catálogo" para consultar os padrões.'}
         </Text>
 
+        {catalogOpen && (
+          <Input
+            value={catalogQuery}
+            onChangeText={setCatalogQuery}
+            placeholder="Buscar por nome ou princípio ativo"
+            leftIcon={<Ionicons name="search-outline" size={18} color="#71717a" />}
+          />
+        )}
+
         <Card style={styles.catalogCard}>
-          {allMeds.map((med, idx) => (
+          {catalogList.length === 0 ? (
+            <Text style={styles.emptyCatalog}>
+              {catalogOpen ? 'Nenhum medicamento encontrado.' : 'Nenhum medicamento personalizado ainda.'}
+            </Text>
+          ) : (
+            catalogList.map((med, idx) => (
             <View
               key={med.id}
-              style={[styles.catalogRow, idx === allMeds.length - 1 && styles.catalogRowLast]}
+              style={[styles.catalogRow, idx === catalogList.length - 1 && styles.catalogRowLast]}
             >
               <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
                 <Text style={styles.medIconText}>{med.icon ?? '💉'}</Text>
@@ -803,7 +843,8 @@ export default function SettingsScreen() {
                 )}
               </View>
             </View>
-          ))}
+            ))
+          )}
         </Card>
         <Text style={styles.catalogSource}>
           Referência de dose, não prescrição. Siga sempre a receita do seu médico — as bulas citadas
@@ -831,7 +872,7 @@ export default function SettingsScreen() {
               }}
             />
           </View>
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Horário</Text>
               <Text style={styles.settingDesc}>Quando receber o lembrete</Text>
@@ -843,46 +884,10 @@ export default function SettingsScreen() {
               style={{ width: 130 }}
             />
           </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Mudança de dose</Text>
-              <Text style={styles.settingDesc}>Avisar quando for hora de aumentar a dose</Text>
-            </View>
-            <Switch
-              value={!!settings?.doseChangeReminderEnabled}
-              onValueChange={(v) => {
-                toggleSetting('doseChangeReminderEnabled', v);
-                if (v) {
-                  AppAlert.alert(
-                    'Lembrete de mudança de dose',
-                    'O app avisa quando você chega na próxima etapa do plano de titulação do medicamento.'
-                  );
-                }
-              }}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Reabastecimento</Text>
-              <Text style={styles.settingDesc}>Lembrar de comprar novo medicamento</Text>
-            </View>
-            <Switch
-              value={!!settings?.refillReminderEnabled}
-              onValueChange={(v) => toggleSetting('refillReminderEnabled', v)}
-            />
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Antecedência (dias)</Text>
-            </View>
-            <Input
-              value={String(settings?.refillReminderDays ?? 7)}
-              onChangeText={(v) => updateSetting.mutate({ key: 'refillReminderDays', value: parseInt(v, 10) || 7 })}
-              placeholder="7"
-              keyboardType="numeric"
-              style={{ width: 90 }}
-            />
-          </View>
+          <Text style={styles.reminderNote}>
+            O app envia apenas o lembrete de injeção. “Mudança de dose” e “reabastecimento”
+            dependem de dados que ele ainda não acompanha, por isso não aparecem mais aqui.
+          </Text>
         </Card>
       </View>
 
@@ -1176,6 +1181,16 @@ function TreatmentCard({
 }
 
 function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEditing, saving }: any) {
+  const [query, setQuery] = useState('');
+
+  const filteredMeds = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return allMeds;
+    return allMeds.filter((med: any) =>
+      `${med.name} ${med.brandName ?? ''} ${med.activeIngredient}`.toLowerCase().includes(term)
+    );
+  }, [allMeds, query]);
+
   if (!visible) return null;
 
   return (
@@ -1192,8 +1207,17 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
 
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.modalBody}>
             <Text style={styles.modalSectionTitle}>Medicamento</Text>
+            <Input
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Buscar por nome ou princípio ativo"
+              leftIcon={<Ionicons name="search-outline" size={18} color="#71717a" />}
+            />
             <View style={styles.medOptions}>
-              {allMeds.map((med: any) => (
+              {filteredMeds.length === 0 && (
+                <Text style={styles.emptyCatalog}>Nenhum medicamento encontrado.</Text>
+              )}
+              {filteredMeds.map((med: any) => (
                 <TouchableOpacity
                   key={med.id}
                   accessibilityRole="button"
@@ -1549,6 +1573,8 @@ const styles = themed({
 
   // Catálogo
   catalogCard: { padding: 0 },
+  catalogActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  emptyCatalog: { padding: 18, fontSize: 13, color: '#71717a', textAlign: 'center' },
   catalogRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1564,6 +1590,7 @@ const styles = themed({
 
   // Configurações genéricas
   settingsCard: { padding: 0 },
+  reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
   settingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

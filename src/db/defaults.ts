@@ -1,20 +1,9 @@
 /** Valores padrão das configurações — fonte única de verdade. */
 export const DEFAULT_SETTINGS = {
+  // Único lembrete realmente enviado pelo app (local notification).
   injectionReminderEnabled: true,
   injectionReminderTime: '09:00',
-  injectionReminderBefore: 30, // minutos de antecedência
-  doseChangeReminderEnabled: true,
-  refillReminderEnabled: true,
-  refillReminderDays: 7,
-  weightReminderEnabled: false,
-  weightReminderFrequency: 'weekly',
   theme: 'system', // 'light' | 'dark' | 'system'
-  language: 'pt-BR',
-  units: 'metric', // 'metric' | 'imperial'
-  dataExportFormat: 'json',
-  biometricAuth: false,
-  backupEnabled: false,
-  backupFrequency: 'daily',
 } as const;
 
 export type SettingsMap = Record<string, any>;
