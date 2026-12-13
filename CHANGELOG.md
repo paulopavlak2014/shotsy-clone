@@ -2,6 +2,18 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.2.1] — 2026-12-13
+
+### Intervalo da toma
+- **Agendar injeções**: seletor “A cada quantos dias é a toma?” com **Padrão, 5d, 7d, 10d,
+  14d, 15d e 30d**. O valor do tratamento já vem selecionado; 5 e 15 ficam na mesma linha.
+- Quando o intervalo é personalizado, o “Dia da semana” some (não influencia a agenda) e o
+  texto explica a regra.
+- **Cadastro do tratamento**: a pergunta do intervalo subiu para antes da frequência e o
+  seletor de dia virou “Dia da toma”, exibido só quando faz diferença.
+- Corpo dos modais de injeção agora rola: em telas baixas o botão de confirmar não sai mais
+  da tela.
+
 ## [1.2.0] — 2026-12-13
 
 ### Interface

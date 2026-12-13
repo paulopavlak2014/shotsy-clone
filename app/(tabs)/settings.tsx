@@ -1248,48 +1248,14 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               />
             </View>
 
-            <Text style={styles.modalSectionTitle}>Frequência</Text>
-            <View style={styles.freqOptions}>
-              {FREQUENCY_OPTIONS.map((opt) => (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
-                  onPress={() => setForm({ ...form, frequency: opt.value })}
-                >
-                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {form.frequency === 'weekly' && (
-              <>
-                <Text style={styles.modalSectionTitle}>Dia da Semana</Text>
-                <View style={styles.dayOptions}>
-                  {WEEK_DAYS.map((day, idx) => (
-                    <TouchableOpacity
-                      key={day}
-                      style={[styles.dayOpt, form.injectionDay === idx && styles.dayOptSelected]}
-                      onPress={() => setForm({ ...form, injectionDay: idx })}
-                    >
-                      <Text style={[styles.dayOptLabel, form.injectionDay === idx && styles.dayOptLabelSelected]}>
-                        {day}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </>
-            )}
-
-            <Text style={styles.modalSectionTitle}>Intervalo entre aplicações</Text>
+            <Text style={styles.modalSectionTitle}>A cada quantos dias é a toma?</Text>
             <View style={[styles.dayOptions, { flexWrap: 'wrap' }]}>
               <TouchableOpacity
                 style={[styles.dayOpt, { minWidth: 74 }, form.intervalDays == null && styles.dayOptSelected]}
                 onPress={() => setForm({ ...form, intervalDays: null })}
               >
                 <Text style={[styles.dayOptLabel, form.intervalDays == null && styles.dayOptLabelSelected]}>
-                  Padrão
+                  Semanal
                 </Text>
               </TouchableOpacity>
               {[5, 7, 10, 14, 15, 30].map((dias) => (
@@ -1305,8 +1271,44 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               ))}
             </View>
             <Text style={styles.modalHint}>
-              "Padrão" segue a frequência: semanal a cada 7 dias, diária todos os dias.
+              {form.intervalDays && form.intervalDays !== 7
+                ? `Uma aplicação a cada ${form.intervalDays} dias, contando da data de início.`
+                : 'Semanal usa o dia da semana abaixo. Para diário, escolha "Diária" na frequência.'}
             </Text>
+
+            <Text style={styles.modalSectionTitle}>Frequência</Text>
+            <View style={styles.freqOptions}>
+              {FREQUENCY_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.value}
+                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
+                  onPress={() => setForm({ ...form, frequency: opt.value })}
+                >
+                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {form.frequency === 'weekly' && (form.intervalDays == null || form.intervalDays === 7) && (
+              <>
+                <Text style={styles.modalSectionTitle}>Dia da toma</Text>
+                <View style={styles.dayOptions}>
+                  {WEEK_DAYS.map((day, idx) => (
+                    <TouchableOpacity
+                      key={day}
+                      style={[styles.dayOpt, form.injectionDay === idx && styles.dayOptSelected]}
+                      onPress={() => setForm({ ...form, injectionDay: idx })}
+                    >
+                      <Text style={[styles.dayOptLabel, form.injectionDay === idx && styles.dayOptLabelSelected]}>
+                        {day}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
 
             <View style={styles.settingRow}>
               <View style={{ flex: 1 }}>

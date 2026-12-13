@@ -51,7 +51,20 @@ export default function InjectionsScreen() {
     frequency: 'weekly',
     injectionDay: 0,
     injectionTime: '09:00',
+    intervalDays: null as number | null,
   });
+
+  const openScheduleModal = () => {
+    setScheduleData({
+      startDate: Date.now(),
+      endDate: '',
+      frequency: activeMed?.frequency === 'daily' ? 'daily' : 'weekly',
+      injectionDay: activeMed?.injectionDay ?? 0,
+      injectionTime: activeMed?.injectionTime ?? '09:00',
+      intervalDays: activeMed?.intervalDays ?? null,
+    });
+    setShowScheduleModal(true);
+  };
 
   const pastInjections = injections.filter(i => i.status !== 'pending').sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0));
 
@@ -108,7 +121,7 @@ export default function InjectionsScreen() {
       doseUnit: activeMed.doseUnit,
       // Sem o plano de titulação a agenda nasceria toda na dose atual.
       titrationSteps: parseJson(activeMed.titrationSchedule, []),
-      intervalDays: activeMed.intervalDays,
+      intervalDays: scheduleData.intervalDays ?? activeMed.intervalDays,
       holdDose: !!activeMed.holdDose,
     });
     setShowScheduleModal(false);
@@ -156,7 +169,7 @@ export default function InjectionsScreen() {
           <Text style={styles.pageTitle}>Injeções</Text>
           <Text style={styles.pageSubtitle}>{activeMed.name} • {formatDose(activeMed.currentDose, activeMed.doseUnit)}</Text>
         </View>
-        <Button variant="outline" size="small" onPress={() => setShowScheduleModal(true)}>
+        <Button variant="outline" size="small" onPress={openScheduleModal}>
           <Ionicons name="calendar-outline" size={18} color="#16a34a" />
           <Text>Agendar</Text>
         </Button>
@@ -168,7 +181,7 @@ export default function InjectionsScreen() {
         {upcoming.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Text style={styles.emptyText}>Nenhuma injeção agendada</Text>
-            <Button variant="outline" size="small" onPress={() => setShowScheduleModal(true)}>
+            <Button variant="outline" size="small" onPress={openScheduleModal}>
               Criar agendamento
             </Button>
           </Card>
@@ -279,7 +292,7 @@ export default function InjectionsScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScrollBody} contentContainerStyle={styles.modalBody}>
               <Input
                 label="Dose"
                 value={formData.dose}
@@ -318,7 +331,7 @@ export default function InjectionsScreen() {
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => { setShowModal(false); resetForm(); }}>
@@ -344,7 +357,7 @@ export default function InjectionsScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScrollBody} contentContainerStyle={styles.modalBody}>
               <DateField
                 label="Data de início"
                 value={scheduleData.startDate}
@@ -358,6 +371,43 @@ export default function InjectionsScreen() {
                 placeholder="dd/mm/aaaa — vazio = 1 ano"
                 keyboardType="numeric"
               />
+
+              <View style={styles.modalSectionTitle}>A cada quantos dias é a toma?</View>
+              <View style={styles.intervalOptions}>
+                <TouchableOpacity
+                  style={[
+                    styles.intervalOption,
+                    { minWidth: 78 },
+                    scheduleData.intervalDays == null && styles.intervalOptionSelected,
+                  ]}
+                  onPress={() => setScheduleData({ ...scheduleData, intervalDays: null })}
+                >
+                  <Text style={[styles.intervalLabel, scheduleData.intervalDays == null && styles.intervalLabelSelected]}>
+                    Padrão
+                  </Text>
+                </TouchableOpacity>
+                {[5, 7, 10, 14, 15, 30].map((dias) => (
+                  <TouchableOpacity
+                    key={dias}
+                    style={[
+                      styles.intervalOption,
+                      scheduleData.intervalDays === dias && styles.intervalOptionSelected,
+                    ]}
+                    onPress={() => setScheduleData({ ...scheduleData, intervalDays: dias })}
+                  >
+                    <Text style={[styles.intervalLabel, scheduleData.intervalDays === dias && styles.intervalLabelSelected]}>
+                      {dias}d
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={styles.freqHint}>
+                {scheduleData.intervalDays
+                  ? `Uma aplicação a cada ${scheduleData.intervalDays} dias.`
+                  : activeMed.intervalDays
+                  ? `Padrão do tratamento: a cada ${activeMed.intervalDays} dias.`
+                  : 'Segue a frequência escolhida abaixo.'}
+              </Text>
 
               <View style={styles.modalSectionTitle}>Frequência</View>
               <View style={styles.frequencyOptions}>
@@ -379,13 +429,10 @@ export default function InjectionsScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-              {activeMed.intervalDays ? (
-                <Text style={styles.freqHint}>
-                  Intervalo do tratamento: a cada {activeMed.intervalDays} dias (definido em Ajustes).
-                </Text>
-              ) : null}
 
-              {scheduleData.frequency === 'weekly' && (
+              {scheduleData.frequency === 'weekly' &&
+                ((scheduleData.intervalDays ?? activeMed.intervalDays) == null ||
+                  (scheduleData.intervalDays ?? activeMed.intervalDays) === 7) && (
                 <View>
                   <View style={styles.modalSectionTitle}>Dia da semana</View>
                   <View style={styles.dayOptions}>
@@ -414,7 +461,7 @@ export default function InjectionsScreen() {
                 onChange={(time) => setScheduleData({ ...scheduleData, injectionTime: time })}
                 step={30}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setShowScheduleModal(false)}>
@@ -472,6 +519,7 @@ const styles = themed({
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },
+  modalScrollBody: { maxHeight: 420 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
   sitesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   siteOption: { 
@@ -495,6 +543,19 @@ const styles = themed({
   freqLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   freqLabelSelected: { color: '#16a34a' },
   freqHint: { fontSize: 12, color: '#71717a' },
+  intervalOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  intervalOption: {
+    minWidth: 46,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#e4e4e7',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  intervalOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
+  intervalLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
+  intervalLabelSelected: { color: '#16a34a' },
   dayOptions: { flexDirection: 'row', gap: 8 },
   dayOption: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
   dayOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
