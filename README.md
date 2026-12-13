@@ -67,6 +67,7 @@ nginx.conf          SPA + proxy da API + headers de segurança
 pnpm install
 pnpm dev            # Expo (web/Android)
 pnpm typecheck      # TypeScript
+pnpm lint           # ESLint (0 problemas)
 pnpm test           # testes da API + regras
 ```
 

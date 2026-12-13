@@ -47,7 +47,14 @@ Formato: problema · causa · arquivo · solução · teste · resultado.
 ## Testes
 
 - Adicionados 14 testes de API e 10 de regras; CI roda `pnpm test` antes do APK.
-- **Não** foram adicionados testes de UI/E2E nem ESLint (pendente).
+- **ESLint configurado** (`pnpm lint`, 0 problemas) e incluído no CI.
+- Pendente: testes de UI/E2E.
+
+## Visual (1.2.3)
+
+- Injeções: resumo (próximas/realizadas/aderência) e destaque de dose atrasada.
+- Efeitos: filtros Todos/Ativos/Resolvidos e “Mostrar mais” funcional.
+- Pendente: Progresso, Planejador e Rotação.
 
 ## O que **não** foi corrigido (por decisão ou escopo)
 

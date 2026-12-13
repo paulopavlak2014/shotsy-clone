@@ -13,7 +13,7 @@ Data: 2026-12-13 · Versão: 1.2.2 · Ambiente local: Windows, Node **26** (dev)
 | `pnpm build:web` (direto) | ❌ falha | bug conhecido do Expo CLI com Node 26 (`node:ffi`) |
 | `expo export --platform web` (wrapper) | ✅ exporta | usado no deploy |
 | `expo export --platform android` | ✅ exporta | bundle Hermes |
-| `pnpm lint` | ❌ indisponível | projeto **não tem** ESLint/`eslint-config-expo` configurados |
+| `pnpm lint` | ✅ **0 problemas** | ESLint 8 + `eslint-config-expo` + resolver de alias |
 | `pnpm test` local | ⚠️ depende do Node | CI (Node 22) roda a suíte completa com sucesso |
 
 > O `pnpm build:web` falhar no Node 26 é ambiente, não código: o Docker (Node 20) e o CI
@@ -24,6 +24,7 @@ Data: 2026-12-13 · Versão: 1.2.2 · Ambiente local: Windows, Node **26** (dev)
 Run da tag **v1.2.2**: ✅ **success**
 
 - Verificar tipos: ✅
+- **ESLint**: ✅
 - Testes (API + regras): ✅
 - Gerar APK (prebuild + Gradle release): ✅
 - APK anexado à Release: `app-release.apk` (75,7 MB)

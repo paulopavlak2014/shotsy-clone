@@ -76,9 +76,8 @@ Pendente:
 
 - **14** testes de contrato/segurança da API (`src/api/tests/api.test.js`).
 - **10** testes de dose/datas (`tests/unit/*.test.ts`).
-- CI executa `pnpm test` antes do APK — **verde** na v1.2.2.
-- **Não há** testes de UI/E2E, de navegação ou de responsividade; `pnpm lint` **não está
-  configurado** (sem ESLint/dependências).
+- **ESLint configurado** (`pnpm lint`, 0 problemas) e rodando no CI antes do APK — **verde** na v1.2.3.
+- **Não há** testes de UI/E2E, de navegação ou de responsividade (próxima fase).
 - Gravidade: média.
 
 ## 7) Dependências Expo/React Native
