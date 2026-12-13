@@ -301,6 +301,11 @@ export default function Dashboard() {
             <Text style={styles.actionTitle}>Novo efeito</Text>
             <Text style={styles.actionDesc}>Registrar sintoma</Text>
           </Card>
+          <Card onPress={() => router.push('/daily-log')} style={styles.actionCard}>
+            <Text style={styles.actionIcon}>📔</Text>
+            <Text style={styles.actionTitle}>Diário do dia</Text>
+            <Text style={styles.actionDesc}>Apetite, energia e humor</Text>
+          </Card>
           <Card onPress={() => router.push('/injection-sites')} style={styles.actionCard}>
             <Text style={styles.actionIcon}>🔄</Text>
             <Text style={styles.actionTitle}>Rotação de locais</Text>

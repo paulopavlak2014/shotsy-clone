@@ -118,6 +118,24 @@ export const weightEntries = sqliteTable('weight_entries', {
   createdAt: integer('created_at').default(nowExpr),
 });
 
+/**
+ * Diário diário: um registro por data (YYYY-MM-DD local).
+ * Escalas de 1 a 5 são opcionais (null = não informado).
+ */
+export const dailyLogs = sqliteTable('daily_logs', {
+  id: text('id').primaryKey(),
+  logDate: text('log_date').notNull(),
+  appetite: integer('appetite'),
+  foodNoise: integer('food_noise'),
+  energy: integer('energy'),
+  mood: integer('mood'),
+  waterMl: integer('water_ml'),
+  proteinG: integer('protein_g'),
+  notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
+});
+
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),

@@ -12,6 +12,7 @@ const MAIN = [
 ] as const;
 
 const TOOLS = [
+  { href: '/daily-log', label: 'Diário', icon: 'book-outline' },
   { href: '/dose-planner', label: 'Planejador', icon: 'calendar-outline' },
   { href: '/injection-sites', label: 'Rotação', icon: 'sync-outline' },
 ] as const;

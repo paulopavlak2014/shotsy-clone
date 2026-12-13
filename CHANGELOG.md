@@ -2,6 +2,17 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.4.0] — 2026-12-13
+
+### Diário diário
+- Nova tabela `daily_logs` (uma entrada por data, índice único) com apetite, ruído alimentar,
+  energia e humor (1–5), água (ml), proteína (g) e observações. Migração aditiva.
+- Hook `useDailyLogs` (`useDailyLog`, `useSaveDailyLog` com upsert por data, `useDeleteDailyLog`).
+- Tela `/daily-log`: registro rápido do dia, navegação por dia, salvar/excluir e
+  **histórico em calendário** com marcação dos dias registrados.
+- Atalho “Diário do dia” no Início e item “Diário” na sidebar.
+- 6 testes unitários de datas/calendário/escalas.
+
 ## [1.3.0] — 2026-12-13
 
 ### Curva estimada de nível do medicamento

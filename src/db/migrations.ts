@@ -92,6 +92,20 @@ export const migrations: string[] = [
     created_at INTEGER ${NOW_DEFAULT}
   );`,
 
+  `CREATE TABLE IF NOT EXISTS daily_logs (
+    id TEXT PRIMARY KEY,
+    log_date TEXT NOT NULL,
+    appetite INTEGER,
+    food_noise INTEGER,
+    energy INTEGER,
+    mood INTEGER,
+    water_ml INTEGER,
+    protein_g INTEGER,
+    notes TEXT,
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
+  );`,
+
   `CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -130,6 +144,8 @@ export const migrations: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_injections_status ON injections(status);`,
   `CREATE INDEX IF NOT EXISTS idx_side_effects_user_med ON side_effects(user_medication_id);`,
   `CREATE INDEX IF NOT EXISTS idx_weight_measured ON weight_entries(measured_at);`,
+  // Um diário por dia (a data é a chave lógica).
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_logs_date ON daily_logs(log_date);`,
   `CREATE INDEX IF NOT EXISTS idx_reminders_trigger ON reminders(trigger_at);`,
   `CREATE INDEX IF NOT EXISTS idx_reminders_enabled ON reminders(is_enabled);`,
 

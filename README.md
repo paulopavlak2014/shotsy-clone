@@ -19,6 +19,8 @@ usuário, não em um servidor.
 - **Efeitos colaterais**: registro por severidade, duração e resolução.
 - **Progresso**: peso, IMC, composição corporal, gráfico, curva **estimada** de nível do
   medicamento (30/90 dias, quando a meia-vida está cadastrada) e relatórios PDF/CSV.
+- **Diário**: registro por dia (apetite, ruído alimentar, energia, humor, água, proteína e
+  observações) com histórico em calendário.
 - **Planejador de doses**: titulação por semana/dia, “manter a dose”, prévia e geração da agenda.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,
