@@ -46,6 +46,8 @@ export const medications = sqliteTable('medications', {
   description: text('description'),
   /** Rastreabilidade: de onde veio a dose. Nada no catálogo é inventado. */
   labelSource: text('label_source'),
+  /** Produto sem registro sanitário (Anvisa): não entra com dose sugerida. */
+  isUnregulated: integer('is_unregulated', { mode: 'boolean' }).default(false),
   isCustom: integer('is_custom', { mode: 'boolean' }).default(false),
   createdAt: integer('created_at').default(nowExpr),
   updatedAt: integer('updated_at').default(nowExpr),

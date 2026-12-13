@@ -25,6 +25,7 @@ export const migrations: string[] = [
     icon TEXT DEFAULT '💉',
     description TEXT,
     label_source TEXT,
+    is_unregulated INTEGER DEFAULT 0,
     is_custom INTEGER DEFAULT 0,
     created_at INTEGER ${NOW_DEFAULT},
     updated_at INTEGER ${NOW_DEFAULT}
@@ -134,4 +135,5 @@ export const migrations: string[] = [
   // O runner ignora "duplicate column name", então rodar de novo é inofensivo.
   `ALTER TABLE medications ADD COLUMN description TEXT;`,
   `ALTER TABLE medications ADD COLUMN label_source TEXT;`,
+  `ALTER TABLE medications ADD COLUMN is_unregulated INTEGER DEFAULT 0;`,
 ];

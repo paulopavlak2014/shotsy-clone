@@ -5,9 +5,7 @@ type DbLike = {
   select: (...args: any[]) => any;
   insert: (...args: any[]) => any;
   update: (...args: any[]) => any;
-  /** expo-sqlite (execSync exposto como exec pelo drizzle/sql.js) */
-  exec?: (sql: string) => unknown;
-  run?: (sql: string) => unknown;
+  delete: (...args: any[]) => any;
 };
 
 /**
@@ -29,15 +27,18 @@ interface CatalogEntry {
   form: 'injection' | 'oral';
   /** weekly | daily | twice-daily */
   frequency: string;
-  defaultDose: number;
+  /** null quando não existe dose publicada (produto sem registro). */
+  defaultDose: number | null;
   doseUnit: 'mg' | 'mcg';
-  maxDose: number;
+  maxDose: number | null;
   titrationSchedule: TitrationStep[];
   injectionSites: string[];
   color: string;
   icon: string;
   description: string;
   labelSource: string;
+  /** Produto proibido/sem registro na Anvisa: sem dose sugerida. */
+  isUnregulated?: boolean;
 }
 
 /**
@@ -155,29 +156,6 @@ export const DEFAULT_MEDICATIONS: CatalogEntry[] = [
     labelSource: 'Bula FDA — Zepbound (tirzepatida), revisão 08/2026, §2.1, §2.2 e §3',
   },
   {
-    id: 'rybelsus',
-    name: 'Rybelsus',
-    brandName: 'Rybelsus',
-    activeIngredient: 'Semaglutida (oral)',
-    concentration: 'Comprimidos de 3 mg, 7 mg e 14 mg',
-    form: 'oral',
-    frequency: 'daily',
-    defaultDose: 3,
-    doseUnit: 'mg',
-    maxDose: 14,
-    titrationSchedule: [
-      { day: 1, dose: 3 },
-      { day: 31, dose: 7 },
-      { day: 61, dose: 14 },
-    ],
-    injectionSites: [],
-    color: '#0d9488',
-    icon: '💊',
-    description:
-      '1 comprimido ao dia, em jejum, somente com água (até ~120 mL). Engolir inteiro e esperar 30 minutos antes de comer, beber ou tomar outro medicamento oral. 3 mg é só início.',
-    labelSource: 'Bula FDA — Rybelsus (semaglutida oral), revisão 01/2026, §2.1, §2.2 e §3',
-  },
-  {
     id: 'wegovy-tab',
     name: 'Wegovy comprimidos',
     brandName: 'Wegovy',
@@ -252,50 +230,134 @@ export const DEFAULT_MEDICATIONS: CatalogEntry[] = [
     labelSource: 'Bula FDA — Saxenda (liraglutida), revisão 02/2026, §2.2 Tabela 1 e §3',
   },
   {
-    id: 'victoza',
-    name: 'Victoza',
-    brandName: 'Victoza',
-    activeIngredient: 'Liraglutida',
-    concentration: '18 mg/3 mL (6 mg/mL) — doses de 0,6, 1,2 e 1,8 mg',
+    id: 'lipoless',
+    name: 'Lipoless',
+    brandName: 'Lipoless',
+    activeIngredient: 'Tirzepatida',
+    concentration: 'Caneta — 10, 12,5 e 15 mg (Lipoless MD 15 mg)',
     form: 'injection',
-    frequency: 'daily',
-    defaultDose: 0.6,
+    frequency: 'weekly',
+    defaultDose: 2.5,
     doseUnit: 'mg',
-    maxDose: 1.8,
+    maxDose: 15,
     titrationSchedule: [
-      { week: 1, dose: 0.6 },
-      { week: 2, dose: 1.2 },
-      { week: 3, dose: 1.8 },
+      { week: 1, dose: 2.5 },
+      { week: 5, dose: 5 },
+      { week: 9, dose: 7.5 },
+      { week: 13, dose: 10 },
+      { week: 17, dose: 12.5 },
+      { week: 21, dose: 15 },
     ],
     injectionSites: ['abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'],
-    color: '#7c3aed',
+    color: '#0ea5e9',
     icon: '💉',
     description:
-      '1× por dia, independente das refeições. 0,6 mg por 1 semana (adaptação), depois 1,2 mg; se precisar, 1,8 mg após ≥1 semana. Máximo: 1,8 mg/dia.',
-    labelSource: 'Bula FDA — Victoza (liraglutida), revisão 10/2025, §2.1 e §3',
+      'Laboratório Éticos. 1× por semana. Mesma titulação da tirzepatida: 2,5 mg por 4 semanas, depois 5, 7,5, 10, 12,5 e 15 mg a cada ≥4 semanas.',
+    labelSource: 'Sem bula própria no Brasil — dose de referência da tirzepatida (bula Zepbound/Mounjaro)',
   },
   {
-    id: 'byetta',
-    name: 'Byetta',
-    brandName: 'Byetta',
-    activeIngredient: 'Exenatida',
-    concentration: '250 mcg/mL — caneta de 5 ou 10 mcg por dose (60 doses)',
+    id: 'tg',
+    name: 'T.G.',
+    brandName: 'T.G.',
+    activeIngredient: 'Tirzepatida',
+    concentration: 'Frasco-ampola — 10 e 15 mg (T.G. 5 = 5 mg)',
     form: 'injection',
-    // Duas aplicações por dia: o planejador automático não gera agenda para este.
-    frequency: 'twice-daily',
-    defaultDose: 5,
-    doseUnit: 'mcg',
-    maxDose: 10,
+    frequency: 'weekly',
+    defaultDose: 2.5,
+    doseUnit: 'mg',
+    maxDose: 15,
     titrationSchedule: [
-      { day: 1, dose: 5 },
-      { day: 31, dose: 10 },
+      { week: 1, dose: 2.5 },
+      { week: 5, dose: 5 },
+      { week: 9, dose: 7.5 },
+      { week: 13, dose: 10 },
+      { week: 17, dose: 12.5 },
+      { week: 21, dose: 15 },
     ],
     injectionSites: ['abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'],
-    color: '#ea580c',
+    color: '#14b8a6',
     icon: '💉',
     description:
-      '5 mcg 2× por dia, até 60 minutos antes do café e do jantar (refeições ~6 h apartadas). Após 1 mês pode subir para 10 mcg 2× por dia. Nunca aplicar depois de comer.',
-    labelSource: 'Bula FDA — Byetta (exenatida), revisão 09/2025, §2.1 e §3',
+      'Laboratórios Indufar / Landerlan. Frasco para aplicação com seringa. Titulação da tirzepatida: 2,5 → 5 → 7,5 → 10 → 12,5 → 15 mg, a cada ≥4 semanas.',
+    labelSource: 'Sem bula própria no Brasil — dose de referência da tirzepatida (bula Zepbound/Mounjaro)',
+  },
+  {
+    id: 'tirzec',
+    name: 'Tirzec',
+    brandName: 'Tirzec',
+    activeIngredient: 'Tirzepatida',
+    concentration: 'Frasco líquido e caneta (Tirzec Pen) — 15 mg',
+    form: 'injection',
+    frequency: 'weekly',
+    defaultDose: 2.5,
+    doseUnit: 'mg',
+    maxDose: 15,
+    titrationSchedule: [
+      { week: 1, dose: 2.5 },
+      { week: 5, dose: 5 },
+      { week: 9, dose: 7.5 },
+      { week: 13, dose: 10 },
+      { week: 17, dose: 12.5 },
+      { week: 21, dose: 15 },
+    ],
+    injectionSites: ['abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'],
+    color: '#8b5cf6',
+    icon: '💉',
+    description:
+      'Laboratório Quimfa. 1× por semana, com a titulação da tirzepatida (2,5 → 5 → 7,5 → 10 → 12,5 → 15 mg).',
+    labelSource: 'Sem bula própria no Brasil — dose de referência da tirzepatida (bula Zepbound/Mounjaro)',
+  },
+  {
+    id: 'gluconex',
+    name: 'Gluconex',
+    brandName: 'Gluconex',
+    activeIngredient: 'Tirzepatida',
+    concentration: 'Caixa com frascos-ampola ou seringas dosadas',
+    form: 'injection',
+    frequency: 'weekly',
+    defaultDose: 2.5,
+    doseUnit: 'mg',
+    maxDose: 15,
+    titrationSchedule: [
+      { week: 1, dose: 2.5 },
+      { week: 5, dose: 5 },
+      { week: 9, dose: 7.5 },
+      { week: 13, dose: 10 },
+      { week: 17, dose: 12.5 },
+      { week: 21, dose: 15 },
+    ],
+    injectionSites: ['abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'],
+    color: '#f59e0b',
+    icon: '💉',
+    description:
+      'Laboratório Lasca (grupo Vicente Scavone). Em frasco/seringa, a dose é medida na hora — confira sempre com quem prescreveu. Titulação da tirzepatida até 15 mg.',
+    labelSource: 'Sem bula própria no Brasil — dose de referência da tirzepatida (bula Zepbound/Mounjaro)',
+  },
+  {
+    id: 'tirzedral',
+    name: 'Tirzedral',
+    brandName: 'Tirzedral',
+    activeIngredient: 'Tirzepatida',
+    concentration: 'Caneta / frasco — 15 mg',
+    form: 'injection',
+    frequency: 'weekly',
+    defaultDose: 2.5,
+    doseUnit: 'mg',
+    maxDose: 15,
+    titrationSchedule: [
+      { week: 1, dose: 2.5 },
+      { week: 5, dose: 5 },
+      { week: 9, dose: 7.5 },
+      { week: 13, dose: 10 },
+      { week: 17, dose: 12.5 },
+      { week: 21, dose: 15 },
+    ],
+    injectionSites: ['abdomen_left', 'abdomen_right', 'thigh_left', 'thigh_right', 'arm_left', 'arm_right'],
+    color: '#ef4444',
+    icon: '💉',
+    description:
+      'Laboratórios Catedral. 1× por semana, seguindo a titulação da tirzepatida (2,5 mg de início, até 15 mg).',
+    labelSource: 'Sem bula própria no Brasil — dose de referência da tirzepatida (bula Zepbound/Mounjaro)',
   },
 ];
 
@@ -318,6 +380,7 @@ export function seedDefaultMedications(db: DbLike) {
       icon: med.icon,
       description: med.description,
       labelSource: med.labelSource,
+      isUnregulated: !!med.isUnregulated,
       isCustom: false,
       updatedAt: Date.now(),
     };
@@ -337,23 +400,36 @@ export function seedDefaultMedications(db: DbLike) {
     }
   }
 
-  // Entradas de versões antigas que não estão mais no catálogo (ex.: itens
-  // manipulados criados por outra versão do app) passam a ser tratadas como
-  // personalizadas — assim a UI não as apresenta como "Padrão".
+  // Medicamentos que saíram do catálogo (ex.: Rybelsus, Victoza, Byetta em
+  // versões antigas): se ninguém usa, apaga; se um tratamento depende dele,
+  // mantém como personalizado para não quebrar o histórico do usuário.
   try {
-    db.update(schema.medications)
-      .set({ isCustom: true })
+    const catalogIds = DEFAULT_MEDICATIONS.map((m) => m.id);
+    const orfaos = db
+      .select({ id: schema.medications.id })
+      .from(schema.medications)
       .where(
         and(
           eq(schema.medications.isCustom, false),
-          notInArray(
-            schema.medications.id,
-            DEFAULT_MEDICATIONS.map((m) => m.id)
-          )
+          notInArray(schema.medications.id, catalogIds)
         )
       )
-      .run();
+      .all();
+
+    for (const { id } of orfaos) {
+      const emUso = db
+        .select({ id: schema.userMedications.id })
+        .from(schema.userMedications)
+        .where(eq(schema.userMedications.medicationId, id))
+        .get();
+
+      if (emUso) {
+        db.update(schema.medications).set({ isCustom: true }).where(eq(schema.medications.id, id)).run();
+      } else {
+        db.delete(schema.medications).where(eq(schema.medications.id, id)).run();
+      }
+    }
   } catch (error) {
-    console.warn('Não foi possível migrar medicamentos legados:', error);
+    console.warn('Não foi possível limpar medicamentos fora do catálogo:', error);
   }
 }
