@@ -59,17 +59,17 @@ export function ScreenHeader({ title, subtitle, showBack = true, onBack, action,
 }
 
 const styles = themed({
-  container: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  container: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 4 },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  texts: { flex: 1, gap: 2 },
+  texts: { flex: 1, gap: 3 },
   action: { marginLeft: 'auto' },
-  title: { fontSize: 24, fontWeight: '700' },
-  subtitle: { fontSize: 13 },
+  title: { fontSize: 25, fontWeight: '700', letterSpacing: -0.4 },
+  subtitle: { fontSize: 13, lineHeight: 18 },
 });

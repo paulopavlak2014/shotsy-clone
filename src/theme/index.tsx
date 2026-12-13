@@ -138,9 +138,14 @@ const LIGHT_TO_DARK: Record<string, string> = (() => {
   }
   // Aliases comuns escritos à mão nas telas.
   map['#fff'] = dark.surface;
+  map['#ffffff'] = dark.text; // texto branco sobre botão colorido
   map['#15803d'] = dark.primary;
   map['#27272a'] = dark.textSecondary;
   map['#6b7280'] = dark.textMuted;
+  map['#8b8b93'] = dark.textMuted;
+  map['#9a3412'] = dark.warningDark;
+  map['#7c2d12'] = dark.warningDark;
+  map['#b91c1c'] = dark.dangerDark;
   map['#0d9488'] = '#2dd4bf';
   map['#db2777'] = '#f472b6';
   map['#65a30d'] = '#a3e635';

@@ -28,16 +28,16 @@ interface VariantStyle {
 }
 
 const variantStyles: Record<Variant, VariantStyle> = {
-  primary: { backgroundColor: '#16a34a', borderColor: '#16a34a', textColor: '#fff', ripple: '#ffffff33' },
+  primary: { backgroundColor: '#15803d', borderColor: '#15803d', textColor: '#fff', ripple: '#ffffff33' },
   outline: { backgroundColor: 'transparent', borderColor: '#16a34a', textColor: '#16a34a', ripple: '#16a34a22' },
   destructive: { backgroundColor: '#ef4444', borderColor: '#ef4444', textColor: '#fff', ripple: '#ffffff33' },
   ghost: { backgroundColor: 'transparent', borderColor: 'transparent', textColor: '#16a34a', ripple: '#16a34a22' },
 };
 
 const sizeStyles: Record<Size, { paddingVertical: number; paddingHorizontal: number; fontSize: number; borderRadius: number; gap: number }> = {
-  small: { paddingVertical: 8, paddingHorizontal: 16, fontSize: 13, borderRadius: 8, gap: 6 },
-  medium: { paddingVertical: 12, paddingHorizontal: 20, fontSize: 15, borderRadius: 10, gap: 8 },
-  large: { paddingVertical: 16, paddingHorizontal: 24, fontSize: 17, borderRadius: 12, gap: 10 },
+  small: { paddingVertical: 8, paddingHorizontal: 14, fontSize: 13, borderRadius: 10, gap: 6 },
+  medium: { paddingVertical: 12, paddingHorizontal: 18, fontSize: 15, borderRadius: 12, gap: 8 },
+  large: { paddingVertical: 15, paddingHorizontal: 22, fontSize: 16, borderRadius: 14, gap: 10 },
 };
 
 /**
@@ -118,9 +118,14 @@ const styles = themed({
     justifyContent: 'center',
     borderWidth: 1,
     overflow: 'hidden',
+    // micro-elevação: o botão parece "apoiado" sobre o cartão
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
   },
   fullWidth: { width: '100%' },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.85 },
-  text: { fontWeight: '600', textAlign: 'center' },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
+  text: { fontWeight: '600', textAlign: 'center', letterSpacing: 0.1 },
 });
