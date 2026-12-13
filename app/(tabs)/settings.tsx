@@ -30,15 +30,15 @@ import {
   useDeleteMedication,
   useSettings,
   useUpdateSetting,
-  useResetSettings,
+  useResetApp,
   useWeightEntries,
   useInjections,
   useSideEffects,
   UserMedicationWithInfo,
 } from '@/hooks';
-import { resetDatabase } from '@/db';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { themed, useTheme } from '@/theme';
 
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal', icon: '📅' },
@@ -105,6 +105,7 @@ const emptyCatalogForm = (): CatalogForm => ({
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { scheme, setScheme, isDark } = useTheme();
   const { data: activeMed } = useActiveMedication();
   const { data: userMeds = [] } = useUserMedications();
   const { data: allMeds = [] } = useMedications();
@@ -112,7 +113,7 @@ export default function SettingsScreen() {
   const { data: weightEntries = [] } = useWeightEntries();
 
   const updateSetting = useUpdateSetting();
-  const resetSettings = useResetSettings();
+  const resetApp = useResetApp();
   const createUserMed = useCreateUserMedication();
   const updateUserMed = useUpdateUserMedication();
   const deleteUserMed = useDeleteUserMedication();
@@ -475,8 +476,7 @@ export default function SettingsScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await resetDatabase();
-            await resetSettings.mutateAsync();
+            await resetApp.mutateAsync();
             Alert.alert('Concluído', 'Todos os dados foram apagados.');
           } catch {
             Alert.alert('Erro', 'Não foi possível resetar o app.');
@@ -572,8 +572,8 @@ export default function SettingsScreen() {
                 </Text>
               </View>
               <View style={styles.medActions}>
-                <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} />
-                <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} />
+                <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} label={`Editar ${med.name}`} />
+                <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} label={`Excluir ${med.name}`} />
               </View>
             </View>
           ))}
@@ -680,10 +680,10 @@ export default function SettingsScreen() {
               {(['system', 'light', 'dark'] as const).map((theme) => (
                 <TouchableOpacity
                   key={theme}
-                  style={[styles.themeOption, settings?.theme === theme && styles.themeOptionSelected]}
-                  onPress={() => updateSetting.mutate({ key: 'theme', value: theme })}
+                  style={[styles.themeOption, scheme === theme && styles.themeOptionSelected]}
+                  onPress={() => setScheme(theme)}
                 >
-                  <Text style={[styles.themeLabel, settings?.theme === theme && styles.themeLabelSelected]}>
+                  <Text style={[styles.themeLabel, scheme === theme && styles.themeLabelSelected]}>
                     {theme === 'system' ? 'Sistema' : theme === 'light' ? 'Claro' : 'Escuro'}
                   </Text>
                 </TouchableOpacity>
@@ -862,10 +862,16 @@ export default function SettingsScreen() {
 // Componentes auxiliares
 // ---------------------------------------------------------------------------
 
-function IconButton({ icon, color, onPress }: { icon: any; color: string; onPress: () => void }) {
+function IconButton({ icon, color, onPress, label }: { icon: any; color: string; onPress: () => void; label?: string }) {
   return (
-    <TouchableOpacity style={styles.iconButton} onPress={onPress} hitSlop={8}>
-      <Ionicons name={icon} size={18} color={color} />
+    <TouchableOpacity
+      style={styles.iconButton}
+      onPress={onPress}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={label ?? icon}
+    >
+      <Ionicons name={icon} size={20} color={color} />
     </TouchableOpacity>
   );
 }
@@ -905,8 +911,8 @@ function TreatmentCard({
           <Text style={styles.medDetail}>Iniciado em {formatDate(med.startDate)}</Text>
         </View>
         <View style={styles.medActions}>
-          <IconButton icon="create-outline" color="#3b82f6" onPress={onEdit} />
-          <IconButton icon="trash-outline" color="#ef4444" onPress={onDelete} />
+          <IconButton icon="create-outline" color="#3b82f6" onPress={onEdit} label="Editar tratamento" />
+          <IconButton icon="trash-outline" color="#ef4444" onPress={onDelete} label="Excluir tratamento" />
         </View>
       </View>
 
@@ -1210,7 +1216,7 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 22 },
 
@@ -1228,9 +1234,9 @@ const styles = StyleSheet.create({
   medDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
   medActions: { flexDirection: 'row', gap: 6 },
   iconButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
+    width: 42,
+    height: 42,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#e4e4e7',
     alignItems: 'center',

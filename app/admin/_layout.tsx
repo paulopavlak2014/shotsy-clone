@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { useLocalSearchParams, usePathname, Redirect, Slot } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { themed } from '@/theme';
 
 /**
  * Layout do painel administrativo.
@@ -77,6 +78,6 @@ export default function AdminLayout() {
   return <Slot />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

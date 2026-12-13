@@ -1,4 +1,5 @@
 import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { themed } from '@/theme';
 
 interface CardProps {
   children: React.ReactNode;
@@ -98,7 +99,7 @@ export function ChartCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,

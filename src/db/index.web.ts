@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema';
 import { migrations } from './migrations';
 import { seedDefaultMedications } from './seed';
+import { defaultSettingsRows } from './defaults';
 
 const SQLJS_VERSION = '1.13.0';
 const SQLJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}`;
@@ -286,7 +287,7 @@ export function runMigrations() {
   saveToLocalStorage();
 }
 
-/** Apaga todos os dados do usuário (usado pelo botão "Resetar App"). */
+/** Apaga todos os dados do usuário e recria o catálogo/configurações padrão. */
 export function resetDatabase(): Promise<void> {
   if (!sqliteDb) {
     return Promise.reject(new Error('[web] resetDatabase chamado antes do initDatabase()'));
@@ -306,6 +307,11 @@ export function resetDatabase(): Promise<void> {
     ]) {
       sqliteDb.exec(`DELETE FROM ${table};`);
     }
+    const stmt = sqliteDb.prepare('INSERT INTO settings (key, value, type, updated_at) VALUES (?, ?, ?, ?)');
+    for (const row of defaultSettingsRows()) {
+      stmt.run([row.key, row.value, row.type, Date.now()]);
+    }
+    stmt.free();
     sqliteDb.exec('COMMIT');
   } catch (error) {
     try {

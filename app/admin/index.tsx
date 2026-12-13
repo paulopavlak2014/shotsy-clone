@@ -3,8 +3,11 @@ import { View, Text, TextInput, ActivityIndicator, StyleSheet, ScrollView, Keybo
 import { Button } from '@/components/ui';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { themed, useTheme } from '@/theme';
 
 export default function AdminLogin() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const params = useLocalSearchParams();
   const [password, setPassword] = useState('');
@@ -139,7 +142,7 @@ export default function AdminLogin() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   container: { flex: 1, backgroundColor: '#fafafa', justifyContent: 'center', padding: 24 },
   scrollContent: { flexGrow: 1, justifyContent: 'center' },
   logoContainer: { alignItems: 'center', marginBottom: 32 },

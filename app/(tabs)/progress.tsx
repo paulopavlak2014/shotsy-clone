@@ -7,8 +7,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge } from '@/components/ui';
 import { formatDate, formatNumber } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 export default function ProgressScreen() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const { data: entries = [] } = useWeightEntries();
   const { data: latestWeight } = useLatestWeight();
@@ -340,7 +343,7 @@ export default function ProgressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

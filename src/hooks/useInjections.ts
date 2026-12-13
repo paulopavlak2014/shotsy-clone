@@ -53,6 +53,17 @@ export function useNextInjection(userMedicationId?: string) {
   });
 }
 
+export function useInjection(id?: string) {
+  return useQuery({
+    queryKey: ['injections', 'detail', id],
+    queryFn: async () => {
+      if (!id) return null;
+      return db.select().from(injections).where(eq(injections.id, id)).get() || null;
+    },
+    enabled: !!id,
+  });
+}
+
 export function useInjectionStats(userMedicationId?: string) {
   return useQuery({
     queryKey: ['injections', 'stats', userMedicationId],

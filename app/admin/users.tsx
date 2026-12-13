@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader } from '@/components/ui';
 import { formatDate } from '@/utils/format';
+import { themed, useTheme } from '@/theme';
 
 interface User {
   id: string;
@@ -15,6 +16,8 @@ interface User {
 }
 
 export default function AdminUsers() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -54,10 +57,10 @@ export default function AdminUsers() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Usuários</Text>
-        <Text style={styles.pageSubtitle}>{total} usuários cadastrados</Text>
-      </View>
+      <ScreenHeader
+        title={<>Usuários</>}
+        subtitle={<>{total} usuários cadastrados</>}
+      />
 
       <Card style={styles.searchCard}>
         <Input
@@ -135,7 +138,7 @@ export default function AdminUsers() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
   loadingText: { marginTop: 16, color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },

@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/expo-sqlite';
 import * as schema from './schema';
 import { migrations } from './migrations';
 import { seedDefaultMedications } from './seed';
+import { defaultSettingsRows } from './defaults';
 
 /**
  * Camada de acesso ao banco (SQLite nativo via expo-sqlite/next).
@@ -29,7 +30,7 @@ export async function initDatabase(): Promise<void> {
   runMigrations();
 }
 
-/** Apaga todos os dados do usuário (usado pelo botão "Resetar App"). */
+/** Apaga todos os dados do usuário e recria o catálogo/configurações padrão. */
 export async function resetDatabase(): Promise<void> {
   sqlite.execSync('PRAGMA foreign_keys = OFF;');
   sqlite.execSync('BEGIN');
@@ -46,6 +47,15 @@ export async function resetDatabase(): Promise<void> {
     ]) {
       sqlite.execSync(`DELETE FROM ${table};`);
     }
+    for (const row of defaultSettingsRows()) {
+      sqlite.runSync(
+        'INSERT INTO settings (key, value, type, updated_at) VALUES (?, ?, ?, ?)',
+        row.key,
+        row.value,
+        row.type,
+        Date.now()
+      );
+    }
     sqlite.execSync('COMMIT');
   } catch (error) {
     sqlite.execSync('ROLLBACK');
@@ -53,4 +63,5 @@ export async function resetDatabase(): Promise<void> {
   } finally {
     sqlite.execSync('PRAGMA foreign_keys = ON;');
   }
+  seedDefaultMedications(db as any);
 }

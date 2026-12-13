@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, StatCard, ChartCard } from '@/components/ui';
+import { Card, StatCard, ChartCard, ScreenHeader } from '@/components/ui';
 import { formatNumber, formatDate } from '@/utils/format';
+import { themed, useTheme } from '@/theme';
 
 interface Stats {
   users: { total: number; new_this_week: number };
@@ -13,6 +14,8 @@ interface Stats {
 }
 
 export default function AdminDashboard() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,10 +59,10 @@ export default function AdminDashboard() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#16a34a']} />}
       contentContainerStyle={styles.content}
     >
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Dashboard</Text>
-        <Text style={styles.pageSubtitle}>Visão geral do sistema</Text>
-      </View>
+      <ScreenHeader
+        title={<>Dashboard</>}
+        subtitle={<>Visão geral do sistema</>}
+      />
 
       <View style={styles.grid}>
         <StatCard
@@ -174,7 +177,7 @@ function formatUptime(seconds: number) {
   return `${d}d ${h}h ${m}m`;
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
   loadingText: { marginTop: 16, color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },

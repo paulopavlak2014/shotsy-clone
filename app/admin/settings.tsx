@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Switch } from 'react-native';
-import { Card, Button, Input } from '@/components/ui';
+import { Card, Button, Input, ScreenHeader } from '@/components/ui';
+import { themed, useTheme } from '@/theme';
 
 interface Settings {
   general: { siteName: string; adminEmail: string; maintenanceMode: boolean; registrationEnabled: boolean };
@@ -17,6 +18,8 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 export default function AdminSettings() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [activeTab, setActiveTab] = useState<'general' | 'api' | 'security' | 'notifications'>('general');
   const [saving, setSaving] = useState(false);
@@ -187,10 +190,10 @@ export default function AdminSettings() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Configurações</Text>
-        <Text style={styles.pageSubtitle}>Gerencie configurações do sistema</Text>
-      </View>
+      <ScreenHeader
+        title={<>Configurações</>}
+        subtitle={<>Gerencie configurações do sistema</>}
+      />
 
       <View style={styles.tabs}>
         {tabs.map(tab => (
@@ -239,7 +242,7 @@ export default function AdminSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40 },
   header: { marginBottom: 24 },

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { Card, Button, Switch } from '@/components/ui';
+import { Card, Button, Switch, ScreenHeader } from '@/components/ui';
 import { formatDate } from '@/utils/format';
+import { themed, useTheme } from '@/theme';
 
 interface ExportJob {
   id: string;
@@ -22,6 +23,8 @@ const MOCK_EXPORTS: ExportJob[] = [
 ];
 
 export default function AdminExports() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const [exports, setExports] = useState<ExportJob[]>(MOCK_EXPORTS);
   const [creating, setCreating] = useState(false);
   const [newExport, setNewExport] = useState<{ type: ExportJob['type']; format: ExportJob['format'] }>({ type: 'full', format: 'json' });
@@ -76,10 +79,10 @@ export default function AdminExports() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Exportar Dados</Text>
-        <Text style={styles.pageSubtitle}>Gere relatórios e backups dos dados do sistema</Text>
-      </View>
+      <ScreenHeader
+        title={<>Exportar Dados</>}
+        subtitle={<>Gere relatórios e backups dos dados do sistema</>}
+      />
 
       <Card style={styles.createCard}>
         <Text style={styles.cardTitle}>Nova Exportação</Text>
@@ -169,7 +172,7 @@ export default function AdminExports() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40 },
   header: { marginBottom: 24 },

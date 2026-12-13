@@ -1,24 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { db } from '@/db';
+import { db, resetDatabase } from '@/db';
 import { settings, eq } from '@/db/schema';
-
-const DEFAULT_SETTINGS = {
-  injectionReminderEnabled: true,
-  injectionReminderTime: '09:00',
-  injectionReminderBefore: 30, // minutes before
-  doseChangeReminderEnabled: true,
-  refillReminderEnabled: true,
-  refillReminderDays: 7,
-  weightReminderEnabled: false,
-  weightReminderFrequency: 'weekly',
-  theme: 'system', // 'light' | 'dark' | 'system'
-  language: 'pt-BR',
-  units: 'metric', // 'metric' | 'imperial'
-  dataExportFormat: 'json',
-  biometricAuth: false,
-  backupEnabled: false,
-  backupFrequency: 'daily',
-};
+import { DEFAULT_SETTINGS, inferSettingType, serializeSetting } from '@/db/defaults';
 
 export function useSettings() {
   return useQuery({
@@ -87,6 +70,23 @@ export function useUpdateSetting() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['settings', variables.key] });
       queryClient.invalidateQueries({ queryKey: ['settings'] });
+    },
+  });
+}
+
+/**
+ * Zera o app: apaga o banco, recria catálogo/configurações padrão e limpa
+ * todo o cache de consultas — sem isso as telas continuariam mostrando os
+ * dados antigos depois do reset.
+ */
+export function useResetApp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await resetDatabase();
+    },
+    onSuccess: () => {
+      queryClient.clear();
     },
   });
 }

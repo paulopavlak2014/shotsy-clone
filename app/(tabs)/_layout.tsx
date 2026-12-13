@@ -1,22 +1,23 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useColorScheme } from 'react-native';
+import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
-  const colorScheme = useColorScheme();
+  const { isDark, colors } = useTheme();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colorScheme === 'dark' ? '#4ade80' : '#16a34a',
-        tabBarInactiveTintColor: colorScheme === 'dark' ? '#71717a' : '#71717a',
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: colorScheme === 'dark' ? '#18181b' : '#fff',
-          borderTopWidth: 0,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
           elevation: 8,
-          shadowColor: '#000',
+          shadowColor: colors.shadow,
           shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.1,
+          shadowOpacity: isDark ? 0.5 : 0.1,
           shadowRadius: 8,
         },
         headerShown: false,

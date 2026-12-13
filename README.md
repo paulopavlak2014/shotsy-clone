@@ -270,6 +270,18 @@ Em **Ajustes** é possível cadastrar, editar e excluir medicamentos por complet
 | Planejador criava injeções com dose `0` | dose nunca era preenchida | dose/unidade herdadas do tratamento |
 | 136 erros de tipo | — | `tsc --noEmit` limpo |
 
+### Segunda rodada (relatada após o primeiro APK)
+
+| Problema | Causa | Correção |
+| --- | --- | --- |
+| **Excluir não funcionava** em Efeitos Colaterais | `onPress: () => { /* delete mutation */ }` — corpo vazio | criado `useDeleteSideEffect` e ligado ao botão |
+| **Excluir não funcionava** no Planejador de Doses | botão sem `onPress` no item "Excluir" | ligado a `useDeleteInjection` |
+| Excluir na tela da injeção não sumia da lista | usava `db.delete` direto, sem invalidar consultas | passa a usar `useDeleteInjection` + volta para a lista |
+| **Tema claro/escuro não fazia nada** | a opção era salva no banco, mas nenhuma tela lia | sistema de tema real (`src/theme`) com paletas e `themed()` |
+| **Faltava botão voltar** em Planejador de Doses, Rotação de Locais e nas 5 telas do admin | cabeçalhos sem navegação | novo componente `ScreenHeader` com botão voltar |
+| Tela da injeção "voltava sozinha" | no primeiro render a lista ainda estava vazia e caía no `else` que chamava `router.back()` | busca direta por id (`useInjection`) com estado de carregamento |
+| **Resetar App** não surtia efeito | o banco era limpo, mas o cache do React Query continuava com os dados | `useResetApp()` limpa o cache e recria catálogo + configurações |
+
 ## 🧪 Testes
 
 ```bash

@@ -9,6 +9,7 @@ import {
   KeyboardTypeOptions,
   TextInputProps,
 } from 'react-native';
+import { themed } from '@/theme';
 
 type AutoCapitalize = TextInputProps['autoCapitalize'];
 
@@ -104,7 +105,7 @@ export function Input({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   container: { gap: 6 },
   label: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   asterisk: { color: '#ef4444' },

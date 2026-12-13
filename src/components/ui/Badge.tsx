@@ -1,4 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
+import { themed } from '@/theme';
 
 type Variant = 'default' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -48,7 +49,7 @@ export function Badge({ children, variant = 'default', size = 'medium', dot = fa
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   text: {},
   textWithDot: { marginLeft: 2 },

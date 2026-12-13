@@ -1,4 +1,5 @@
 import { Pressable, Text, StyleSheet, ActivityIndicator, StyleProp, ViewStyle, TextStyle } from 'react-native';
+import { themed } from '@/theme';
 
 type Variant = 'primary' | 'outline' | 'destructive' | 'ghost';
 type Size = 'small' | 'medium' | 'large';
@@ -110,7 +111,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   button: {
     flexDirection: 'row',
     alignItems: 'center',

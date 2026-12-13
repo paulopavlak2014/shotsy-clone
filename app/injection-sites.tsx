@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Badge } from '@/components/ui';
+import { Card, Button, Badge, ScreenHeader } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { useActiveMedication, useInjections } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
   { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍', position: { x: 30, y: 35 }, area: 'abdomen' },
@@ -24,6 +25,8 @@ const AREA_COLORS: Record<string, string> = {
 };
 
 export default function InjectionSitesScreen() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
@@ -71,12 +74,10 @@ export default function InjectionSitesScreen() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.pageTitle}>Rotação de Locais</Text>
-          <Text style={styles.pageSubtitle}>{activeMed.name} • Visualize e planeje seus locais</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Rotação de Locais"
+        subtitle={`${activeMed.name} • Visualize e planeje seus locais`}
+      />
 
       {/* Recomendação */}
       <Card style={styles.recommendCard}>
@@ -324,7 +325,7 @@ export default function InjectionSitesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },

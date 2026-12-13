@@ -99,6 +99,19 @@ export function useUpdateSideEffect() {
   });
 }
 
+export function useDeleteSideEffect() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      return db.delete(sideEffects).where(eq(sideEffects.id, id)).run();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sideEffects'] });
+      queryClient.invalidateQueries({ queryKey: ['injections'] });
+    },
+  });
+}
+
 export function useResolveSideEffect() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -6,7 +6,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
+import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 const SEVERITY_COLORS = {
   mild: { bg: '#dcfce7', text: '#166534', label: 'Leve' },
@@ -15,6 +16,8 @@ const SEVERITY_COLORS = {
 };
 
 export default function SideEffectsScreen() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
@@ -22,6 +25,7 @@ export default function SideEffectsScreen() {
   const { data: commonEffects } = useCommonSideEffects();
   const createSE = useCreateSideEffect();
   const updateSE = useUpdateSideEffect();
+  const deleteSE = useDeleteSideEffect();
   const resolveSE = useResolveSideEffect();
 
   const [showModal, setShowModal] = useState(false);
@@ -71,7 +75,7 @@ export default function SideEffectsScreen() {
   const handleDelete = (se: typeof sideEffects[0]) => {
     Alert.alert('Excluir', `Excluir "${se.name}" permanentemente?`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', onPress: () => { /* delete mutation */ }, style: 'destructive' },
+      { text: 'Excluir', onPress: () => deleteSE.mutate(se.id), style: 'destructive' },
     ]);
   };
 
@@ -273,7 +277,7 @@ export default function SideEffectsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },

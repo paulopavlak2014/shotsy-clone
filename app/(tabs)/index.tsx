@@ -7,8 +7,11 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, StatCard, Button } from '@/components/ui';
 import { formatDate, formatNumber } from '@/utils/format';
 import { useActiveMedication, useNextInjection, useInjectionStats, useLatestWeight, useWeightStats, useActiveSideEffects } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 export default function Dashboard() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   
@@ -218,7 +221,7 @@ export default function Dashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
   loadingText: { color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },

@@ -1,4 +1,5 @@
 import { Switch as RNSwitch, StyleSheet } from 'react-native';
+import { themed } from '@/theme';
 
 interface SwitchProps {
   value: boolean;
@@ -29,4 +30,4 @@ export function Switch({
   );
 }
 
-const styles = StyleSheet.create({});
+const styles = themed({});

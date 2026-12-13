@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
-import { Button, Card, ChartCard } from '@/components/ui';
+import { Button, Card, ChartCard, ScreenHeader } from '@/components/ui';
 import { formatNumber } from '@/utils/format';
+import { themed, useTheme } from '@/theme';
 
 interface AnalyticsData {
   overview: { date: string; users: number; injections: number; side_effects: number }[];
@@ -12,6 +13,8 @@ interface AnalyticsData {
 }
 
 export default function AdminAnalytics() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<'7d' | '30d' | '90d'>('30d');
@@ -77,10 +80,10 @@ export default function AdminAnalytics() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Analytics</Text>
-        <Text style={styles.pageSubtitle}>Métricas detalhadas de uso</Text>
-      </View>
+      <ScreenHeader
+        title={<>Analytics</>}
+        subtitle={<>Métricas detalhadas de uso</>}
+      />
 
       <View style={styles.periodPicker}>
         <Text style={styles.periodLabel}>Período:</Text>
@@ -185,7 +188,7 @@ export default function AdminAnalytics() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
   loadingText: { marginTop: 16, color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#fafafa' },

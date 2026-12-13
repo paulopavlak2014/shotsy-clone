@@ -6,9 +6,8 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect, useUpdateInjection, useAdministerInjection, useSkipInjection } from '@/hooks';
-import { db } from '@/db';
-import { injections, eq } from '@/db/schema';
+import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useUpdateInjection, useAdministerInjection, useSkipInjection, useDeleteInjection } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
   { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍' },
@@ -27,6 +26,8 @@ const STATUS_CONFIG = {
 };
 
 export default function InjectionDetailScreen() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const params = useLocalSearchParams();
   const injectionId = params.id as string;
@@ -37,6 +38,7 @@ export default function InjectionDetailScreen() {
   const updateInjection = useUpdateInjection();
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
+  const deleteInjection = useDeleteInjection();
   const createSE = useCreateSideEffect();
 
   const [injection, setInjection] = useState<typeof injectionsList[0] | null>(null);
@@ -54,24 +56,30 @@ export default function InjectionDetailScreen() {
     notes: '',
   });
 
+  // Busca direta por id: a lista por medicamento pode estar vazia no primeiro
+  // render (ou a injeção pertencer a outro tratamento) e isso mandava voltar.
+  const { data: found, isLoading: isLoadingInjection } = useInjection(injectionId);
+
   useEffect(() => {
-    const inj = injectionsList.find(i => i.id === injectionId);
-    if (inj) {
-      setInjection(inj);
-      if (inj.status === 'pending') {
+    if (isLoadingInjection) return;
+    if (found) {
+      setInjection(found);
+      if (found.status === 'pending') {
         setFormData({
-          dose: String(inj.dose),
-          site: inj.site || '',
-          notes: inj.notes || '',
+          dose: String(found.dose),
+          site: found.site || '',
+          notes: found.notes || '',
           administeredAt: Date.now(),
         });
       }
     } else {
-      router.back();
+      Alert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
+        { text: 'OK', onPress: () => router.replace('/injections') },
+      ]);
     }
-  }, [injectionId, injectionsList]);
+  }, [injectionId, found, isLoadingInjection]);
 
-  if (!injection) {
+  if (isLoadingInjection || !injection) {
     return (
       <View style={styles.loading}>
         <Text style={styles.loadingText}>Carregando...</Text>
@@ -106,8 +114,8 @@ export default function InjectionDetailScreen() {
     Alert.alert('Excluir', 'Remover esta injeção permanentemente?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: async () => {
-        await db.delete(injections).where(eq(injections.id, injection.id)).run();
-        router.back();
+        await deleteInjection.mutateAsync(injection.id);
+        router.replace('/injections');
       }, style: 'destructive' },
     ]);
   };
@@ -451,7 +459,7 @@ export default function InjectionDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },

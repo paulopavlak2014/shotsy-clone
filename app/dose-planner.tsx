@@ -4,17 +4,21 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection } from '@/hooks';
+import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection } from '@/hooks';
+import { themed, useTheme } from '@/theme';
 
 export default function DosePlannerScreen() {
+  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
   const { data: userMeds = [] } = useUserMedications();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const generateSchedule = useGenerateInjectionSchedule();
   const createInjection = useCreateInjection();
+  const deleteInjection = useDeleteInjection();
 
   const [selectedMed, setSelectedMed] = useState<typeof userMeds[0] | null>(activeMed || userMeds[0] || null);
   const [showModal, setShowModal] = useState(false);
@@ -122,10 +126,10 @@ export default function DosePlannerScreen() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.pageTitle}>Planejador de Doses</Text>
-        <Text style={styles.pageSubtitle}>Crie agendamentos automáticos de injeções</Text>
-      </View>
+      <ScreenHeader
+        title="Planejador de Doses"
+        subtitle="Crie agendamentos automáticos de injeções"
+      />
 
       {/* Medicamento Selector */}
       <Card style={styles.medSelector}>
@@ -327,7 +331,7 @@ export default function DosePlannerScreen() {
                       </Button>
                       <Button variant="destructive" size="small" onPress={() => Alert.alert('Excluir', 'Remover esta injeção agendada?', [
                         { text: 'Cancelar', style: 'cancel' },
-                        { text: 'Excluir', style: 'destructive' },
+                        { text: 'Excluir', style: 'destructive', onPress: () => deleteInjection.mutate(inj.id) },
                       ])}>
                         <Ionicons name="trash-outline" size={16} color="#fff" />
                       </Button>
@@ -342,7 +346,7 @@ export default function DosePlannerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed({
   scroll: { flex: 1, backgroundColor: '#fafafa' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
