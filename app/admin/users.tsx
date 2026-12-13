@@ -111,15 +111,12 @@ export default function AdminUsers() {
                 </View>
               </View>
               <View style={styles.userActions}>
-                <Button variant="outline" size="small" onPress={() => AppAlert.alert('Ação', `Editar usuário ${user.id}`)}>
-                  Editar
-                </Button>
-                <Button variant="outline" size="small" onPress={() => AppAlert.alert('Ação', `Ver detalhes de ${user.id}`)}>
+                <Button
+                  variant="outline"
+                  size="small"
+                  onPress={() => AppAlert.alert('Detalhes', `Usuário ${user.id}`)}
+                >
                   Detalhes
-                </Button>
-                <Button variant={user.status === 'banned' ? 'outline' : 'destructive'} size="small"
-                  onPress={() => AppAlert.alert('Confirmar', user.status === 'banned' ? 'Desbanir?' : 'Banir usuário?')}>
-                  {user.status === 'banned' ? 'Desbanir' : 'Banir'}
                 </Button>
               </View>
             </Card>

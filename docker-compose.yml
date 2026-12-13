@@ -5,17 +5,25 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-1.1.0}
     container_name: shotsy-app
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
+      # Só a porta pública do app. API e banco não são expostos.
       - "8081:80"
     environment:
       - NODE_ENV=production
       # Sem default: o deploy falha cedo em vez de subir com senha fraca.
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
-      - JWT_SECRET=${JWT_SECRET:?defina JWT_SECRET no .env}
+      - APP_VERSION=${APP_VERSION:-1.1.0}
+      # Tempo de sessão do admin (1-168h). Pode ser ajustado no painel depois.
+      - SESSION_TTL_HOURS=${SESSION_TTL_HOURS:-12}
       - DATABASE_URL=${DATABASE_URL:-file:/data/shotsy.db}
       - MULTI_USER=${MULTI_USER:-false}
+      # Vazio = somente a própria origem (recomendado).
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       - shotsy-data:/data
@@ -23,59 +31,20 @@ services:
     networks:
       - shotsy-network
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/api/health"]
       interval: 30s
-      timeout: 10s
+      timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
+    stop_grace_period: 15s
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
 
-  # Optional: PostgreSQL for multi-user mode
-  postgres:
-    image: postgres:16-alpine
-    container_name: shotsy-postgres
-    restart: unless-stopped
-    environment:
-      - POSTGRES_DB=shotsy
-      - POSTGRES_USER=shotsy
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-secure-password}
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    networks:
-      - shotsy-network
-    profiles:
-      - multiuser
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shotsy -d shotsy"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # Optional: Redis for caching/sessions
-  redis:
-    image: redis:7-alpine
-    container_name: shotsy-redis
-    restart: unless-stopped
-    volumes:
-      - redis-data:/data
-    networks:
-      - shotsy-network
-    profiles:
-      - multiuser
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
 volumes:
   shotsy-data:
-  postgres-data:
-  redis-data:
 
 networks:
   shotsy-network:

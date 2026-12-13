@@ -1,0 +1,68 @@
+# Changelog
+
+Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
+
+## [1.1.0] — 2026-12-13
+
+### Segurança (API)
+- Token de sessão do admin agora é guardado como **SHA-256**; sessões antigas são invalidadas.
+- **CSRF**: escritas autenticadas por cookie exigem `x-requested-with: shotsy-admin`.
+- **CORS**: sem `ALLOWED_ORIGINS`, somente a própria origem (antes aceitava qualquer uma).
+- Cookie `Secure` apenas em HTTPS (corrige login que não colava em produção HTTP).
+- Rate limit dedicado ao login (10/15 min) além do global.
+- Auditoria de login, falha, logout, revogação e mudanças de configuração (IP/UA, 180 dias).
+- Sessões: expiração configurável (1–168 h), listagem, “encerrar outras”, limpeza de expiradas.
+- Login por link (`?token=`) implementado com token de uso único e validade.
+- Erros genéricos, 400/413/404 em JSON, `X-Request-Id`; métricas agora exigem admin.
+- Token não é mais devolvido no corpo para o navegador (`x-client: native` recebe).
+
+### Painel administrativo
+- Tela **Segurança** real: servidor, TTL de sessão, sessões ativas, revogação e auditoria.
+- **Logout** no painel (não existia).
+- Analytics e Exportações deixaram de usar dados fictícios; explicam a indisponibilidade
+  no modo local-first.
+- Ações de usuário fictícias removidas.
+
+### Infra
+- Healthcheck do Docker passa a usar `/api/health` (testa a API de verdade).
+- Entrypoint supervisiona a API; container reinicia se ela cair.
+- `src/api/package-lock.json` + `npm ci` (build reprodutível).
+- PostgreSQL/Redis sem uso removidos do compose (com senha padrão).
+- Nginx: CSP, Permissions-Policy, `server_tokens off`, limite de corpo.
+- `JWT_SECRET` (não usado) removido das variáveis e do compose.
+
+### Testes e documentação
+- 14 testes de contrato/segurança da API e 10 testes de regras de dose/datas.
+- `pnpm test` / `pnpm test:api` / `pnpm test:unit`.
+- README, DEPLOY, .env.example reescritos; `AUDIT_REPORT.md`, `IMPLEMENTATION_PLAN.md`,
+  `CHANGELOG.md` adicionados.
+
+### Notas de upgrade
+- Todas as sessões do admin são invalidadas (faça login novamente).
+- `JWT_SECRET` deixou de ser obrigatório; pode ser removido do `.env` da VPS.
+- Sessões passam a expirar em 12 h por padrão (ajustável no painel ou por env).
+
+---
+
+## [1.0.10] — 2026-12-13
+- Barra de rolagem removida no desktop (rolagem por roda/trackpad/teclado mantida).
+- Barra fina preservada em dispositivos de toque.
+
+## [1.0.9] — 2026-12-13
+- Modais centralizados no desktop (faltava `alignItems`).
+- Seletor de horário com lista de opções válidas (web e Android).
+- Android: JSON de titulação inválido não derruba mais a tela; `ErrorBoundary`, abertura
+  de banco sob demanda e lembretes protegidos.
+
+## [1.0.8] — 2026-12-13
+- Intervalo “Padrão” (não transforma tratamento diário em semanal).
+- Geração de agenda substitui pendentes (sem duplicar) e atualiza a lista.
+- Dose aplicada editada é salva; injeções atrasadas aparecem com selo.
+- Backup real na web (Blob), com pesos/injeções/efeitos; importação idempotente.
+- Datas com máscara/validação e data de início editável.
+- Efeitos ativos filtrados corretamente; badge no tema escuro; mapa corporal corrigido.
+- Removidas opções fictícias (biometria, backup automático, idioma/unidades).
+
+## [1.0.7] e anteriores
+- Correções de tema escuro (`#fff`), declaração de `@react-navigation/native`, remoção de
+  “2× ao dia”, catálogo com fontes de bula, deploy Docker e APK via CI.

@@ -1,85 +1,99 @@
-# Deploy na VPS
+# Deploy
 
-Documento curto e operacional. Complementa o README.
+Documento operacional. Complementa o README e o `AUDIT_REPORT.md`.
 
-## Topologia real (verificada em 13/12/2026)
+## Topologia
 
 | Item | Valor |
 | --- | --- |
-| Host | `179.188.57.50` (Ubuntu 24.04) |
-| App no ar | `http://179.188.57.50:8081` |
-| Como roda | Docker Compose → container `shotsy-app` (nginx + Node API) |
-| Diretório do projeto | `/root/shotsy-clone` |
-| Volume de dados | `shotsy-clone_shotsy-data` → `/data` (SQLite da API) |
-| Nginx do host | porta 80, serve outro projeto (`fitlife-admin`); não interfere no 8081 |
+| Como roda | Docker Compose → um container (`nginx` + API Node) |
+| Porta pública | `8081` no host → `80` no container |
+| Volume de dados | `shotsy-data` → `/data` (SQLite da API: sessões e auditoria) |
+| Nginx do host | pode servir outro projeto; não interfere se a porta escolhida for livre |
 
-> Já existiu um diretório `/root/shotsy-clone-v2` com outro repositório
-> (`shotsy-clone-v2`). Ele **não** é mais usado por este deploy, mas ficou
-> intacto para rollback.
+> Os dados de saúde do usuário **não** passam pelo servidor: ficam no SQLite do
+> dispositivo (web: localStorage/IndexedDB via sql.js; Android: expo-sqlite).
 
-## Deploy (na VPS, como root)
+## Variáveis obrigatórias
 
-```bash
-cd /root/shotsy-clone
-git fetch origin && git reset --hard origin/master
-docker compose build shotsy
-docker compose up -d shotsy
-docker compose ps
-curl -s localhost:8081/health          # -> healthy
-curl -s localhost:8081/api/health      # -> {"status":"healthy",...}
-```
-
-Primeira vez apenas: crie o `.env` (nunca versione):
+Crie o `.env` (nunca versione) a partir do `.env.example`:
 
 ```bash
-cat > /root/shotsy-clone/.env <<'EOF'
+cd /caminho/shotsy-clone
+umask 077
+cat > .env <<'EOF'
 NODE_ENV=production
 ADMIN_PASSWORD=troque-por-uma-senha-forte-de-24+
-JWT_SECRET=gere-com-openssl-rand-hex-32
+SESSION_TTL_HOURS=12
 DATABASE_URL=file:/data/shotsy.db
-MULTI_USER=false
 ALLOWED_ORIGINS=
 EOF
 chmod 600 .env
 ```
 
-O compose **recusa subir** sem `ADMIN_PASSWORD` e `JWT_SECRET` (sem defaults fracos).
+- `ADMIN_PASSWORD` é **obrigatória**: o container não sobe sem ela.
+- `ALLOWED_ORIGINS` vazio = aceita somente a própria origem (recomendado).
+- `SESSION_TTL_HOURS` define a validade da sessão do painel (1–168 h).
+
+## Subir / atualizar
+
+```bash
+git fetch origin && git reset --hard origin/master
+docker compose build shotsy
+docker compose up -d shotsy
+docker compose ps
+curl -s localhost:8081/api/health     # {"status":"healthy",...}
+```
+
+O entrypoint espera a API responder antes de liberar o nginx. Se a API cair, o
+container encerra e o `restart: unless-stopped` sobe novamente.
 
 ## Verificação pós-deploy
 
 ```bash
-# 1. container saudável
 docker ps --filter name=shotsy-app
-
-# 2. API responde
+docker logs shotsy-app --tail 50
 curl -s localhost:8081/api/health
-
-# 3. a página é a versão nova (o hash do bundle muda a cada build)
-curl -s localhost:8081/ | grep -o 'entry-[a-f0-9]*\.js'
-
-# 4. catálogo carregado (10 medicamentos) — checar no navegador
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8081/           # 200
+curl -s localhost:8081/api/metrics                                  # 401 (exige admin)
 ```
+
+No navegador: `/#/` (app), `/#/admin` (login do painel). O painel mostra
+sessões e auditoria em **Segurança**.
+
+> A partir da 1.1.0 as sessões do admin antigas são invalidadas no upgrade
+> (o token passou a ser guardado como hash). Faça login novamente.
+
+## Backup e restauração
+
+O único estado do servidor é o SQLite em `/data`:
+
+```bash
+# backup consistente (WAL)
+docker compose exec shotsy sh -c 'sqlite3 /data/shotsy.db ".backup /data/backup.db"' || \
+docker run --rm -v shotsy-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/shotsy-data-$(date +%F).tgz -C /data .
+```
+
+Para restaurar, pare o container, substitua o volume e suba de novo. Os dados
+do app continuam no dispositivo do usuário e não dependem desse volume.
 
 ## Rollback
 
-A imagem anterior continua no servidor. Para voltar ao estado anterior:
-
 ```bash
-cd /root/shotsy-clone && docker compose down
-cd /root/shotsy-clone-v2 && docker compose up -d
+git log --oneline -5
+git reset --hard <commit-anterior>
+docker compose build shotsy && docker compose up -d shotsy
 ```
 
-## Diagnóstico rápido
+## Segurança operacional
 
-```bash
-docker logs shotsy-app --tail 50
-ss -ltnp | grep -E ':8081|:80 '
-docker compose config | head -40
-```
-
-## Segurança (pendências conhecidas)
-
-- A senha antiga do root esteve exposta em scripts versionados. **Troque-a.**
-- Prefira autenticação por chave SSH; desative `PasswordAuthentication` em
-  `/etc/ssh/sshd_config` depois de validar o acesso por chave.
-- Defina `ALLOWED_ORIGINS` (ex.: `http://179.188.57.50:8081`) para fechar o CORS.
+- Use **HTTPS** na frente (Nginx do host ou Caddy). Sem TLS, a sessão funciona,
+  mas o cookie não vai como `Secure`.
+- Prefira **chave SSH** e desative `PasswordAuthentication`.
+- Troque a senha do admin periodicamente (`openssl rand -base64 24`) e reinicie
+  o container; as sessões antigas continuam válidas até expirar — use
+  “Encerrar outras sessões” no painel.
+- Não publique portas 3000/5432: o compose só expõe a 8081.
+- A auditoria registra login, logout, revogação de sessões e mudanças de
+  configuração, com IP e User-Agent, por 180 dias.

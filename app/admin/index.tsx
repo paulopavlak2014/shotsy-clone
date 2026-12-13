@@ -27,7 +27,10 @@ export default function AdminLogin() {
       try {
         const res = await fetch('/admin/api/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-client': Platform.OS === 'web' ? 'web' : 'native',
+          },
           body: JSON.stringify({ token }),
           credentials: 'include',
         });
@@ -66,7 +69,10 @@ export default function AdminLogin() {
     try {
       const res = await fetch('/admin/api/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client': Platform.OS === 'web' ? 'web' : 'native',
+        },
         body: JSON.stringify({ password }),
         credentials: 'include',
       });
