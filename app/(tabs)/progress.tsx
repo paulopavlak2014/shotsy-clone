@@ -103,32 +103,46 @@ export default function ProgressScreen() {
       AppAlert.alert('Erro', 'Informe o peso');
       return;
     }
-    
-    const weight = parseFloat(formData.weight);
-    const height = formData.height ? parseFloat(formData.height) : null;
+
+    // Aceita vírgula (padrão pt-BR) e ponto; texto inválido vira NaN.
+    const toNumber = (v: string) => {
+      const n = parseFloat(v.replace(',', '.'));
+      return Number.isFinite(n) ? n : NaN;
+    };
+
+    const weight = toNumber(formData.weight);
+    if (!(weight > 0)) {
+      AppAlert.alert('Peso inválido', 'Digite um número, por exemplo 82,4.');
+      return;
+    }
+    const height = formData.height ? toNumber(formData.height) : null;
     const bmi = height && weight ? Math.round((weight / Math.pow(height / 100, 2)) * 10) / 10 : null;
 
     const payload = {
       weight,
       height,
       bmi,
-      bodyFat: formData.bodyFat ? parseFloat(formData.bodyFat) : null,
-      muscleMass: formData.muscleMass ? parseFloat(formData.muscleMass) : null,
+      bodyFat: formData.bodyFat ? toNumber(formData.bodyFat) : null,
+      muscleMass: formData.muscleMass ? toNumber(formData.muscleMass) : null,
       measuredAt: formData.measuredAt,
       source: 'manual' as const,
       notes: formData.notes || null,
     };
 
-    if (editingEntry) {
-      await updateEntry.mutateAsync({ id: editingEntry.id, data: payload });
-    } else {
-      await createEntry.mutateAsync({
-        id: `weight_${Date.now()}`,
-        ...payload,
-      });
+    try {
+      if (editingEntry) {
+        await updateEntry.mutateAsync({ id: editingEntry.id, data: payload });
+      } else {
+        await createEntry.mutateAsync({
+          id: `weight_${Date.now()}`,
+          ...payload,
+        });
+      }
+      setShowModal(false);
+      resetForm();
+    } catch (error) {
+      AppAlert.alert('Não foi possível salvar', error instanceof Error ? error.message : 'Tente novamente.');
     }
-    setShowModal(false);
-    resetForm();
   };
 
   const handleDelete = (entry: typeof entries[0]) => {

@@ -6,7 +6,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection } from '@/hooks';
+import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -38,6 +38,7 @@ export default function InjectionDetailScreen() {
   const administerInjection = useAdministerInjection();
   const skipInjection = useSkipInjection();
   const deleteInjection = useDeleteInjection();
+  const resolveSE = useResolveSideEffect();
   const createSE = useCreateSideEffect();
 
   const [injection, setInjection] = useState<typeof injectionsList[0] | null>(null);
@@ -138,7 +139,7 @@ export default function InjectionDetailScreen() {
   const handleSEResolve = (se: typeof sideEffects[0]) => {
     AppAlert.alert('Resolver', `Marcar "${se.name}" como resolvido?`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Resolver', style: 'destructive' },
+      { text: 'Resolver', style: 'destructive', onPress: () => resolveSE.mutate(se.id) },
     ]);
   };
 
@@ -244,10 +245,6 @@ export default function InjectionDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Ações</Text>
           <View style={styles.grid}>
-            <Button variant="outline" onPress={() => AppAlert.alert('Editar', 'Funcionalidade em desenvolvimento')} style={styles.actionBtn}>
-              <Ionicons name="create-outline" size={18} color="#3b82f6" />
-              <Text> Editar</Text>
-            </Button>
             <Button variant="destructive" onPress={handleDelete} style={styles.actionBtn}>
               <Ionicons name="trash-outline" size={18} color="#fff" />
               <Text> Excluir</Text>
