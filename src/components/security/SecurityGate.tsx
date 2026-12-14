@@ -80,7 +80,7 @@ export function SecurityGate({ children }: { children: React.ReactNode }) {
 
   const lockCard = (
     <View style={styles.card}>
-      <AppIcon name="lock-closed" size={44} color="#16a34a" />
+      <AppIcon name="shield-checkmark" size={44} color="#16a34a" />
       <Text style={styles.title}>Shotsy bloqueado</Text>
       <Text style={styles.subtitle}>Seus dados continuam só neste dispositivo.</Text>
 

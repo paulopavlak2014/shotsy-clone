@@ -7,7 +7,7 @@
 import { gcm } from '@noble/ciphers/aes';
 import { pbkdf2 } from '@noble/hashes/pbkdf2';
 import { sha256 } from '@noble/hashes/sha256';
-import { randomBytes } from '@noble/hashes/utils';
+import { randomBytes } from './random';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from './bytes';
 
 export const ENCRYPTED_FORMAT = 'shotsy-encrypted-backup';

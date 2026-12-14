@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon } from '@/components/ui';
-import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
+import { formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
+import { dateKey, monthLabel, monthMatrix } from '@/utils/dailyLog';
 import { inventoryWarnings } from '@/utils/inventory';
-import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule, useInventory } from '@/hooks';
+import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useGenerateInjectionSchedule, useInventory, useUpdateInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -26,6 +27,16 @@ const STATUS_LABELS = {
   missed: { label: 'Perdida', color: '#ef4444' },
 };
 
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function dayTitle(key: string): string {
+  const date = new Date(`${key}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return key;
+  return capitalize(date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', weekday: 'long' }));
+}
+
 export default function InjectionsScreen() {
   useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
@@ -36,7 +47,6 @@ export default function InjectionsScreen() {
   const { data: stats } = useInjectionStats(activeMed?.id);
   const { data: inventory = [] } = useInventory(activeMed?.id);
   const administerInjection = useAdministerInjection();
-  const skipInjection = useSkipInjection();
   const generateSchedule = useGenerateInjectionSchedule();
 
   const [showModal, setShowModal] = useState(false);
@@ -95,13 +105,6 @@ export default function InjectionsScreen() {
     resetForm();
   };
 
-  const handleSkip = async (inj: typeof injections[0]) => {
-    AppAlert.alert('Pular injeção', 'Tem certeza?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Pular', onPress: () => skipInjection.mutate(inj.id), style: 'destructive' },
-    ]);
-  };
-
   const handleSaveSchedule = async () => {
     if (!activeMed) return;
     const endMs = scheduleData.endDate ? parseDateInput(scheduleData.endDate) : null;
@@ -138,6 +141,73 @@ export default function InjectionsScreen() {
   const resetForm = () => {
     setFormData({ dose: '', site: '', notes: '', scheduledAt: Date.now() });
     setEditingInjection(null);
+  };
+
+  // Calendário de agendadas
+  const updateInjection = useUpdateInjection();
+  const pendingInjections = useMemo(
+    () => injections.filter((i) => i.status === 'pending').sort((a, b) => a.scheduledAt - b.scheduledAt),
+    [injections]
+  );
+  const todayKey = dateKey(Date.now());
+  const [cursor, setCursor] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [selectedDay, setSelectedDay] = useState<string>(todayKey);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingDose, setEditingDose] = useState('');
+  const [initialized, setInitialized] = useState(false);
+
+  const pendingByDay = useMemo(() => {
+    const map = new Map<string, typeof pendingInjections>();
+    for (const injection of pendingInjections) {
+      const key = dateKey(injection.scheduledAt);
+      const list = map.get(key) ?? [];
+      list.push(injection);
+      map.set(key, list);
+    }
+    return map;
+  }, [pendingInjections]);
+
+  const dayInjections = pendingByDay.get(selectedDay) ?? [];
+
+  const monthCount = useMemo(() => {
+    const prefix = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
+    return pendingInjections.filter((i) => dateKey(i.scheduledAt).startsWith(prefix)).length;
+  }, [pendingInjections, cursor]);
+
+  // Na primeira carga, abre o mês/dia da próxima injeção agendada.
+  useEffect(() => {
+    if (initialized || pendingInjections.length === 0) return;
+    const next = pendingInjections.find((i) => i.scheduledAt >= Date.now()) ?? pendingInjections[0];
+    setSelectedDay(dateKey(next.scheduledAt));
+    setCursor({ year: new Date(next.scheduledAt).getFullYear(), month: new Date(next.scheduledAt).getMonth() });
+    setInitialized(true);
+  }, [pendingInjections, initialized]);
+
+  const changeMonth = (delta: number) => {
+    const date = new Date(cursor.year, cursor.month + delta, 1);
+    setCursor({ year: date.getFullYear(), month: date.getMonth() });
+  };
+
+  const startEditing = (injection: typeof pendingInjections[number]) => {
+    setEditingId(injection.id);
+    setEditingDose(String(injection.dose).replace('.', ','));
+  };
+
+  const saveDose = async (injection: typeof pendingInjections[number]) => {
+    const value = parseFloat(editingDose.replace(',', '.'));
+    if (!Number.isFinite(value) || value <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
+    try {
+      await updateInjection.mutateAsync({ id: injection.id, data: { dose: value } });
+      setEditingId(null);
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
   };
 
   const openAdministerModal = (inj: typeof injections[0]) => {
@@ -215,66 +285,174 @@ export default function InjectionsScreen() {
         </Card>
       )}
 
-      {/* Próximas Injeções */}
+      {/* Próximas Injeções — Calendário */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Próximas ({upcoming.length})</Text>
-        {upcoming.length === 0 ? (
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Próximas ({upcoming.length})</Text>
+          <TouchableOpacity onPress={() => router.push('/dose-planner')} accessibilityRole="button">
+            <Text style={styles.linkText}>Planejar</Text>
+          </TouchableOpacity>
+        </View>
+
+        {pendingInjections.length === 0 ? (
           <Card style={styles.emptyCard}>
+            <AppIcon name="calendar" size={28} color="#a1a1aa" />
             <Text style={styles.emptyText}>Nenhuma injeção agendada</Text>
+            <Text style={styles.emptyDesc}>{'Use "Agendar" ou a aba Planejar.'}</Text>
             <Button variant="outline" size="small" onPress={openScheduleModal}>
               Criar agendamento
             </Button>
           </Card>
         ) : (
-          <View style={styles.list}>
-            {upcoming.slice(0, 10).map(inj => (
-              <Card key={inj.id} style={[styles.injCard, inj.scheduledAt < Date.now() && styles.injCardOverdue]}>
-                <View style={styles.injRow}>
-                  <View style={styles.injDate}>
-                    <Text style={styles.injDay}>{new Date(inj.scheduledAt).getDate()}</Text>
-                    <Text style={styles.injMonth}>{new Date(inj.scheduledAt).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
-                  </View>
-                  <View style={styles.injInfo}>
-                    <Text style={styles.injTime}>{new Date(inj.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
-                    <Text style={styles.injDose}>{formatDose(inj.dose, inj.doseUnit)}</Text>
-                    <View style={styles.injStatusRow}>
-                      {inj.scheduledAt < Date.now() ? (
-                        <Badge variant="danger" size="small">Atrasada</Badge>
-                      ) : (
-                        <Badge variant="warning" size="small">{STATUS_LABELS.pending.label}</Badge>
-                      )}
-                    </View>
-                  </View>
-                  <View style={styles.injActions}>
-                    <TouchableOpacity
-                      style={styles.actionPrimary}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Registrar aplicação de ${formatDateOnly(inj.scheduledAt)}`}
-                      onPress={() => openAdministerModal(inj)}
-                    >
-                      <Ionicons name="checkmark" size={18} color="#fff" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.actionIcon}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Editar dose de ${formatDateOnly(inj.scheduledAt)}`}
-                      onPress={() => router.push(`/injection/${inj.id}`)}
-                    >
-                      <Ionicons name="create-outline" size={17} color="#3b82f6" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.actionIcon}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Pular aplicação de ${formatDateOnly(inj.scheduledAt)}`}
-                      onPress={() => handleSkip(inj)}
-                    >
-                      <Ionicons name="play-skip-forward-outline" size={16} color="#6b7280" />
-                    </TouchableOpacity>
-                  </View>
+          <>
+            <Card style={styles.calendarCard}>
+              <View style={styles.calendarHeader}>
+                <TouchableOpacity
+                  onPress={() => changeMonth(-1)}
+                  style={styles.calendarArrow}
+                  accessibilityRole="button"
+                  accessibilityLabel="Mês anterior"
+                >
+                  <Ionicons name="chevron-back" size={18} color="#3f3f46" />
+                </TouchableOpacity>
+                <View style={styles.calendarTitleWrap}>
+                  <Text style={styles.calendarTitle}>{capitalize(monthLabel(cursor.year, cursor.month))}</Text>
+                  <Text style={styles.calendarSub}>
+                    {monthCount === 0 ? 'Sem doses' : `${monthCount} dose${monthCount > 1 ? 's' : ''} no mês`}
+                  </Text>
                 </View>
-              </Card>
-            ))}
-          </View>
+                <TouchableOpacity
+                  onPress={() => changeMonth(1)}
+                  style={styles.calendarArrow}
+                  accessibilityRole="button"
+                  accessibilityLabel="Próximo mês"
+                >
+                  <Ionicons name="chevron-forward" size={18} color="#3f3f46" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.weekRow}>
+                {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => (
+                  <Text key={`${day}-${index}`} style={styles.weekday}>{day}</Text>
+                ))}
+              </View>
+
+              {monthMatrix(cursor.year, cursor.month).map((week, weekIndex) => (
+                <View key={`week-${weekIndex}`} style={styles.weekRow}>
+                  {week.map((key, dayIndex) => {
+                    if (!key) {
+                      return <View key={`empty-${weekIndex}-${dayIndex}`} style={styles.dayCell} />;
+                    }
+                    const hasDoses = pendingByDay.has(key);
+                    const isSelected = key === selectedDay;
+                    const isToday = key === todayKey;
+                    return (
+                      <TouchableOpacity
+                        key={key}
+                        style={[
+                          styles.dayCell,
+                          hasDoses && styles.dayCellHas,
+                          isToday && !isSelected && styles.dayCellToday,
+                          isSelected && styles.dayCellSelected,
+                        ]}
+                        onPress={() => setSelectedDay(key)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`${key}${hasDoses ? ', com injeção agendada' : ''}`}
+                      >
+                        <Text style={[styles.dayText, isSelected && styles.dayTextSelected]}>{Number(key.slice(8))}</Text>
+                        {hasDoses && <View style={[styles.dayDot, isSelected && styles.dayDotSelected]} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ))}
+            </Card>
+
+            <Card style={styles.dayCard}>
+              <View style={styles.cardHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle}>{dayTitle(selectedDay)}</Text>
+                  <Text style={styles.cardHint}>
+                    {dayInjections.length === 0
+                      ? 'Nenhuma injeção neste dia'
+                      : `${dayInjections.length} injeção${dayInjections.length > 1 ? 'ões' : ''}`}
+                  </Text>
+                </View>
+              </View>
+
+              {dayInjections.length === 0 ? (
+                <Text style={styles.previewEmpty}>Escolha outro dia no calendário.</Text>
+              ) : (
+                <View style={styles.dayList}>
+                  {dayInjections.map((inj) => {
+                    const time = new Date(inj.scheduledAt).toLocaleTimeString('pt-BR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                    const isOverdue = inj.scheduledAt < Date.now();
+                    if (editingId === inj.id) {
+                      return (
+                        <View key={inj.id} style={styles.dayEditRow}>
+                          <Text style={styles.dayTime}>{time}</Text>
+                          <Input value={editingDose} onChangeText={setEditingDose} keyboardType="decimal-pad" style={{ flex: 1 }} />
+                          <Button variant="primary" size="small" onPress={() => saveDose(inj)} loading={updateInjection.isPending}>
+                            Salvar
+                          </Button>
+                          <TouchableOpacity
+                            style={styles.iconButton}
+                            onPress={() => setEditingId(null)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Cancelar edição"
+                          >
+                            <Ionicons name="close" size={16} color="#71717a" />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    }
+                    return (
+                      <View key={inj.id} style={styles.dayItem}>
+                        <Text style={styles.dayTime}>{time}</Text>
+                        <Text style={styles.dayDose}>{formatDose(inj.dose, inj.doseUnit)}</Text>
+                        {isOverdue && <Badge variant="danger" size="small" style={styles.dayBadge}>Atrasada</Badge>}
+                        <View style={styles.scheduledActions}>
+                          <TouchableOpacity
+                            style={styles.dayActionPrimary}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Registrar aplicação ${time}`}
+                            onPress={() => openAdministerModal(inj)}
+                          >
+                            <Ionicons name="checkmark" size={16} color="#fff" />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.iconButton}
+                            onPress={() => startEditing(inj)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Editar dose"
+                          >
+                            <Ionicons name="create-outline" size={16} color="#3b82f6" />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.iconButton}
+                            accessibilityRole="button"
+                            accessibilityLabel="Excluir agendamento"
+                            onPress={() =>
+                              AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
+                                { text: 'Cancelar', style: 'cancel' },
+                                { text: 'Excluir', style: 'destructive', onPress: () => router.push(`/injection/${inj.id}`) },
+                              ])
+                            }
+                          >
+                            <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </Card>
+          </>
         )}
       </View>
 
@@ -622,4 +800,53 @@ const styles = themed({
   dayOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   dayLabelSelected: { color: '#16a34a' },
+
+  // Calendário
+  linkText: { fontSize: 12.5, fontWeight: '600', color: '#16a34a' },
+  calendarCard: { padding: 12, gap: 4 },
+  calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  calendarArrow: { padding: 6 },
+  calendarTitleWrap: { alignItems: 'center', gap: 1 },
+  calendarTitle: { fontSize: 14, fontWeight: '700', color: '#18181b' },
+  calendarSub: { fontSize: 10, color: '#71717a' },
+  weekRow: { flexDirection: 'row', justifyContent: 'center' },
+  weekday: { width: 34, textAlign: 'center', fontSize: 10, fontWeight: '700', color: '#a1a1aa', paddingVertical: 2 },
+  dayCell: {
+    width: 34,
+    height: 32,
+    margin: 2,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  dayCellHas: { backgroundColor: '#f0fdf4' },
+  dayCellToday: { borderColor: '#86efac' },
+  dayCellSelected: { backgroundColor: '#16a34a' },
+  dayText: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
+  dayTextSelected: { color: '#fff' },
+  dayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#16a34a', marginTop: 1 },
+  dayDotSelected: { backgroundColor: '#fff' },
+  dayCard: { padding: 14, gap: 8 },
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start' },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: '#18181b' },
+  cardHint: { fontSize: 11.5, color: '#71717a', marginTop: 1 },
+  previewEmpty: { color: '#a1a1aa', textAlign: 'center', paddingVertical: 12 },
+  dayList: { gap: 6 },
+  dayItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eef2f7',
+  },
+  dayEditRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dayTime: { fontSize: 12.5, fontWeight: '600', color: '#3f3f46', minWidth: 42 },
+  dayDose: { flex: 1, fontSize: 13.5, fontWeight: '700', color: '#18181b' },
+  dayBadge: { marginRight: 8 },
+  scheduledActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dayActionPrimary: { width: 32, height: 32, borderRadius: 8, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
 });

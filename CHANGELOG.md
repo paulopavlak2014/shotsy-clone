@@ -2,6 +2,24 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.7] — 2026-12-14
+
+### Aba Injeções — Calendário + edição inline
+- Substituição da lista de cards grandes por **calendário mensal** (mesmo padrão do Planejador).
+- Dias com agendamento marcados com ponto verde; dia atual com borda; dia selecionado em destaque.
+- Ao tocar no dia, abre a **lista compacta** das doses daquele dia com **edição de dose direta** (salva no banco sem abrir detalhe).
+- Ações por dose: **Registrar aplicação** (check), **Editar dose** (lápis), **Excluir** (lixeira).
+- Botão “Planejar” no cabeçalho da seção leva ao Planejador completo.
+
+### Segurança
+- Ícone da tela de bloqueio trocado de cadeado (`lock-closed`) para **escudo** (`shield-checkmark`).
+
+### Infra/Correções
+- `random.ts` novo: `randomBytes` com fallback seguro (evita crash em Hermes antigos sem `crypto.getRandomValues`).
+- `pin.ts` e `encryptedBackup.ts` migrados para usar `randomBytes` local.
+- `resetDatabase()` agora limpa também `vital_signs`, `daily_logs`, `inventory_items`.
+- Lint/TypeScript/Unit tests limpos.
+
 ## [1.9.6] — 2026-12-13
 
 ### Planejador de doses
