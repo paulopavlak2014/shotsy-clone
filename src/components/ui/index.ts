@@ -12,3 +12,4 @@ export * from './Dialog';
 export * from './WebShell';
 export * from './WeightChart';
 export * from './MedicationLevelChart';
+export * from './BodySiteMap';

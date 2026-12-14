@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, Button, Badge, ScreenHeader } from '@/components/ui';
+import { Card, Button, Badge, ScreenHeader, BodySiteMap } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { useActiveMedication, useInjections } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -110,38 +110,15 @@ export default function InjectionSitesScreen() {
         <Text style={styles.sectionTitle}>Mapa Corporal</Text>
         <Card style={styles.bodyMapCard}>
           <View style={styles.bodyMap}>
-            <View style={styles.bodyOutline}>
-              {/* Head */}
-              <View style={styles.head} />
-              {/* Arms */}
-              <View style={styles.armLeft} />
-              <View style={styles.armRight} />
-              {/* Torso */}
-              <View style={styles.torso} />
-              {/* Legs */}
-              <View style={styles.legLeft} />
-              <View style={styles.legRight} />
-              {/* Todos os 6 locais posicionados sobre o corpo.
-                  Antes os pinos de coxa/braço ficavam dentro de views de 12px
-                  de largura e apareciam fora do lugar. */}
-              {INJECTION_SITES.map(site => (
-                <TouchableOpacity
-                  key={site.id}
-                  style={[
-                    styles.sitePin,
-                    { left: `${site.position.x}%`, top: `${site.position.y}%` },
-                    selectedSite?.id === site.id && styles.sitePinSelected,
-                    site.id === recommendedSite.id && styles.sitePinRecommended,
-                    lastUsedSite?.id === site.id && styles.sitePinLastUsed,
-                  ]}
-                  onPress={() => setSelectedSite(site)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Selecionar ${site.label}`}
-                >
-                  <View style={[styles.sitePinDot, { borderColor: AREA_COLORS[site.area], backgroundColor: `${AREA_COLORS[site.area]}22` }]} />
-                </TouchableOpacity>
-              ))}
-            </View>
+            <BodySiteMap
+              height={320}
+              selectedId={selectedSite?.id}
+              recommendedId={recommendedSite.id}
+              lastUsedId={lastUsedSite?.id}
+              onSelect={(site) =>
+                setSelectedSite(INJECTION_SITES.find((item) => item.id === site.id) ?? null)
+              }
+            />
           </View>
 
           {/* Legenda */}

@@ -5,18 +5,10 @@ import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, StatCard, Button, WeightChart } from '@/components/ui';
-import { formatDate, formatDose, formatPercentage, frequencyLabel } from '@/utils/format';
-import {
-  useActiveMedication,
-  useNextInjection,
-  useLatestWeight,
-  useActiveSideEffects,
-  useWeightEntries,
-  useInjections,
-  useSideEffects,
-  useDailyLogs,
-} from '@/hooks';
+import { Card, Button, WeightChart, BodySiteMap, BODY_SITES } from '@/components/ui';
+import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSettings, useInventory } from '@/hooks';
+import { formatCurrency, formatDate, formatDose, frequencyLabel } from '@/utils/format';
+import { totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { themed, useTheme } from '@/theme';
 
@@ -46,6 +38,8 @@ export default function Dashboard() {
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
   const { data: dailyLogs = [] } = useDailyLogs(180);
+  const { data: settings } = useSettings();
+  const { data: inventory = [] } = useInventory(activeMed?.id);
 
   // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
   const onRefresh = async () => {
@@ -112,6 +106,34 @@ export default function Dashboard() {
     return { periodInjections, done, missed, adherence, weights, change, changePercent, events };
   }, [period, injections, sideEffects, entries]);
 
+  const siteStats = useMemo(
+    () =>
+      BODY_SITES.map((site) => {
+        const applications = injections.filter(
+          (injection) => injection.status === 'administered' && injection.site === site.id
+        );
+        const lastAt = applications.reduce(
+          (max, injection) => Math.max(max, injection.administeredAt ?? 0),
+          0
+        );
+        return { ...site, count: applications.length, lastAt };
+      }),
+    [injections]
+  );
+
+  const recommendedSite = useMemo(
+    () => siteStats.reduce((least, site) => (site.count < least.count ? site : least), siteStats[0]),
+    [siteStats]
+  );
+
+  const lastUsedSite = useMemo(
+    () =>
+      siteStats
+        .filter((site) => site.lastAt > 0)
+        .sort((a, b) => b.lastAt - a.lastAt)[0] ?? null,
+    [siteStats]
+  );
+
   const insights = useMemo(
     () =>
       buildInsights({
@@ -147,6 +169,50 @@ export default function Dashboard() {
       : hoursUntil < 24
       ? `em ${hoursUntil} h`
       : `em ${daysUntil} d ${hoursUntil % 24} h`;
+
+  const sortedWeights = [...entries].sort((a, b) => a.measuredAt - b.measuredAt);
+  const startWeight = sortedWeights[0]?.weight ?? null;
+  const currentWeight = latestWeight?.weight ?? null;
+  const totalLost =
+    startWeight != null && currentWeight != null
+      ? Math.round((startWeight - currentWeight) * 10) / 10
+      : null;
+  const goalRaw = Number(settings?.weightGoalKg);
+  const goalKg = Number.isFinite(goalRaw) && goalRaw > 0 ? goalRaw : null;
+  const toGoal =
+    goalKg != null && currentWeight != null
+      ? Math.round((currentWeight - goalKg) * 10) / 10
+      : null;
+  const weekAgoTs = Date.now() - 7 * DAY;
+  const weekEntry = [...entries]
+    .filter((entry) => entry.measuredAt <= weekAgoTs)
+    .sort((a, b) => b.measuredAt - a.measuredAt)[0];
+  const weekChange =
+    weekEntry && currentWeight != null
+      ? Math.round((currentWeight - weekEntry.weight) * 10) / 10
+      : null;
+  const treatmentDays = activeMed
+    ? Math.max(0, Math.floor((Date.now() - activeMed.startDate) / DAY))
+    : null;
+  const treatmentLabel =
+    treatmentDays != null
+      ? `${Math.floor(treatmentDays / 30)} meses e ${treatmentDays % 30} dias em tratamento`
+      : '';
+  const nextLabel = !nextInjection
+    ? 'Sem agenda'
+    : isOverdue
+    ? 'Atrasada'
+    : daysUntil === 0
+    ? 'Hoje'
+    : daysUntil === 1
+    ? 'Amanhã'
+    : `em ${daysUntil} dias`;
+  const spent = totalSpent(inventory);
+  const dosesApplied = injections.filter((injection) => injection.status === 'administered').length;
+  const moodPoints = [...dailyLogs]
+    .filter((entry) => entry.mood != null)
+    .slice(0, 14)
+    .reverse();
 
   return (
     <ScrollView
@@ -242,6 +308,30 @@ export default function Dashboard() {
         </Card>
       )}
 
+      {activeMed && (
+        <Card style={styles.siteCard}>
+          <View style={styles.siteInfo}>
+            <Text style={styles.siteTitle}>Onde aplicar</Text>
+            <Text style={styles.siteName}>{recommendedSite.label}</Text>
+            <Text style={styles.siteHint}>
+              {recommendedSite.count === 0
+                ? 'Ainda não usado'
+                : `Usado ${recommendedSite.count}x`}{' '}
+              · alterne os lados a cada aplicação
+            </Text>
+            <Button variant="outline" size="small" onPress={() => router.push('/injection-sites')}>
+              Ver rotação
+            </Button>
+          </View>
+          <BodySiteMap
+            height={170}
+            recommendedId={recommendedSite.id}
+            lastUsedId={lastUsedSite?.id}
+            onSelect={() => router.push('/injection-sites')}
+          />
+        </Card>
+      )}
+
       {!activeMed && (
         <Card style={styles.emptyCard}>
           <View style={styles.emptyContent}>
@@ -255,87 +345,163 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {/* Stats do período */}
+      {/* Resumo */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Últimos {period} dias</Text>
-        <View style={styles.grid}>
-          <StatCard
-            title="Injeções realizadas"
-            value={periodData.done}
-            delta={periodData.adherence ?? undefined}
-            deltaLabel="% aderência"
-            icon="✅"
-            color="#16a34a"
-          />
-          <StatCard
-            title="Peso atual"
-            value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
-            delta={periodData.change ?? undefined}
-            deltaLabel={
-              periodData.change == null
-                ? 'sem variação no período'
-                : `variação (${formatPercentage(periodData.changePercent ?? 0)})`
-            }
-            icon="⚖️"
-            color="#3b82f6"
-          />
-          <StatCard
-            title="Variação no período"
-            value={
-              periodData.change == null
+        <Text style={styles.sectionTitle}>Resumo</Text>
+        <View style={styles.metricGrid}>
+          <Card style={styles.metricCard}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Peso inicial</Text>
+              <Text>⚖️</Text>
+            </View>
+            <Text style={styles.metricValue}>
+              {startWeight != null ? formatDose(startWeight, 'kg') : '—'}
+            </Text>
+          </Card>
+
+          <Card style={styles.metricCard}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Peso atual</Text>
+              <Text>⚖️</Text>
+            </View>
+            <Text style={styles.metricValue}>
+              {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
+            </Text>
+            <Text style={styles.metricSub}>
+              {toGoal != null
+                ? `${formatDose(Math.abs(toGoal), 'kg')} para a meta`
+                : 'Defina uma meta em Progresso'}
+            </Text>
+          </Card>
+
+          <Card style={styles.metricCard}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Perda total</Text>
+              <Text>📉</Text>
+            </View>
+            <Text
+              style={[
+                styles.metricValue,
+                {
+                  color:
+                    totalLost == null
+                      ? '#18181b'
+                      : totalLost > 0
+                      ? '#16a34a'
+                      : totalLost < 0
+                      ? '#ef4444'
+                      : '#18181b',
+                },
+              ]}
+            >
+              {totalLost == null
                 ? '—'
-                : `${periodData.change > 0 ? '+' : ''}${formatDose(periodData.change, 'kg')}`
-            }
-            icon="📉"
-            color="#8b5cf6"
-          />
-          <StatCard
-            title="Efeitos ativos"
-            value={activeSideEffects?.length || 0}
-            delta={activeSideEffects?.filter((s) => s.severity === 'severe').length}
-            deltaLabel="severos"
-            icon="⚠️"
-            color="#ef4444"
-          />
+                : `${totalLost > 0 ? '-' : totalLost < 0 ? '+' : ''}${formatDose(Math.abs(totalLost), 'kg')}`}
+            </Text>
+            <Text style={styles.metricSub}>
+              {weekChange != null
+                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} na última semana`
+                : 'sem registro na semana'}
+            </Text>
+          </Card>
+
+          <Card style={styles.metricCard}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Próxima dose</Text>
+              <Text>📅</Text>
+            </View>
+            <Text style={[styles.metricValue, { color: isOverdue ? '#ef4444' : '#3b82f6' }]}>
+              {nextLabel}
+            </Text>
+            <Text style={styles.metricSub}>{treatmentLabel}</Text>
+          </Card>
         </View>
       </View>
 
-      {/* Ações Rápidas */}
+      {spent > 0 && (
+        <Card style={styles.investCard}>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>Investimento total</Text>
+            <Text>💳</Text>
+          </View>
+          <View style={styles.investRow}>
+            <Text style={styles.investValue}>{formatCurrency(spent)}</Text>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.investDoses}>{dosesApplied}</Text>
+              <Text style={styles.metricSub}>doses aplicadas</Text>
+            </View>
+          </View>
+          <Text style={styles.metricSub}>Com base nos itens de estoque cadastrados.</Text>
+        </Card>
+      )}
+
+      {/* Registro rápido */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Ações rápidas</Text>
-        <View style={styles.grid}>
-          <Card onPress={() => router.push('/injections')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>➕</Text>
-            <Text style={styles.actionTitle}>Registrar injeção</Text>
-            <Text style={styles.actionDesc}>Marcar dose como realizada</Text>
-          </Card>
-          <Card onPress={() => router.push('/progress')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>⚖️</Text>
-            <Text style={styles.actionTitle}>Registrar peso</Text>
-            <Text style={styles.actionDesc}>Atualizar progresso</Text>
-          </Card>
-          <Card onPress={() => router.push('/side-effects')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📝</Text>
-            <Text style={styles.actionTitle}>Novo efeito</Text>
-            <Text style={styles.actionDesc}>Registrar sintoma</Text>
-          </Card>
-          <Card onPress={() => router.push('/daily-log')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📔</Text>
-            <Text style={styles.actionTitle}>Diário do dia</Text>
-            <Text style={styles.actionDesc}>Apetite, energia e humor</Text>
-          </Card>
-          <Card onPress={() => router.push('/inventory')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📦</Text>
-            <Text style={styles.actionTitle}>Estoque</Text>
-            <Text style={styles.actionDesc}>Doses, validade e custo</Text>
-          </Card>
-          <Card onPress={() => router.push('/injection-sites')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>🔄</Text>
-            <Text style={styles.actionTitle}>Rotação de locais</Text>
-            <Text style={styles.actionDesc}>Ver próximo local</Text>
-          </Card>
+        <Text style={styles.sectionTitle}>Registro rápido</Text>
+        <View style={styles.quickGrid}>
+          {[
+            { icon: '💉', title: 'Nova dose', to: '/injections' },
+            { icon: '⚖️', title: 'Novo peso', to: '/progress' },
+            { icon: '⚠️', title: 'Sintomas', to: '/side-effects' },
+            { icon: '📔', title: 'Diário', to: '/daily-log' },
+            { icon: '📦', title: 'Estoque', to: '/inventory' },
+            { icon: '🔄', title: 'Rotação', to: '/injection-sites' },
+          ].map((action) => (
+            <Card key={action.to} onPress={() => router.push(action.to)} style={styles.quickCard}>
+              <View style={styles.quickIconBox}>
+                <Text style={styles.quickIcon}>{action.icon}</Text>
+              </View>
+              <Text style={styles.quickTitle}>{action.title}</Text>
+              <Text style={styles.quickPlus}>+</Text>
+            </Card>
+          ))}
         </View>
       </View>
+
+      {/* Medidas */}
+      {(moodPoints.length > 0 || currentWeight != null) && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Medidas</Text>
+          <View style={styles.metricGrid}>
+            <Card style={styles.measureCard}>
+              <View style={styles.metricHeader}>
+                <Text style={styles.metricLabel}>Humor</Text>
+                <Text>🙂</Text>
+              </View>
+              {moodPoints.length === 0 ? (
+                <Text style={styles.metricSub}>Sem registros no diário.</Text>
+              ) : (
+                <>
+                  <View style={styles.moodBars}>
+                    {moodPoints.map((entry) => (
+                      <View
+                        key={entry.logDate}
+                        style={[styles.moodBar, { height: 6 + (entry.mood ?? 1) * 7 }]}
+                      />
+                    ))}
+                  </View>
+                  <Text style={styles.metricSub}>Últimos {moodPoints.length} registro(s)</Text>
+                </>
+              )}
+            </Card>
+
+            <Card style={styles.measureCard}>
+              <View style={styles.metricHeader}>
+                <Text style={styles.metricLabel}>Peso</Text>
+                <Text>⚖️</Text>
+              </View>
+              <Text style={styles.metricValue}>
+                {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
+              </Text>
+              <Text style={styles.metricSub}>
+                {weekChange != null
+                  ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} em 7 dias`
+                  : 'sem variação em 7 dias'}
+              </Text>
+            </Card>
+          </View>
+        </View>
+      )}
 
       {/* Efeitos ativos */}
       {activeSideEffects && activeSideEffects.length > 0 && (
@@ -492,6 +658,16 @@ const styles = themed({
   nextInjCountdown: { fontSize: 14, color: '#16a34a', fontWeight: '600', marginBottom: 16 },
   nextInjActions: { flexDirection: 'row', gap: 12 },
   actionBtn: { flex: 1 },
+  siteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 16,
+  },
+  siteInfo: { flex: 1, gap: 4 },
+  siteTitle: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
+  siteName: { fontSize: 18, fontWeight: '800', color: '#18181b' },
+  siteHint: { fontSize: 12, color: '#71717a', lineHeight: 16, marginBottom: 6 },
   noInjCard: { padding: 20, alignItems: 'center', backgroundColor: '#fafafa' },
   noInjText: { fontSize: 16, color: '#71717a', marginBottom: 16 },
   emptyCard: { padding: 40, alignItems: 'center' },
@@ -501,6 +677,40 @@ const styles = themed({
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
   section: { gap: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  metricCard: { flexBasis: '47%', flexGrow: 1, minWidth: 150, padding: 16, gap: 6 },
+  metricHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  metricLabel: { fontSize: 13, fontWeight: '600', color: '#52525b' },
+  metricValue: { fontSize: 26, fontWeight: '800', color: '#18181b', letterSpacing: -0.3 },
+  metricSub: { fontSize: 11.5, color: '#71717a', lineHeight: 15 },
+  investCard: { padding: 16, gap: 8 },
+  investRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  investValue: { fontSize: 22, fontWeight: '800', color: '#16a34a' },
+  investDoses: { fontSize: 20, fontWeight: '800', color: '#18181b' },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minWidth: 140,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+  },
+  quickIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#16a34a14',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickIcon: { fontSize: 18 },
+  quickTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: '#18181b' },
+  quickPlus: { fontSize: 20, fontWeight: '600', color: '#16a34a' },
+  measureCard: { flexBasis: '47%', flexGrow: 1, minWidth: 150, padding: 16, gap: 8 },
+  moodBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 62 },
+  moodBar: { flex: 1, maxWidth: 12, borderRadius: 3, backgroundColor: '#16a34a' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   actionCard: { flex: 1, minWidth: 150, alignItems: 'center', padding: 20, gap: 8 },
   actionIcon: { fontSize: 28 },

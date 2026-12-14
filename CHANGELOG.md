@@ -2,6 +2,21 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.0] — 2026-12-13
+
+### Início profissional (nova direção visual)
+- Cards grandes de **Peso inicial, Peso atual, Perda total e Próxima dose** (com “Hoje/Amanhã”
+  e tempo de tratamento), substituindo os cards pequenos.
+- **Investimento total** com valor pago e doses aplicadas, quando há estoque cadastrado.
+- **Registro rápido** em blocos de duas colunas (dose, peso, sintomas, diário, estoque, rotação).
+- **Medidas**: humor (últimos registros do diário) e peso em 7 dias.
+- **“Onde aplicar”** no Início: desenho simples do corpo com o local sugerido, área e rotação.
+- Componente único `BodySiteMap` reutilizado no Início e na Rotação; nomes simples
+  (Abdômen/Coxa/Braço, esquerdo/direito).
+
+> Pressão e glicose do layout de referência **não** foram adicionadas: o app não coleta esses
+> dados e não vai exibir números fictícios.
+
 ## [1.8.0] — 2026-12-13
 
 ### Editar dose

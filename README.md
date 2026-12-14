@@ -11,8 +11,9 @@ usuário, não em um servidor.
 ## O que o app faz
 
 ### App do paciente (web e Android)
-- **Início**: próxima injeção, contagem regressiva, resumo por período (7/30/90 dias),
-  tendência de peso, atividades recentes e ações rápidas.
+- **Início**: próxima injeção, resumo por período (7/30/90 dias), cards grandes de peso/perda/
+  próxima dose, investimento, registro rápido, medidas (humor/peso), tendência, local sugerido
+  de aplicação e atividades recentes.
 - **Navegação**: sidebar no desktop (≥960 px) e abas inferiores no mobile.
 - **Injeções**: registrar aplicação (dose real, local, observações), pular, histórico e
   agendamento com intervalo configurável (5, 7, 10, 14, 15 ou 30 dias).
