@@ -121,7 +121,7 @@ const styles = themed({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e4e9f0',
     backgroundColor: '#fff',
   },
   brand: { fontSize: 15, fontWeight: '700', color: '#18181b' },

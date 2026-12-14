@@ -292,7 +292,7 @@ export default function DailyLogScreen() {
               accessibilityRole="button"
               accessibilityLabel="Mês anterior"
             >
-              <Ionicons name="chevron-back" size={20} color={isDark ? '#d4d4d8' : '#3f3f46'} />
+              <Ionicons name="chevron-back" size={18} color={isDark ? '#d4d4d8' : '#3f3f46'} />
             </TouchableOpacity>
             <Text style={styles.calendarTitle}>{monthLabel(cursor.year, cursor.month)}</Text>
             <TouchableOpacity
@@ -301,7 +301,7 @@ export default function DailyLogScreen() {
               accessibilityRole="button"
               accessibilityLabel="Próximo mês"
             >
-              <Ionicons name="chevron-forward" size={20} color={isDark ? '#d4d4d8' : '#3f3f46'} />
+              <Ionicons name="chevron-forward" size={18} color={isDark ? '#d4d4d8' : '#3f3f46'} />
             </TouchableOpacity>
           </View>
 
@@ -354,7 +354,7 @@ export default function DailyLogScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   dateCard: {
     flexDirection: 'row',
@@ -378,7 +378,7 @@ const styles = themed({
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     alignItems: 'center',
   },
   scaleOptionSelected: { backgroundColor: '#16a34a', borderColor: '#16a34a' },

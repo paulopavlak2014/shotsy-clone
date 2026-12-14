@@ -3,18 +3,18 @@
 import { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, Button, Badge, ScreenHeader, BodySiteMap } from '@/components/ui';
+import { Card, Button, Badge, ScreenHeader, BodySiteMap, AppIcon } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { useActiveMedication, useInjections } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
-  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍', position: { x: 38, y: 34 }, area: 'abdomen' },
-  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍', position: { x: 62, y: 34 }, area: 'abdomen' },
-  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍', position: { x: 41, y: 74 }, area: 'thigh' },
-  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍', position: { x: 59, y: 74 }, area: 'thigh' },
-  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍', position: { x: 19, y: 30 }, area: 'arm' },
-  { id: 'arm_right', label: 'Braço Direito', icon: '📍', position: { x: 81, y: 30 }, area: 'arm' },
+  { id: 'abdomen_left', label: 'Abdômen Esquerdo', position: { x: 38, y: 34 }, area: 'abdomen' },
+  { id: 'abdomen_right', label: 'Abdômen Direito', position: { x: 62, y: 34 }, area: 'abdomen' },
+  { id: 'thigh_left', label: 'Coxa Esquerda', position: { x: 41, y: 74 }, area: 'thigh' },
+  { id: 'thigh_right', label: 'Coxa Direita', position: { x: 59, y: 74 }, area: 'thigh' },
+  { id: 'arm_left', label: 'Braço Esquerdo', position: { x: 19, y: 30 }, area: 'arm' },
+  { id: 'arm_right', label: 'Braço Direito', position: { x: 81, y: 30 }, area: 'arm' },
 ];
 
 const AREA_COLORS: Record<string, string> = {
@@ -59,7 +59,7 @@ export default function InjectionSitesScreen() {
   if (!activeMed) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>🔄</Text>
+        <AppIcon name="sync" size={52} />
         <Text style={styles.emptyTitle}>Nenhum medicamento ativo</Text>
         <Text style={styles.emptyDesc}>Configure seu medicamento em Ajustes</Text>
         <Button variant="primary" onPress={() => router.push('/settings')}>
@@ -81,7 +81,7 @@ export default function InjectionSitesScreen() {
       <Card style={styles.recommendCard}>
         <View style={styles.recommendHeader}>
           <View style={styles.recommendIcon}>
-            <Text style={styles.recommendIconText}>✅</Text>
+            <AppIcon name="checkmark-circle" size={22} color="#16a34a" />
           </View>
           <View style={styles.recommendInfo}>
             <Text style={styles.recommendTitle}>Local Recomendado</Text>
@@ -159,7 +159,7 @@ export default function InjectionSitesScreen() {
             <Card key={site.id} style={[styles.siteStatCard, selectedSite?.id === site.id && styles.siteStatCardSelected]} onPress={() => { setSelectedSite(site); }}>
               <View style={styles.siteStatHeader}>
                 <View style={[styles.siteStatIcon, { backgroundColor: AREA_COLORS[site.area] + '20' }]}>
-                  <Text style={styles.siteStatIconText}>{site.icon}</Text>
+                  <AppIcon name="location" size={18} color={AREA_COLORS[site.area]} />
                 </View>
                 <View>
                   <Text style={styles.siteStatName}>{site.label}</Text>
@@ -250,9 +250,9 @@ export default function InjectionSitesScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
@@ -277,12 +277,12 @@ const styles = themed({
   bodyMapCard: { padding: 0, overflow: 'hidden' },
   bodyMap: { height: 400, position: 'relative' },
   bodyOutline: { flex: 1, position: 'relative' },
-  head: { position: 'absolute', top: '2%', left: '50%', marginLeft: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  armLeft: { position: 'absolute', top: '17%', left: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  armRight: { position: 'absolute', top: '17%', right: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  torso: { position: 'absolute', top: '17%', left: '28%', width: '44%', height: '40%', borderRadius: 20, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  legLeft: { position: 'absolute', top: '58%', left: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
-  legRight: { position: 'absolute', top: '58%', right: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7' },
+  head: { position: 'absolute', top: '2%', left: '50%', marginLeft: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
+  armLeft: { position: 'absolute', top: '17%', left: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
+  armRight: { position: 'absolute', top: '17%', right: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
+  torso: { position: 'absolute', top: '17%', left: '28%', width: '44%', height: '40%', borderRadius: 20, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
+  legLeft: { position: 'absolute', top: '58%', left: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
+  legRight: { position: 'absolute', top: '58%', right: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
   sitePin: { position: 'absolute', transform: [{ translateX: -12 }, { translateY: -12 }], zIndex: 10 },
   sitePinSelected: { zIndex: 20, transform: [{ translateX: -12 }, { translateY: -12 }, { scale: 1.3 }] },
   sitePinRecommended: { zIndex: 15, transform: [{ translateX: -12 }, { translateY: -12 }] },
@@ -290,7 +290,7 @@ const styles = themed({
   sitePinDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },
   sitePinLabel: { fontSize: 10 },
   sitePinRecommended_dot: { borderColor: '#f97316', backgroundColor: '#fff7ed' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendColor: { width: 16, height: 16, borderRadius: 4 },
   legendPin: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff', borderWidth: 2, borderColor: '#16a34a' },
@@ -311,7 +311,7 @@ const styles = themed({
   siteStatLabel: { fontSize: 11, color: '#71717a', marginTop: 2 },
   recommendedBadge: { marginTop: 12, alignSelf: 'flex-start' },
   historyCard: { padding: 16, maxHeight: 300 },
-  historyItem: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f4f4f5' },
+  historyItem: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eef2f7' },
   historyItemDate: { alignItems: 'center', minWidth: 50 },
   historyItemDay: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   historyItemMonth: { fontSize: 10, color: '#71717a', textTransform: 'uppercase' },
@@ -323,7 +323,7 @@ const styles = themed({
   rotationCard: { padding: 16 },
   rotationSteps: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', marginBottom: 16 },
   rotationStep: { alignItems: 'center', gap: 8 },
-  rotationStepCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#f4f4f5', borderWidth: 2, borderColor: '#e4e4e7', justifyContent: 'center', alignItems: 'center' },
+  rotationStepCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0', justifyContent: 'center', alignItems: 'center' },
   rotationStepCircleCurrent: { backgroundColor: '#16a34a', borderColor: '#16a34a' },
   rotationStepNumber: { fontSize: 18, fontWeight: '700', color: '#71717a' },
   rotationStepLabel: { fontSize: 11, color: '#52525b', textAlign: 'center', maxWidth: 80 },

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -92,7 +92,7 @@ export default function SideEffectsScreen() {
   if (!activeMed) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>⚠️</Text>
+        <AppIcon name="alert-circle" size={44} />
         <Text style={styles.emptyTitle}>Nenhum medicamento ativo</Text>
         <Text style={styles.emptyDesc}>Configure seu medicamento em Ajustes</Text>
         <Button variant="primary" onPress={() => router.push('/settings')}>
@@ -145,7 +145,7 @@ export default function SideEffectsScreen() {
         </View>
         {activeSE.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>✅</Text>
+            <AppIcon name="checkmark-circle" size={44} />
             <Text style={styles.emptyText}>Nenhum efeito ativo no momento</Text>
             <Text style={styles.emptyDesc}>Ótimo! Continue acompanhando</Text>
           </Card>
@@ -190,7 +190,7 @@ export default function SideEffectsScreen() {
           <Text style={styles.sectionTitle}>Resolvidos ({resolvedEffects.length})</Text>
           {resolvedEffects.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>🕘</Text>
+              <AppIcon name="time" size={44} />
               <Text style={styles.emptyText}>Nenhum efeito resolvido ainda</Text>
             </Card>
           ) : (
@@ -267,11 +267,11 @@ export default function SideEffectsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingSE ? 'Editar Efeito' : 'Novo Efeito Colateral'}</Text>
               <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Input
                 label="Nome do efeito"
                 value={formData.name}
@@ -310,7 +310,7 @@ export default function SideEffectsScreen() {
                 multiline
                 numberOfLines={4}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => { setShowModal(false); resetForm(); }}>
@@ -328,9 +328,9 @@ export default function SideEffectsScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
@@ -344,7 +344,7 @@ const styles = themed({
     paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     backgroundColor: '#fff',
   },
   filterChipActive: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
@@ -362,17 +362,18 @@ const styles = themed({
   seDate: { fontSize: 12, color: '#71717a', marginTop: 2 },
   seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
   seActions: { flexDirection: 'row', gap: 8 },
-  seCardResolved: { padding: 16, backgroundColor: '#fafafa' },
+  seCardResolved: { padding: 16, backgroundColor: '#f2f5f9' },
   seResolvedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   seNameResolved: { fontSize: 15, fontWeight: '600', color: '#52525b' },
   seMeta: { flexDirection: 'row', gap: 12, marginTop: 4, flexWrap: 'wrap' },
   commonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  commonChip: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 20 },
+  commonChip: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 20 },
   commonChipText: { fontSize: 13, color: '#3f3f46' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '85%', maxWidth: 520, overflow: 'hidden' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 16 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
   severityOptions: { flexDirection: 'row', gap: 12 },
@@ -383,12 +384,12 @@ const styles = themed({
     gap: 8, 
     padding: 16, 
     borderWidth: 2, 
-    borderColor: '#e4e4e7', 
+    borderColor: '#e4e9f0', 
     borderRadius: 12,
   },
   severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   severityDot: { width: 12, height: 12, borderRadius: 6 },
   severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   severityLabelSelected: { color: '#16a34a' },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

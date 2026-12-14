@@ -29,6 +29,18 @@ export const radius = {
   pill: 999,
 } as const;
 
+/** Tamanhos de ícone (usar em vez de números soltos). */
+export const iconSize = {
+  xs: 14,
+  sm: 16,
+  md: 18,
+  lg: 22,
+  xl: 26,
+  '2xl': 32,
+  '3xl': 44,
+  '4xl': 52,
+} as const;
+
 /** Tamanhos de fonte e altura de linha. */
 export const type = {
   caption: { fontSize: 11, lineHeight: 15 },

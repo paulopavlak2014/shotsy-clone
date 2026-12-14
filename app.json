@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shotsy",
     "slug": "shotsy-clone",
-    "version": "1.9.1",
+    "version": "1.9.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -27,7 +27,7 @@
         "backgroundColor": "#16a34a"
       },
       "package": "com.shotsy.app",
-      "versionCode": 23,
+      "versionCode": 24,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE"

@@ -17,7 +17,7 @@ interface BadgeProps {
  * uma faixa clara em tema escuro, porque a cor era fixa.
  */
 const LIGHT_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }> = {
-  default: { bg: '#f4f4f5', text: '#3f3f46', dot: '#71717a' },
+  default: { bg: '#eef2f7', text: '#3f3f46', dot: '#71717a' },
   success: { bg: '#dcfce7', text: '#166534', dot: '#16a34a' },
   warning: { bg: '#fff7ed', text: '#9a3412', dot: '#f97316' },
   danger: { bg: '#fef2f2', text: '#991b1b', dot: '#ef4444' },

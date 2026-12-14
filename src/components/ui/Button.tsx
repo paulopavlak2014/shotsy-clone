@@ -37,7 +37,7 @@ const variantStyles: Record<Variant, VariantStyle> = {
 
 const sizeStyles: Record<Size, { paddingVertical: number; paddingHorizontal: number; fontSize: number; borderRadius: number; gap: number }> = {
   small: { paddingVertical: 8, paddingHorizontal: 14, fontSize: 13, borderRadius: 10, gap: 6 },
-  medium: { paddingVertical: 12, paddingHorizontal: 18, fontSize: 15, borderRadius: 12, gap: 8 },
+  medium: { paddingVertical: 12, paddingHorizontal: 18, fontSize: 15, borderRadius: 14, gap: 8 },
   large: { paddingVertical: 15, paddingHorizontal: 22, fontSize: 16, borderRadius: 14, gap: 10 },
 };
 

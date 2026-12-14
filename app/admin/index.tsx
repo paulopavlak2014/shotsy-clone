@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { Button } from '@/components/ui';
+import { Button, AppIcon } from '@/components/ui';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { themed, useTheme } from '@/theme';
@@ -109,7 +109,7 @@ export default function AdminLogin() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.logoContainer}>
-          <Text style={styles.logo}>🛡️</Text>
+          <AppIcon name="shield-checkmark" size={44} color="#16a34a" />
           <Text style={styles.title}>Shotsy Admin</Text>
           <Text style={styles.subtitle}>Painel de administração</Text>
         </View>
@@ -149,7 +149,7 @@ export default function AdminLogin() {
 }
 
 const styles = themed({
-  container: { flex: 1, backgroundColor: '#fafafa', justifyContent: 'center', padding: 24 },
+  container: { flex: 1, backgroundColor: '#f2f5f9', justifyContent: 'center', padding: 24 },
   scrollContent: { flexGrow: 1, justifyContent: 'center' },
   logoContainer: { alignItems: 'center', marginBottom: 32 },
   logo: { fontSize: 64, marginBottom: 8 },
@@ -160,7 +160,7 @@ const styles = themed({
   input: {
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,

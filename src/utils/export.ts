@@ -72,8 +72,8 @@ export function buildReportHtml(data: ReportData): string {
   .sub { color: #71717a; font-size: 13px; margin: 0 0 24px; }
   h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .5px; color: #3f3f46; margin: 24px 0 8px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th { text-align: left; background: #f4f4f5; color: #3f3f46; padding: 8px; border-bottom: 1px solid #e4e4e7; }
-  td { padding: 8px; border-bottom: 1px solid #f4f4f5; }
+  th { text-align: left; background: #eef2f7; color: #3f3f46; padding: 8px; border-bottom: 1px solid #e4e9f0; }
+  td { padding: 8px; border-bottom: 1px solid #eef2f7; }
   .empty { text-align: center; color: #a1a1aa; padding: 16px; }
   footer { margin-top: 28px; font-size: 10px; color: #a1a1aa; }
 </style>

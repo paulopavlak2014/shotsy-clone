@@ -42,7 +42,7 @@ export default function AdminAnalytics() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   card: { padding: 18, gap: 10, maxWidth: 760 },
   title: { fontSize: 17, fontWeight: '700', color: '#18181b' },

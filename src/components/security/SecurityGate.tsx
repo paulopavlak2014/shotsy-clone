@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
-import { Button, Input } from '@/components/ui';
+import { Button, Input, AppIcon } from '@/components/ui';
 import { useSettings } from '@/hooks';
 import { authenticateBiometric, biometricsAvailable } from '@/services/biometrics';
 import { verifyPin } from '@/utils/pin';
@@ -80,7 +80,7 @@ export function SecurityGate({ children }: { children: React.ReactNode }) {
 
   const lockCard = (
     <View style={styles.card}>
-      <Text style={styles.icon}>🔒</Text>
+      <AppIcon name="lock-closed" size={44} color="#16a34a" />
       <Text style={styles.title}>Shotsy bloqueado</Text>
       <Text style={styles.subtitle}>Seus dados continuam só neste dispositivo.</Text>
 
@@ -142,7 +142,7 @@ const styles = themed({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#fafafa',
+    backgroundColor: '#f2f5f9',
   },
   splashText: { color: '#71717a' },
   container: {
@@ -150,7 +150,7 @@ const styles = themed({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#fafafa',
+    backgroundColor: '#f2f5f9',
   },
   card: {
     width: '100%',
@@ -158,7 +158,7 @@ const styles = themed({
     backgroundColor: '#fff',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     padding: 24,
     gap: 12,
   },

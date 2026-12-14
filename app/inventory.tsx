@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader } from '@/components/ui';
+import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon } from '@/components/ui';
 import { formatCurrency, formatDateOnly } from '@/utils/format';
 import {
   costPerDose,
@@ -45,7 +45,7 @@ export default function InventoryScreen() {
   if (!activeMed) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>📦</Text>
+        <AppIcon name="cube" size={44} />
         <Text style={styles.emptyTitle}>Nenhum tratamento ativo</Text>
         <Text style={styles.emptyDesc}>Cadastre um tratamento em Ajustes para controlar o estoque.</Text>
       </View>
@@ -162,7 +162,7 @@ export default function InventoryScreen() {
         <Text style={styles.sectionTitle}>Itens ({items.length})</Text>
         {items.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>📦</Text>
+            <AppIcon name="cube" size={44} />
             <Text style={styles.emptyText}>Nenhum item de estoque</Text>
             <Text style={styles.emptyDesc}>Adicione a quantidade comprada para acompanhar as doses.</Text>
           </Card>
@@ -215,7 +215,7 @@ export default function InventoryScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{form.id ? 'Editar item' : 'Novo item de estoque'}</Text>
               <TouchableOpacity onPress={() => setVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
             <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={styles.modalBody}>
@@ -278,7 +278,7 @@ export default function InventoryScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statCard: { flex: 1, minWidth: 140, paddingVertical: 16, alignItems: 'center', gap: 2 },
@@ -301,14 +301,14 @@ const styles = themed({
   emptyIcon: { fontSize: 36 },
   emptyText: { fontSize: 15, fontWeight: '600', color: '#3f3f46' },
   emptyDesc: { fontSize: 12.5, color: '#71717a', textAlign: 'center' },
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8, backgroundColor: '#fafafa' },
+  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8, backgroundColor: '#f2f5f9' },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%', width: '100%', maxWidth: 620, alignSelf: 'center' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 17, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 14 },
   formRow: { flexDirection: 'row', gap: 12 },
   modalHint: { fontSize: 11.5, color: '#71717a' },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

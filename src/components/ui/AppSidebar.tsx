@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from './AppIcon';
 import { usePathname, useRouter } from 'expo-router';
 import { themed, useTheme } from '@/theme';
 
@@ -37,7 +38,7 @@ export function AppSidebar() {
   return (
     <View style={styles.root}>
       <View style={styles.brandRow}>
-        <Text style={styles.brandIcon}>💉</Text>
+        <AppIcon name="pulse" size={26} color="#16a34a" />
         <View>
           <Text style={styles.brand}>Shotsy</Text>
           <Text style={styles.brandSub}>Acompanhamento GLP-1</Text>
@@ -98,7 +99,7 @@ const styles = themed({
     paddingVertical: 18,
     backgroundColor: '#fff',
     borderRightWidth: 1,
-    borderRightColor: '#e4e4e7',
+    borderRightColor: '#e4e9f0',
     gap: 4,
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, marginBottom: 18 },

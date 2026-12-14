@@ -2,6 +2,27 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.2] — 2026-12-13
+
+### Design system e ícones
+- **Nenhum emoji como ícone**: toda a interface passou a usar ícones vetoriais (biblioteca já
+  usada no app) com tamanho e cor do tema. Emojis antigos de medicamentos continuam gravados
+  no banco, mas são traduzidos para ícones na exibição — sem migração e sem alterar tratamentos.
+- Componente único `AppIcon`, com mapa semântico (dose, peso, sintomas, diário, estoque,
+  rotação, dinheiro, calendário, relatório…) e escala de tamanho em `tokens.ts`.
+- Cards passam a usar a cor de borda do tema (corrige a borda clara no modo escuro).
+- Modais com o mesmo raio dos cartões e corpo rolável: o rodapé (Cancelar/Confirmar) não
+  fica mais cortado em telas baixas.
+
+### Acabamento visual
+- Fundo mais claro e neutro, bordas suaves e **cartões com raio maior e sombra difusa**.
+- **Barra de navegação flutuante** (cantos arredondados, sem linha superior).
+- **Progresso**: novo gráfico **Peso + doses (90 dias)** com dois eixos, grade, legenda e
+  leitura da última dose.
+- Início: “Iniciado hoje” em vez de “0 meses e 0 dias”; variação de peso mostra a data real
+  quando a última medição é antiga.
+- Nenhuma alteração em medicamentos, doses ou dados existentes.
+
 ## [1.9.1] — 2026-12-13
 
 ### Mapa de aplicação

@@ -22,7 +22,7 @@ export function Switch({
       onValueChange={onValueChange}
       disabled={disabled}
       thumbColor={thumbColor || (value ? '#16a34a' : '#fff')}
-      trackColor={{ false: '#e4e4e7', true: '#86efac', ...(typeof trackColor === 'object' ? trackColor : {}) }}
+      trackColor={{ false: '#e4e9f0', true: '#86efac', ...(typeof trackColor === 'object' ? trackColor : {}) }}
       style={style}
     />
   );

@@ -11,5 +11,7 @@ export * from './ScreenHeader';
 export * from './Dialog';
 export * from './WebShell';
 export * from './WeightChart';
+export * from './WeightDoseChart';
 export * from './MedicationLevelChart';
 export * from './BodySiteMap';
+export * from './AppIcon';

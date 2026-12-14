@@ -31,7 +31,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
-            background-color: #fafafa;
+            background-color: #f2f5f9;
           }
           #root { display: flex; height: 100%; flex: 1; }
           * { -webkit-tap-highlight-color: transparent; }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightChart, MedicationLevelChart, AppAlert, DateField } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, WeightChart, WeightDoseChart, MedicationLevelChart, AppAlert, DateField, AppIcon } from '@/components/ui';
 import { formatDateOnly, formatDose } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
@@ -32,6 +32,27 @@ export default function ProgressScreen() {
 
   const [exporting, setExporting] = useState(false);
   const [levelPeriod, setLevelPeriod] = useState<30 | 90>(30);
+
+  const combined = useMemo(() => {
+    const since = Date.now() - 90 * DAY;
+    return {
+      weights: entries
+        .filter((entry) => entry.measuredAt >= since)
+        .sort((a, b) => a.measuredAt - b.measuredAt)
+        .map((entry) => ({ date: entry.measuredAt, weight: entry.weight })),
+      doses: injections
+        .filter(
+          (injection) =>
+            injection.status === 'administered' &&
+            (injection.administeredAt ?? injection.scheduledAt) >= since
+        )
+        .map((injection) => ({
+          date: injection.administeredAt ?? injection.scheduledAt,
+          dose: injection.dose,
+        }))
+        .sort((a, b) => a.date - b.date),
+    };
+  }, [entries, injections]);
   const [goalVisible, setGoalVisible] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalDateInput, setGoalDateInput] = useState<number | null>(null);
@@ -304,13 +325,13 @@ export default function ProgressScreen() {
             delta={weekChange}
             deltaLabel="vs 7 dias"
             deltaColor={weekChange < 0 ? '#16a34a' : weekChange > 0 ? '#ef4444' : '#71717a'}
-            icon="⚖️"
+            icon={<AppIcon name="scale" size={18} color="#3b82f6" />}
             color="#3b82f6"
           />
           <StatCard
             title="IMC"
             value={latestWeight?.bmi ? latestWeight.bmi.toFixed(1) : '—'}
-            icon="📊"
+            icon={<AppIcon name="stats-chart" size={18} color="#f97316" />}
             color="#f97316"
           />
           <StatCard
@@ -318,13 +339,13 @@ export default function ProgressScreen() {
             value={stats?.start != null ? formatDose(stats.totalLost, 'kg') : '—'}
             delta={stats?.start != null ? stats.totalLostPercent : undefined}
             deltaLabel="% do inicial"
-            icon="📉"
+            icon={<AppIcon name="trending-down" size={18} color="#16a34a" />}
             color="#16a34a"
           />
           <StatCard
             title="Registros"
             value={stats?.entriesCount || 0}
-            icon="📝"
+            icon={<AppIcon name="create" size={18} color="#8b5cf6" />}
             color="#8b5cf6"
           />
         </View>
@@ -342,9 +363,31 @@ export default function ProgressScreen() {
             />
           ) : (
             <View style={styles.emptyChart}>
-              <Text style={styles.emptyChartIcon}>📊</Text>
+              <AppIcon name="stats-chart" size={32} />
               <Text style={styles.emptyChartText}>Adicione medições para ver o gráfico</Text>
               <Text style={styles.emptyChartDesc}>Mínimo 2 pontos para tendência</Text>
+            </View>
+          )}
+        </Card>
+      </View>
+
+      {/* Peso + doses */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Peso + doses (90 dias)</Text>
+        <Card style={styles.chartCard}>
+          {combined.weights.length > 1 && combined.doses.length > 0 ? (
+            <WeightDoseChart
+              weights={combined.weights}
+              doses={combined.doses}
+              doseUnit={activeMed?.doseUnit ?? 'mg'}
+            />
+          ) : (
+            <View style={styles.emptyChart}>
+              <AppIcon name="trending-up" size={32} />
+              <Text style={styles.emptyChartText}>Dados insuficientes</Text>
+              <Text style={styles.emptyChartDesc}>
+                Registre pelo menos 2 pesos e 1 aplicação nos últimos 90 dias.
+              </Text>
             </View>
           )}
         </Card>
@@ -421,7 +464,7 @@ export default function ProgressScreen() {
         <Card style={styles.chartCard}>
           {!isValidHalfLife(levelData.halfLife) ? (
             <View style={styles.emptyChart}>
-              <Text style={styles.emptyChartIcon}>💧</Text>
+              <AppIcon name="water" size={32} />
               <Text style={styles.emptyChartText}>Curva indisponível</Text>
               <Text style={styles.emptyChartDesc}>
                 Cadastre a meia-vida do medicamento em Ajustes → Catálogo → medicamento
@@ -430,7 +473,7 @@ export default function ProgressScreen() {
             </View>
           ) : levelData.series.length === 0 || levelData.peak === 0 ? (
             <View style={styles.emptyChart}>
-              <Text style={styles.emptyChartIcon}>💧</Text>
+              <AppIcon name="water" size={32} />
               <Text style={styles.emptyChartText}>Sem aplicações no período</Text>
               <Text style={styles.emptyChartDesc}>
                 Registre uma aplicação para ver a curva estimada de nível.
@@ -451,7 +494,7 @@ export default function ProgressScreen() {
               <StatCard
                 title="% Gordura"
                 value={`${latestWeight.bodyFat}%`}
-                icon="🔥"
+                icon={<AppIcon name="flame" size={18} color="#f97316" />}
                 color="#f97316"
               />
             )}
@@ -459,7 +502,7 @@ export default function ProgressScreen() {
               <StatCard
                 title="Massa Muscular"
                 value={`${latestWeight.muscleMass} kg`}
-                icon="💪"
+                icon={<AppIcon name="barbell" size={18} color="#8b5cf6" />}
                 color="#8b5cf6"
               />
             )}
@@ -474,7 +517,7 @@ export default function ProgressScreen() {
         </View>
         {entries.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>⚖️</Text>
+            <AppIcon name="scale" size={44} />
             <Text style={styles.emptyText}>Nenhum registro de peso</Text>
             <Text style={styles.emptyDesc}>Toque em “Registrar” para começar</Text>
           </Card>
@@ -493,8 +536,8 @@ export default function ProgressScreen() {
                       {entry.bmi && <Text style={styles.entryBMI}>IMC: {entry.bmi}</Text>}
                     </View>
                     <View style={styles.entryMeta}>
-                      {entry.bodyFat && <Badge variant="default" size="small">🔥 {entry.bodyFat}%</Badge>}
-                      {entry.muscleMass && <Badge variant="default" size="small">💪 {entry.muscleMass}kg</Badge>}
+                      {entry.bodyFat && <Badge variant="default" size="small">{entry.bodyFat}% gordura</Badge>}
+                      {entry.muscleMass && <Badge variant="default" size="small">{entry.muscleMass} kg músculo</Badge>}
                     </View>
                     {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
                   </View>
@@ -528,17 +571,17 @@ export default function ProgressScreen() {
         <Text style={styles.sectionTitle}>Relatórios</Text>
         <View style={styles.grid}>
           <Card onPress={handleExportPdf} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📄</Text>
+            <AppIcon name="document-text" size={26} />
             <Text style={styles.actionTitle}>Exportar PDF</Text>
             <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para levar ao médico'}</Text>
           </Card>
           <Card onPress={handleExportCsv} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📊</Text>
+            <AppIcon name="stats-chart" size={26} />
             <Text style={styles.actionTitle}>Exportar CSV</Text>
             <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
           </Card>
           <Card onPress={handleConsultationReport} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📋</Text>
+            <AppIcon name="clipboard" size={26} />
             <Text style={styles.actionTitle}>Relatório de consulta</Text>
             <Text style={styles.actionDesc}>
               {exporting ? 'Gerando…' : '1 página em PDF (90 dias)'}
@@ -561,11 +604,11 @@ export default function ProgressScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingEntry ? 'Editar Peso' : 'Registrar Peso'}</Text>
               <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <View style={styles.formRow}>
                 <Input
                   label="Peso (kg) *"
@@ -614,7 +657,7 @@ export default function ProgressScreen() {
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => { setShowModal(false); resetForm(); }}>
@@ -634,10 +677,10 @@ export default function ProgressScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Meta de peso</Text>
               <TouchableOpacity onPress={() => setGoalVisible(false)}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Input
                 label="Peso-alvo (kg)"
                 value={goalInput}
@@ -653,7 +696,7 @@ export default function ProgressScreen() {
               <Text style={styles.goalNote}>
                 A meta é um alvo pessoal e não substitui orientação médica.
               </Text>
-            </View>
+            </ScrollView>
             <View style={styles.modalFooter}>
               {savedGoalKg != null && (
                 <Button variant="ghost" onPress={clearGoal}>
@@ -671,14 +714,14 @@ export default function ProgressScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  levelPeriods: { flexDirection: 'row', backgroundColor: '#f4f4f5', borderRadius: 10, padding: 3, gap: 2 },
+  levelPeriods: { flexDirection: 'row', backgroundColor: '#eef2f7', borderRadius: 10, padding: 3, gap: 2 },
   levelPeriod: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
   levelPeriodActive: { backgroundColor: '#fff' },
   levelPeriodText: { fontSize: 12, fontWeight: '600', color: '#71717a' },
@@ -690,7 +733,7 @@ const styles = themed({
   goalHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   goalValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
   goalDate: { fontSize: 12.5, color: '#71717a' },
-  goalTrack: { height: 8, borderRadius: 4, backgroundColor: '#f4f4f5', overflow: 'hidden', marginTop: 4 },
+  goalTrack: { height: 8, borderRadius: 4, backgroundColor: '#eef2f7', overflow: 'hidden', marginTop: 4 },
   goalFill: { height: 8, borderRadius: 4, backgroundColor: '#16a34a' },
   goalMeta: { fontSize: 12.5, color: '#52525b' },
   goalNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
@@ -728,9 +771,10 @@ const styles = themed({
   actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   formRow: { flexDirection: 'row', gap: 12 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '85%', maxWidth: 520, overflow: 'hidden' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 16 },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

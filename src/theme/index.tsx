@@ -43,11 +43,11 @@ export interface ThemeColors {
 }
 
 const light: ThemeColors = {
-  background: '#fafafa',
+  background: '#f2f5f9',
   surface: '#ffffff',
-  surfaceAlt: '#f4f4f5',
-  border: '#e4e4e7',
-  borderStrong: '#d4d4d8',
+  surfaceAlt: '#eef2f7',
+  border: '#e4e9f0',
+  borderStrong: '#d3dbe6',
   text: '#18181b',
   textSecondary: '#3f3f46',
   textBody: '#52525b',
@@ -73,12 +73,12 @@ const light: ThemeColors = {
 };
 
 const dark: ThemeColors = {
-  background: '#0f1216',
-  surface: '#171b21',
-  surfaceAlt: '#1f252c',
-  border: '#2b323b',
-  borderStrong: '#3a424c',
-  text: '#f4f4f5',
+  background: '#0b0f14',
+  surface: '#151b23',
+  surfaceAlt: '#1d2530',
+  border: '#2a333f',
+  borderStrong: '#3a4553',
+  text: '#eef2f7',
   textSecondary: '#d4d4d8',
   textBody: '#c0c8d1',
   textMuted: '#9aa4b0',

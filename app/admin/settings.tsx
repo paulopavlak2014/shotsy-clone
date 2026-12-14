@@ -282,9 +282,9 @@ export default function AdminSettings() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { marginTop: 12, color: '#71717a' },
   card: { padding: 16, gap: 10 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -300,12 +300,12 @@ const styles = themed({
     gap: 12,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#f4f4f5',
+    borderTopColor: '#eef2f7',
   },
   rowTitle: { fontSize: 14, fontWeight: '600', color: '#18181b' },
   rowSub: { fontSize: 11.5, color: '#71717a', marginTop: 2 },
   revokeButton: { alignSelf: 'flex-start', marginTop: 4 },
-  auditRow: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#f4f4f5' },
+  auditRow: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#eef2f7' },
   auditAction: { fontSize: 13.5, fontWeight: '600', color: '#3f3f46' },
   empty: { fontSize: 13, color: '#71717a', paddingVertical: 8 },
 });

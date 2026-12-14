@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch, AppIcon } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor } from '@/utils/dosing';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection, useUpdateUserMedication } from '@/hooks';
@@ -182,7 +182,7 @@ export default function DosePlannerScreen() {
   if (!selectedMed && userMeds.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>📅</Text>
+        <AppIcon name="calendar" size={52} />
         <Text style={styles.emptyTitle}>Nenhum medicamento configurado</Text>
         <Text style={styles.emptyDesc}>Adicione um medicamento em Ajustes primeiro</Text>
         <Button variant="primary" onPress={() => router.push('/settings')}>
@@ -479,9 +479,9 @@ export default function DosePlannerScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
@@ -491,16 +491,16 @@ const styles = themed({
   medSelector: { padding: 16 },
   medSelectorLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 12 },
   medOptions: { gap: 8 },
-  medOption: { padding: 16, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 12 },
+  medOption: { padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 12 },
   medOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   medOptionName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   medOptionDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
   titrationCard: { padding: 16 },
   titrationSteps: { flexDirection: 'row', gap: 8, overflow: 'hidden', marginBottom: 12 },
-  titrationStep: { flex: 1, minWidth: 80, alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e4e7' },
+  titrationStep: { flex: 1, minWidth: 80, alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e9f0' },
   titrationStepDone: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
   titrationStepActive: { backgroundColor: '#fff', borderColor: '#16a34a', borderWidth: 2 },
-  titrationStepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#e4e4e7', justifyContent: 'center', alignItems: 'center' },
+  titrationStepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#e4e9f0', justifyContent: 'center', alignItems: 'center' },
   titrationStepNumDone: { backgroundColor: '#16a34a' },
   titrationStepNumActive: { backgroundColor: '#16a34a' },
   titrationStepInfo: { alignItems: 'center' },
@@ -520,20 +520,20 @@ const styles = themed({
   frequencySelector: { flex: 1 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
   freqOptions: { flexDirection: 'row', gap: 8 },
-  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   freqOptLabelSelected: { color: '#16a34a' },
   daySelector: { flex: 1 },
   dayOptions: { flexDirection: 'row', gap: 6 },
-  dayOpt: { flex: 1, padding: 10, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  dayOpt: { flex: 1, padding: 10, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
   dayOptLabelSelected: { color: '#16a34a' },
   previewCard: { padding: 16 },
   previewHeader: { marginBottom: 12 },
   previewList: { gap: 8 },
-  previewItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f4f4f5' },
+  previewItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eef2f7' },
   previewDate: { fontSize: 14, color: '#52525b' },
   previewDose: { fontSize: 14, fontWeight: '600', color: '#18181b' },
   previewMore: { textAlign: 'center', color: '#71717a', marginTop: 8, fontSize: 13 },

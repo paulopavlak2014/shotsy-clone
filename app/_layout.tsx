@@ -134,7 +134,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa', padding: 24, gap: 16 },
+  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9', padding: 24, gap: 16 },
   errorCard: { backgroundColor: '#fef2f2', borderColor: '#fecaca', borderWidth: 1, borderRadius: 12, padding: 16, gap: 6, maxWidth: 520 },
   errorTitle: { fontSize: 15, fontWeight: '700', color: '#991b1b' },
   errorText: { fontSize: 13, color: '#7f1d1d' },

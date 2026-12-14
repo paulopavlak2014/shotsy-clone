@@ -4,10 +4,9 @@ import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, Button, WeightChart, BodySiteMap, BODY_SITES } from '@/components/ui';
+import { Card, Button, WeightChart, BodySiteMap, BODY_SITES, AppIcon, medIconName, type AppIconName } from '@/components/ui';
 import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSettings, useInventory } from '@/hooks';
-import { formatCurrency, formatDate, formatDose, frequencyLabel } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateOnly, formatDose, frequencyLabel } from '@/utils/format';
 import { totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { themed, useTheme } from '@/theme';
@@ -79,7 +78,7 @@ export default function Dashboard() {
         .map((i) => ({
           key: `inj-${i.id}`,
           at: i.administeredAt ?? i.scheduledAt,
-          icon: '💉',
+          icon: 'water',
           title: i.status === 'administered' ? 'Injeção registrada' : 'Injeção pulada',
           detail: `${formatDose(i.dose, i.doseUnit)}${i.site ? ` • ${i.site.replace('_', ' ')}` : ''}`,
         })),
@@ -88,14 +87,14 @@ export default function Dashboard() {
         .map((se) => ({
           key: `se-${se.id}`,
           at: se.startedAt,
-          icon: '⚠️',
+          icon: 'alert-circle',
           title: `Efeito: ${se.name}`,
           detail: SEVERITY_LABEL[se.severity] ?? se.severity,
         })),
       ...weights.map((w) => ({
         key: `weight-${w.id}`,
         at: w.measuredAt,
-        icon: '⚖️',
+        icon: 'scale',
         title: 'Peso registrado',
         detail: formatDose(w.weight, 'kg'),
       })),
@@ -191,13 +190,22 @@ export default function Dashboard() {
     weekEntry && currentWeight != null
       ? Math.round((currentWeight - weekEntry.weight) * 10) / 10
       : null;
+  const weekLabel = weekEntry
+    ? Date.now() - weekEntry.measuredAt > 10 * DAY
+      ? `desde ${formatDateOnly(weekEntry.measuredAt)}`
+      : 'na última semana'
+    : '';
   const treatmentDays = activeMed
     ? Math.max(0, Math.floor((Date.now() - activeMed.startDate) / DAY))
     : null;
   const treatmentLabel =
-    treatmentDays != null
-      ? `${Math.floor(treatmentDays / 30)} meses e ${treatmentDays % 30} dias em tratamento`
-      : '';
+    treatmentDays == null
+      ? ''
+      : treatmentDays < 1
+      ? 'Iniciado hoje'
+      : treatmentDays === 1
+      ? '1 dia em tratamento'
+      : `${Math.floor(treatmentDays / 30)} meses e ${treatmentDays % 30} dias em tratamento`;
   const nextLabel = !nextInjection
     ? 'Sem agenda'
     : isOverdue
@@ -252,7 +260,7 @@ export default function Dashboard() {
           <View style={styles.mainCardHeader}>
             <View style={styles.medInfo}>
               <View style={[styles.medIcon, { backgroundColor: activeMed.color + '20' }]}>
-                <Text style={styles.medIconText}>{activeMed.icon}</Text>
+                <AppIcon name={medIconName(activeMed.icon)} size={22} />
               </View>
               <View>
                 <Text style={styles.medName}>
@@ -278,7 +286,7 @@ export default function Dashboard() {
               <View style={styles.nextInjStatus}>
                 <View style={[styles.statusDot, { backgroundColor: isOverdue ? '#ef4444' : '#16a34a' }]} />
                 <Text style={[styles.nextInjLabel, { color: isOverdue ? '#ef4444' : '#16a34a' }]}>
-                  {isOverdue ? '⚠️ Injeção atrasada' : 'Próxima injeção'}
+                  {isOverdue ? 'Injeção atrasada' : 'Próxima injeção'}
                 </Text>
               </View>
               <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
@@ -290,7 +298,7 @@ export default function Dashboard() {
                   {isOverdue ? 'Registrar agora' : 'Registrar injeção'}
                 </Button>
                 <Button variant="outline" size="small" onPress={() => router.push('/injection-sites')}>
-                  <MaterialCommunityIcons name="rotate-3d-variant" size={16} color="#16a34a" />
+                  <AppIcon name="sync" size={16} color="#16a34a" />
                   <Text> Rotação</Text>
                 </Button>
               </View>
@@ -335,7 +343,7 @@ export default function Dashboard() {
       {!activeMed && (
         <Card style={styles.emptyCard}>
           <View style={styles.emptyContent}>
-            <Text style={styles.emptyIcon}>💉</Text>
+            <AppIcon name="medkit" size={44} />
             <Text style={styles.emptyTitle}>Nenhum medicamento configurado</Text>
             <Text style={styles.emptyDesc}>Adicione seu primeiro medicamento para começar</Text>
             <Button variant="primary" onPress={() => router.push('/settings')}>
@@ -352,7 +360,7 @@ export default function Dashboard() {
           <Card style={styles.metricCard}>
             <View style={styles.metricHeader}>
               <Text style={styles.metricLabel}>Peso inicial</Text>
-              <Text>⚖️</Text>
+              <AppIcon name="scale" size={18} />
             </View>
             <Text style={styles.metricValue}>
               {startWeight != null ? formatDose(startWeight, 'kg') : '—'}
@@ -362,7 +370,7 @@ export default function Dashboard() {
           <Card style={styles.metricCard}>
             <View style={styles.metricHeader}>
               <Text style={styles.metricLabel}>Peso atual</Text>
-              <Text>⚖️</Text>
+              <AppIcon name="scale" size={18} />
             </View>
             <Text style={styles.metricValue}>
               {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
@@ -377,7 +385,7 @@ export default function Dashboard() {
           <Card style={styles.metricCard}>
             <View style={styles.metricHeader}>
               <Text style={styles.metricLabel}>Perda total</Text>
-              <Text>📉</Text>
+              <AppIcon name="trending-down" size={18} />
             </View>
             <Text
               style={[
@@ -400,7 +408,7 @@ export default function Dashboard() {
             </Text>
             <Text style={styles.metricSub}>
               {weekChange != null
-                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} na última semana`
+                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel}`
                 : 'sem registro na semana'}
             </Text>
           </Card>
@@ -408,7 +416,7 @@ export default function Dashboard() {
           <Card style={styles.metricCard}>
             <View style={styles.metricHeader}>
               <Text style={styles.metricLabel}>Próxima dose</Text>
-              <Text>📅</Text>
+              <AppIcon name="calendar" size={18} />
             </View>
             <Text style={[styles.metricValue, { color: isOverdue ? '#ef4444' : '#3b82f6' }]}>
               {nextLabel}
@@ -422,7 +430,7 @@ export default function Dashboard() {
         <Card style={styles.investCard}>
           <View style={styles.metricHeader}>
             <Text style={styles.metricLabel}>Investimento total</Text>
-            <Text>💳</Text>
+            <AppIcon name="card" size={18} />
           </View>
           <View style={styles.investRow}>
             <Text style={styles.investValue}>{formatCurrency(spent)}</Text>
@@ -440,16 +448,16 @@ export default function Dashboard() {
         <Text style={styles.sectionTitle}>Registro rápido</Text>
         <View style={styles.quickGrid}>
           {[
-            { icon: '💉', title: 'Nova dose', to: '/injections' },
-            { icon: '⚖️', title: 'Novo peso', to: '/progress' },
-            { icon: '⚠️', title: 'Sintomas', to: '/side-effects' },
-            { icon: '📔', title: 'Diário', to: '/daily-log' },
-            { icon: '📦', title: 'Estoque', to: '/inventory' },
-            { icon: '🔄', title: 'Rotação', to: '/injection-sites' },
+            { icon: 'water', title: 'Nova dose', to: '/injections' },
+            { icon: 'scale', title: 'Novo peso', to: '/progress' },
+            { icon: 'alert-circle', title: 'Sintomas', to: '/side-effects' },
+            { icon: 'book', title: 'Diário', to: '/daily-log' },
+            { icon: 'cube', title: 'Estoque', to: '/inventory' },
+            { icon: 'sync', title: 'Rotação', to: '/injection-sites' },
           ].map((action) => (
             <Card key={action.to} onPress={() => router.push(action.to)} style={styles.quickCard}>
               <View style={styles.quickIconBox}>
-                <Text style={styles.quickIcon}>{action.icon}</Text>
+                <AppIcon name={action.icon as AppIconName} size={18} color="#16a34a" />
               </View>
               <Text style={styles.quickTitle}>{action.title}</Text>
               <Text style={styles.quickPlus}>+</Text>
@@ -466,7 +474,7 @@ export default function Dashboard() {
             <Card style={styles.measureCard}>
               <View style={styles.metricHeader}>
                 <Text style={styles.metricLabel}>Humor</Text>
-                <Text>🙂</Text>
+                <AppIcon name="happy" size={18} />
               </View>
               {moodPoints.length === 0 ? (
                 <Text style={styles.metricSub}>Sem registros no diário.</Text>
@@ -488,14 +496,14 @@ export default function Dashboard() {
             <Card style={styles.measureCard}>
               <View style={styles.metricHeader}>
                 <Text style={styles.metricLabel}>Peso</Text>
-                <Text>⚖️</Text>
+                <AppIcon name="scale" size={18} />
               </View>
               <Text style={styles.metricValue}>
                 {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
               </Text>
               <Text style={styles.metricSub}>
                 {weekChange != null
-                  ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} em 7 dias`
+                  ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel || 'em 7 dias'}`
                   : 'sem variação em 7 dias'}
               </Text>
             </Card>
@@ -548,7 +556,7 @@ export default function Dashboard() {
             </>
           ) : (
             <View style={styles.emptyChart}>
-              <Text style={styles.emptyChartIcon}>📊</Text>
+              <AppIcon name="stats-chart" size={32} />
               <Text style={styles.emptyChartText}>Nenhuma medição nos últimos {period} dias</Text>
               <Button variant="outline" size="small" onPress={() => router.push('/progress')}>
                 Registrar peso
@@ -567,7 +575,7 @@ export default function Dashboard() {
           ) : (
             periodData.events.map((event) => (
               <View key={event.key} style={styles.activityRow}>
-                <Text style={styles.activityIcon}>{event.icon}</Text>
+                <AppIcon name={event.icon as AppIconName} size={18} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.activityTitle}>{event.title}</Text>
                   <Text style={styles.activityDetail}>{event.detail}</Text>
@@ -628,23 +636,23 @@ export default function Dashboard() {
 }
 
 const styles = themed({
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { color: '#71717a' },
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
 
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   topInfo: { gap: 2 },
   pageTitle: { fontSize: 26, fontWeight: '800', color: '#18181b', letterSpacing: -0.4 },
   pageSubtitle: { fontSize: 13, color: '#71717a' },
-  periodRow: { flexDirection: 'row', backgroundColor: '#f4f4f5', borderRadius: 10, padding: 3, gap: 2 },
+  periodRow: { flexDirection: 'row', backgroundColor: '#eef2f7', borderRadius: 10, padding: 3, gap: 2 },
   periodButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   periodButtonActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 2 },
   periodLabel: { fontSize: 12.5, fontWeight: '600', color: '#71717a' },
   periodLabelActive: { color: '#16a34a', fontWeight: '700' },
 
   mainCard: { padding: 0, overflow: 'hidden' },
-  mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   medInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   medIcon: { width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   medIconText: { fontSize: 24 },
@@ -668,7 +676,7 @@ const styles = themed({
   siteTitle: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   siteName: { fontSize: 18, fontWeight: '800', color: '#18181b' },
   siteHint: { fontSize: 12, color: '#71717a', lineHeight: 16, marginBottom: 6 },
-  noInjCard: { padding: 20, alignItems: 'center', backgroundColor: '#fafafa' },
+  noInjCard: { padding: 20, alignItems: 'center', backgroundColor: '#f2f5f9' },
   noInjText: { fontSize: 16, color: '#71717a', marginBottom: 16 },
   emptyCard: { padding: 40, alignItems: 'center' },
   emptyContent: { alignItems: 'center', gap: 12 },
@@ -728,7 +736,7 @@ const styles = themed({
   emptyChartIcon: { fontSize: 36 },
   emptyChartText: { fontSize: 13, color: '#71717a', textAlign: 'center' },
   activityCard: { padding: 0 },
-  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f4f4f5' },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eef2f7' },
   activityIcon: { fontSize: 18 },
   activityTitle: { fontSize: 14, fontWeight: '600', color: '#18181b' },
   activityDetail: { fontSize: 12, color: '#71717a', marginTop: 1 },
@@ -740,6 +748,6 @@ const styles = themed({
   insightDetail: { fontSize: 13, lineHeight: 19, color: '#52525b' },
   insightBasis: { fontSize: 11, color: '#71717a' },
   insightNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
-  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7', alignItems: 'center', gap: 4 },
+  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 12, color: '#a1a1aa' },
 });

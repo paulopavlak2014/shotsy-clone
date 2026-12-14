@@ -4,24 +4,24 @@ import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect, useUpdateInjection } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
-  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍' },
-  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍' },
-  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍' },
-  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍' },
-  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍' },
-  { id: 'arm_right', label: 'Braço Direito', icon: '📍' },
+  { id: 'abdomen_left', label: 'Abdômen Esquerdo' },
+  { id: 'abdomen_right', label: 'Abdômen Direito' },
+  { id: 'thigh_left', label: 'Coxa Esquerda' },
+  { id: 'thigh_right', label: 'Coxa Direita' },
+  { id: 'arm_left', label: 'Braço Esquerdo' },
+  { id: 'arm_right', label: 'Braço Direito' },
 ];
 
 const STATUS_CONFIG = {
   pending: { label: 'Pendente', color: '#f97316', bg: '#fff7ed' },
   administered: { label: 'Realizada', color: '#16a34a', bg: '#dcfce7' },
-  skipped: { label: 'Pulada', color: '#6b7280', bg: '#f4f4f5' },
+  skipped: { label: 'Pulada', color: '#6b7280', bg: '#eef2f7' },
   missed: { label: 'Perdida', color: '#ef4444', bg: '#fef2f2' },
 };
 
@@ -387,11 +387,11 @@ export default function InjectionDetailScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Registrar Aplicação</Text>
               <TouchableOpacity onPress={() => setShowAdministerModal(false)}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Input
                 label="Dose Aplicada"
                 value={formData.dose}
@@ -411,7 +411,11 @@ export default function InjectionDetailScreen() {
                     ]}
                     onPress={() => setFormData({ ...formData, site: formData.site === site.id ? '' : site.id })}
                   >
-                    <Text style={styles.siteIcon}>{site.icon}</Text>
+                    <AppIcon
+                      name="location"
+                      size={16}
+                      color={formData.site === site.id ? '#16a34a' : '#71717a'}
+                    />
                     <Text style={[
                       styles.siteLabel,
                       formData.site === site.id && styles.siteLabelSelected,
@@ -430,7 +434,7 @@ export default function InjectionDetailScreen() {
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setShowAdministerModal(false)}>Cancelar</Button>
@@ -456,11 +460,11 @@ export default function InjectionDetailScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Novo Efeito Colateral</Text>
               <TouchableOpacity onPress={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Input
                 label="Nome do efeito"
                 value={seFormData.name}
@@ -499,7 +503,7 @@ export default function InjectionDetailScreen() {
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </ScrollView>
 
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => { setShowSEModal(false); setSEFormData({ name: '', severity: 'mild', notes: '' }); }}>
@@ -517,9 +521,9 @@ export default function InjectionDetailScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { color: '#71717a' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   backButton: { padding: 8 },
@@ -533,7 +537,7 @@ const styles = themed({
   infoLabel: { fontSize: 12, color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   infoValue: { fontSize: 18, fontWeight: '600', color: '#18181b' },
   infoNotes: { fontSize: 14, color: '#52525b', marginTop: 4 },
-  divider: { height: 1, backgroundColor: '#e4e4e7', marginVertical: 12 },
+  divider: { height: 1, backgroundColor: '#e4e9f0', marginVertical: 12 },
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
@@ -553,9 +557,10 @@ const styles = themed({
   seActions: { flexDirection: 'row', gap: 8 },
   seResolved: { fontSize: 12, color: '#16a34a', fontWeight: '600', marginTop: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '85%', maxWidth: 520, },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '85%', maxWidth: 520, overflow: 'hidden' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 16 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
   sitesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -564,7 +569,7 @@ const styles = themed({
     minWidth: '45%', 
     padding: 12, 
     borderWidth: 1, 
-    borderColor: '#e4e4e7', 
+    borderColor: '#e4e9f0', 
     borderRadius: 10, 
     alignItems: 'center',
     gap: 4,
@@ -581,12 +586,12 @@ const styles = themed({
     gap: 8, 
     padding: 16, 
     borderWidth: 2, 
-    borderColor: '#e4e4e7', 
+    borderColor: '#e4e9f0', 
     borderRadius: 12,
   },
   severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   severityDot: { width: 12, height: 12, borderRadius: 6 },
   severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   severityLabelSelected: { color: '#16a34a' },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

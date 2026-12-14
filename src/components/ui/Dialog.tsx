@@ -186,6 +186,6 @@ const styles = themed({
   primaryText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
   destructive: { backgroundColor: '#ef4444' },
   destructiveText: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
-  cancelButton: { backgroundColor: '#f4f4f5', borderWidth: 1, borderColor: '#e4e4e7' },
+  cancelButton: { backgroundColor: '#eef2f7', borderWidth: 1, borderColor: '#e4e9f0' },
   cancelText: { color: '#3f3f46', fontWeight: '600', fontSize: 14 },
 });

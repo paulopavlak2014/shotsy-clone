@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, AppIcon } from '@/components/ui';
 import { formatDate } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -68,7 +68,7 @@ export default function AdminUsers() {
           value={search}
           onChangeText={setSearch}
           onSubmitEditing={() => setPage(1)}
-          leftIcon="🔍"
+          leftIcon={<AppIcon name="search" size={18} />}
           style={styles.searchInput}
         />
       </Card>
@@ -136,9 +136,9 @@ export default function AdminUsers() {
 }
 
 const styles = themed({
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { marginTop: 16, color: '#71717a' },
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40 },
   header: { marginBottom: 24 },
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
@@ -155,7 +155,7 @@ const styles = themed({
   userName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   userEmail: { fontSize: 14, color: '#71717a', marginTop: 2 },
   userBadges: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  userStats: { flexDirection: 'row', gap: 24, marginBottom: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  userStats: { flexDirection: 'row', gap: 24, marginBottom: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
   stat: { flex: 1 },
   statValue: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   statLabel: { fontSize: 12, color: '#71717a', marginTop: 2 },

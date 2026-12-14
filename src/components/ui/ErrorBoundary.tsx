@@ -1,6 +1,7 @@
 import { Component, ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from './Button';
+import { AppIcon } from './AppIcon';
 
 interface Props {
   children: ReactNode;
@@ -44,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.icon}>⚠️</Text>
+          <AppIcon name="alert-circle" size={44} color="#f97316" />
           <Text style={styles.title}>Algo deu errado</Text>
           <Text style={styles.message}>
             O app encontrou um erro e parou esta tela. Seus dados continuam salvos no
@@ -63,17 +64,17 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fafafa' },
+  container: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12 },
   icon: { fontSize: 48, textAlign: 'center' },
   title: { fontSize: 20, fontWeight: '700', color: '#18181b', textAlign: 'center' },
   message: { fontSize: 14, lineHeight: 20, color: '#52525b', textAlign: 'center' },
   detailsBox: {
-    backgroundColor: '#f4f4f5',
+    backgroundColor: '#eef2f7',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
   },
   details: { fontSize: 11, color: '#3f3f46', fontFamily: 'monospace' },
 });

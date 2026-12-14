@@ -4,19 +4,19 @@ import { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon } from '@/components/ui';
 import { formatDateOnly, formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { inventoryWarnings } from '@/utils/inventory';
 import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useSkipInjection, useGenerateInjectionSchedule, useInventory } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
-  { id: 'abdomen_left', label: 'Abdômen Esquerdo', icon: '📍' },
-  { id: 'abdomen_right', label: 'Abdômen Direito', icon: '📍' },
-  { id: 'thigh_left', label: 'Coxa Esquerda', icon: '📍' },
-  { id: 'thigh_right', label: 'Coxa Direita', icon: '📍' },
-  { id: 'arm_left', label: 'Braço Esquerdo', icon: '📍' },
-  { id: 'arm_right', label: 'Braço Direito', icon: '📍' },
+  { id: 'abdomen_left', label: 'Abdômen Esquerdo' },
+  { id: 'abdomen_right', label: 'Abdômen Direito' },
+  { id: 'thigh_left', label: 'Coxa Esquerda' },
+  { id: 'thigh_right', label: 'Coxa Direita' },
+  { id: 'arm_left', label: 'Braço Esquerdo' },
+  { id: 'arm_right', label: 'Braço Direito' },
 ];
 
 const STATUS_LABELS = {
@@ -154,7 +154,7 @@ export default function InjectionsScreen() {
   if (!activeMed) {
     return (
       <View style={styles.emptyContainer}>
-        <Text style={styles.emptyIcon}>💉</Text>
+        <AppIcon name="medkit" size={44} />
         <Text style={styles.emptyTitle}>Nenhum medicamento ativo</Text>
         <Text style={styles.emptyDesc}>Configure seu medicamento em Ajustes</Text>
         <Button variant="primary" onPress={() => router.push('/settings')}>
@@ -337,7 +337,7 @@ export default function InjectionsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Registrar Injeção</Text>
               <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
@@ -361,7 +361,7 @@ export default function InjectionsScreen() {
                     ]}
                     onPress={() => setFormData({ ...formData, site: formData.site === site.id ? '' : site.id })}
                   >
-                    <Text style={styles.siteIcon}>{site.icon}</Text>
+                    <AppIcon name="location" size={16} color={formData.site === site.id ? '#16a34a' : '#71717a'} />
                     <Text style={[
                       styles.siteLabel,
                       formData.site === site.id && styles.siteLabelSelected,
@@ -402,7 +402,7 @@ export default function InjectionsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Agendar Injeções</Text>
               <TouchableOpacity onPress={() => setShowScheduleModal(false)}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
 
@@ -528,9 +528,9 @@ export default function InjectionsScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#fafafa' },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
@@ -574,8 +574,8 @@ const styles = themed({
   historyMeta: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' },
   historyNotes: { fontSize: 12, color: '#71717a', marginTop: 8, fontStyle: 'italic' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, maxHeight: '85%', width: '100%', maxWidth: 520, },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  modalContent: { backgroundColor: '#fff', borderRadius: 20, maxHeight: '85%', width: '100%', maxWidth: 520, },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalBody: { padding: 20, gap: 16 },
   modalScrollBody: { maxHeight: 420 },
@@ -586,7 +586,7 @@ const styles = themed({
     minWidth: '45%', 
     padding: 12, 
     borderWidth: 1, 
-    borderColor: '#e4e4e7', 
+    borderColor: '#e4e9f0', 
     borderRadius: 10, 
     alignItems: 'center',
     gap: 4,
@@ -595,9 +595,9 @@ const styles = themed({
   siteIcon: { fontSize: 20 },
   siteLabel: { fontSize: 12, color: '#3f3f46', textAlign: 'center' },
   siteLabelSelected: { color: '#16a34a', fontWeight: '600' },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
   frequencyOptions: { flexDirection: 'row', gap: 12 },
-  freqOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 10, alignItems: 'center' },
+  freqOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 10, alignItems: 'center' },
   freqOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   freqLabelSelected: { color: '#16a34a' },
@@ -608,7 +608,7 @@ const styles = themed({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     borderRadius: 8,
     alignItems: 'center',
   },
@@ -616,7 +616,7 @@ const styles = themed({
   intervalLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   intervalLabelSelected: { color: '#16a34a' },
   dayOptions: { flexDirection: 'row', gap: 8 },
-  dayOption: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  dayOption: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   dayOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   dayLabelSelected: { color: '#16a34a' },

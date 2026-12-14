@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
 import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, UserMedicationWithInfo } from '@/hooks';
 import * as FileSystem from 'expo-file-system';
@@ -21,15 +21,15 @@ import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encrypt
 import { biometricsAvailable } from '@/services/biometrics';
 
 const FREQUENCY_OPTIONS = [
-  { value: 'weekly', label: 'Semanal', icon: '📅' },
-  { value: 'daily', label: 'Diária', icon: '☀️' },
+  { value: 'weekly', label: 'Semanal' },
+  { value: 'daily', label: 'Diária' },
 ];
 
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 const MED_COLORS = ['#16a34a', '#3b82f6', '#f97316', '#8b5cf6', '#ef4444', '#0d9488', '#db2777', '#65a30d'];
 
-const MED_ICONS = ['💉', '💊', '🩹', '🧪', '⚕️', '🩺'];
+const MED_ICONS = MED_ICON_CHOICES.map((choice) => choice.emoji);
 
 /**
  * Salva um arquivo gerado.
@@ -845,7 +845,7 @@ export default function SettingsScreen() {
 
         {activeTreatments.length === 0 && inactiveTreatments.length === 0 ? (
           <Card style={styles.addMedCard} onPress={openNewTreatment}>
-            <Text style={styles.addMedIcon}>💉</Text>
+            <AppIcon name="medkit" size={26} color="#16a34a" />
             <Text style={styles.addMedTitle}>Nenhum medicamento ainda</Text>
             <Text style={styles.addMedText}>Toque aqui para adicionar seu primeiro medicamento</Text>
           </Card>
@@ -921,7 +921,7 @@ export default function SettingsScreen() {
               style={[styles.catalogRow, idx === catalogList.length - 1 && styles.catalogRowLast]}
             >
               <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
-                <Text style={styles.medIconText}>{med.icon ?? '💉'}</Text>
+                <AppIcon name={medIconName(med.icon)} size={22} />
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -1108,7 +1108,7 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>Privacidade</Text>
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Ionicons name="lock-closed-outline" size={20} color="#16a34a" />
+            <Ionicons name="lock-closed-outline" size={18} color="#16a34a" />
             <Text style={[styles.settingDesc, { flex: 1 }]}>
               Seus dados ficam apenas neste dispositivo. Nada é enviado para servidores.
             </Text>
@@ -1177,10 +1177,10 @@ export default function SettingsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Exportar Backup</Text>
               <TouchableOpacity onPress={() => setExportVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Text style={styles.modalSectionTitle}>Formato</Text>
               <View style={styles.exportOptions}>
                 {(['json', 'csv'] as const).map((fmt) => (
@@ -1221,7 +1221,7 @@ export default function SettingsScreen() {
                   )}
                 </>
               )}
-            </View>
+            </ScrollView>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setExportVisible(false)}>Cancelar</Button>
               <Button variant="primary" onPress={handleExport}>Exportar</Button>
@@ -1237,10 +1237,10 @@ export default function SettingsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Importar Backup</Text>
               <TouchableOpacity onPress={() => setImportVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Text style={styles.modalSectionTitle}>Cole o conteúdo do arquivo .json exportado</Text>
               <Input
                 value={importText}
@@ -1257,7 +1257,7 @@ export default function SettingsScreen() {
                 secureTextEntry
                 placeholder="Somente para backups protegidos"
               />
-            </View>
+            </ScrollView>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setImportVisible(false)}>Cancelar</Button>
               <Button variant="primary" onPress={handleImport}>Importar</Button>
@@ -1272,10 +1272,10 @@ export default function SettingsScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Definir PIN</Text>
               <TouchableOpacity onPress={() => setPinVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={24} color="#71717a" />
+                <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
-            <View style={styles.modalBody}>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
               <Text style={styles.settingDesc}>
                 Use de 4 a 8 dígitos. O PIN fica apenas neste dispositivo e não pode ser recuperado.
               </Text>
@@ -1303,7 +1303,7 @@ export default function SettingsScreen() {
                 placeholder="••••"
               />
               {pinError ? <Text style={styles.pinError}>{pinError}</Text> : null}
-            </View>
+            </ScrollView>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setPinVisible(false)}>Cancelar</Button>
               <Button variant="primary" onPress={handleSavePin} loading={updateSetting.isPending}>
@@ -1331,7 +1331,7 @@ function IconButton({ icon, color, onPress, label }: { icon: any; color: string;
       accessibilityRole="button"
       accessibilityLabel={label ?? icon}
     >
-      <Ionicons name={icon} size={20} color={color} />
+      <Ionicons name={icon} size={18} color={color} />
     </TouchableOpacity>
   );
 }
@@ -1354,7 +1354,7 @@ function TreatmentCard({
     <Card style={styles.medCard}>
       <View style={styles.medCardHeader}>
         <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
-          <Text style={styles.medIconText}>{med.icon ?? '💊'}</Text>
+          <AppIcon name={medIconName(med.icon)} size={22} />
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1442,7 +1442,7 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{isEditing ? 'Editar Medicamento' : 'Adicionar Medicamento'}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <Ionicons name="close-outline" size={24} color="#71717a" />
+              <Ionicons name="close-outline" size={22} color="#71717a" />
             </TouchableOpacity>
           </View>
 
@@ -1475,7 +1475,7 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                   }
                 >
                   <View style={[styles.medOptionIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
-                    <Text style={styles.medOptionIconText}>{med.icon ?? '💊'}</Text>
+                    <AppIcon name={medIconName(med.icon)} size={18} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.medOptionName}>{med.name}</Text>
@@ -1490,7 +1490,7 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                       <Text style={styles.medOptionHint}>{med.concentration}</Text>
                     ) : null}
                   </View>
-                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={20} color="#16a34a" />}
+                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={18} color="#16a34a" />}
                 </TouchableOpacity>
               ))}
             </View>
@@ -1640,7 +1640,7 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
               {isEditing ? 'Editar Medicamento' : 'Novo Medicamento'}
             </Text>
             <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <Ionicons name="close-outline" size={24} color="#71717a" />
+              <Ionicons name="close-outline" size={22} color="#71717a" />
             </TouchableOpacity>
           </View>
 
@@ -1739,7 +1739,7 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
                   style={[styles.iconSwatch, form.icon === icon && styles.iconSwatchSelected]}
                   onPress={() => setForm({ ...form, icon })}
                 >
-                  <Text style={{ fontSize: 20 }}>{icon}</Text>
+                  <AppIcon name={medIconName(icon)} size={18} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -1758,7 +1758,7 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 22 },
 
   section: { gap: 12 },
@@ -1779,12 +1779,12 @@ const styles = themed({
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#fff',
   },
-  titrationSection: { padding: 16, borderTopWidth: 1, borderTopColor: '#e4e4e7', backgroundColor: '#fafafa' },
+  titrationSection: { padding: 16, borderTopWidth: 1, borderTopColor: '#e4e9f0', backgroundColor: '#f2f5f9' },
   titrationTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 12 },
   titrationSteps: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   titrationStep: {
@@ -1795,7 +1795,7 @@ const styles = themed({
     borderRadius: 8,
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
   },
   titrationStepDone: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
   titrationStepActive: { backgroundColor: '#fff', borderColor: '#16a34a', borderWidth: 2 },
@@ -1803,7 +1803,7 @@ const styles = themed({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#e4e4e7',
+    backgroundColor: '#e4e9f0',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1814,7 +1814,7 @@ const styles = themed({
   treatmentFooter: {
     padding: 12,
     borderTopWidth: 1,
-    borderTopColor: '#e4e4e7',
+    borderTopColor: '#e4e9f0',
     alignItems: 'flex-end',
   },
 
@@ -1833,7 +1833,7 @@ const styles = themed({
     gap: 12,
     padding: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f4f4f5',
+    borderBottomColor: '#eef2f7',
   },
   catalogRowLast: { borderBottomWidth: 0 },
   catalogName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
@@ -1851,37 +1851,38 @@ const styles = themed({
     gap: 12,
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e4e9f0',
   },
   settingRowLast: { borderBottomWidth: 0 },
   settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
   settingDesc: { fontSize: 12, color: '#71717a', marginTop: 2 },
 
   themeOptions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8 },
+  themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8 },
   themeOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   themeLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   themeLabelSelected: { color: '#16a34a' },
 
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e4e7' },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   infoLabel: { fontSize: 14, color: '#71717a' },
   infoValue: { fontSize: 14, fontWeight: '600', color: '#18181b' },
 
-  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e4e7', alignItems: 'center', gap: 4 },
+  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0', alignItems: 'center', gap: 4 },
   footerText: { fontSize: 12, color: '#a1a1aa' },
 
   // Modais
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 16, width: '100%', maxHeight: '90%', overflow: 'hidden', maxWidth: 520, },
+  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '90%', overflow: 'hidden', maxWidth: 520, },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e4e7',
+    borderBottomColor: '#e4e9f0',
   },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 14 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
   modalHint: { fontSize: 12, color: '#71717a', marginTop: 6 },
@@ -1891,7 +1892,7 @@ const styles = themed({
     gap: 12,
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e4e4e7',
+    borderTopColor: '#e4e9f0',
   },
 
   medOptions: { gap: 8 },
@@ -1901,7 +1902,7 @@ const styles = themed({
     gap: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     borderRadius: 10,
   },
   medOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
@@ -1913,13 +1914,13 @@ const styles = themed({
 
   formRow: { flexDirection: 'row', gap: 12 },
   freqOptions: { flexDirection: 'row', gap: 8 },
-  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   freqOptLabelSelected: { color: '#16a34a' },
 
   dayOptions: { flexDirection: 'row', gap: 6 },
-  dayOpt: { flex: 1, paddingVertical: 10, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 8, alignItems: 'center' },
+  dayOpt: { flex: 1, paddingVertical: 10, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
   dayOptLabelSelected: { color: '#16a34a' },
@@ -1932,7 +1933,7 @@ const styles = themed({
     height: 44,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e4e4e7',
+    borderColor: '#e4e9f0',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#fff',
@@ -1940,7 +1941,7 @@ const styles = themed({
   iconSwatchSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
 
   exportOptions: { flexDirection: 'row', gap: 12 },
-  exportOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e4e7', borderRadius: 10, alignItems: 'flex-start' },
+  exportOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 10, alignItems: 'flex-start' },
   exportOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   exportLabel: { fontSize: 16, fontWeight: '600', color: '#18181b' },
   exportLabelSelected: { color: '#16a34a' },

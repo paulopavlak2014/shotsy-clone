@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, StatCard, ChartCard, ScreenHeader, AppAlert } from '@/components/ui';
+import { Card, StatCard, ChartCard, ScreenHeader, AppAlert, AppIcon } from '@/components/ui';
 import { formatNumber } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
 
@@ -89,7 +89,7 @@ export default function AdminDashboard() {
           value={stats.users ? formatNumber(stats.users.total) : '—'}
           delta={stats.users?.new_this_week}
           deltaLabel="novos esta semana"
-          icon="👥"
+          icon={<AppIcon name="people" size={18} color="#3b82f6" />}
           color="#16a34a"
         />
         <StatCard
@@ -97,7 +97,7 @@ export default function AdminDashboard() {
           value={stats.engagement ? formatNumber(stats.engagement.dau) : '—'}
           delta={stats.engagement?.mau}
           deltaLabel="ativos 30d"
-          icon="📈"
+          icon={<AppIcon name="trending-up" size={18} color="#16a34a" />}
           color="#3b82f6"
         />
         <StatCard
@@ -105,7 +105,7 @@ export default function AdminDashboard() {
           value={stats.injections ? formatNumber(stats.injections.total) : '—'}
           delta={stats.injections ? Math.round(stats.injections.adherence * 100) : undefined}
           deltaLabel="% aderência"
-          icon="💉"
+          icon={<AppIcon name="medical" size={18} color="#8b5cf6" />}
           color="#f97316"
         />
         <StatCard
@@ -164,24 +164,24 @@ export default function AdminDashboard() {
           {stats.available && (
             <>
           <Card onPress={() => router.push('/admin/users')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>👥</Text>
+            <AppIcon name="people" size={26} />
             <Text style={styles.actionTitle}>Gerenciar Usuários</Text>
             <Text style={styles.actionDesc}>Ver, editar, exportar</Text>
           </Card>
           <Card onPress={() => router.push('/admin/analytics')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📊</Text>
+            <AppIcon name="stats-chart" size={26} />
             <Text style={styles.actionTitle}>Analytics Detalhados</Text>
             <Text style={styles.actionDesc}>Funis, coortes, eventos</Text>
           </Card>
           <Card onPress={() => router.push('/admin/exports')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>📥</Text>
+            <AppIcon name="download" size={26} />
             <Text style={styles.actionTitle}>Exportar Dados</Text>
             <Text style={styles.actionDesc}>CSV, JSON, relatórios</Text>
           </Card>
             </>
           )}
           <Card onPress={() => router.push('/admin/settings')} style={styles.actionCard}>
-            <Text style={styles.actionIcon}>⚙️</Text>
+            <AppIcon name="settings" size={26} />
             <Text style={styles.actionTitle}>Configurações</Text>
             <Text style={styles.actionDesc}>Sistema, API, segurança</Text>
           </Card>
@@ -202,9 +202,9 @@ const styles = themed({
   notice: { padding: 16, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1, gap: 6 },
   noticeTitle: { fontSize: 15, fontWeight: '700', color: '#9a3412' },
   noticeText: { fontSize: 13, color: '#7c2d12', lineHeight: 18 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fafafa' },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { marginTop: 16, color: '#71717a' },
-  scroll: { flex: 1, backgroundColor: '#fafafa' },
+  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40 },
   header: { marginBottom: 24 },
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
