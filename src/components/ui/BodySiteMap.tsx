@@ -1,5 +1,6 @@
-import { TouchableOpacity, View } from 'react-native';
-import { themed, useTheme } from '@/theme';
+import { View } from 'react-native';
+import Svg, { Circle, G, Path } from 'react-native-svg';
+import { useTheme } from '@/theme';
 
 export type BodyArea = 'abdomen' | 'thigh' | 'arm';
 
@@ -7,22 +8,22 @@ export interface BodySite {
   id: string;
   label: string;
   area: BodyArea;
-  /** Posição em % dentro do desenho. */
-  x: number;
-  y: number;
+  /** Coordenadas no desenho (viewBox 200×360). */
+  cx: number;
+  cy: number;
 }
 
 /**
- * Os seis locais de aplicação, com nomes simples.
- * A posição é relativa ao desenho do corpo (0–100%).
+ * Seis locais de aplicação, com nomes simples.
+ * Abdômen fica ao lado do umbigo (não no peito).
  */
 export const BODY_SITES: BodySite[] = [
-  { id: 'abdomen_left', label: 'Abdômen esquerdo', area: 'abdomen', x: 41, y: 32 },
-  { id: 'abdomen_right', label: 'Abdômen direito', area: 'abdomen', x: 59, y: 32 },
-  { id: 'thigh_left', label: 'Coxa esquerda', area: 'thigh', x: 41, y: 72 },
-  { id: 'thigh_right', label: 'Coxa direita', area: 'thigh', x: 59, y: 72 },
-  { id: 'arm_left', label: 'Braço esquerdo', area: 'arm', x: 18, y: 34 },
-  { id: 'arm_right', label: 'Braço direito', area: 'arm', x: 82, y: 34 },
+  { id: 'abdomen_left', label: 'Abdômen esquerdo', area: 'abdomen', cx: 88, cy: 156 },
+  { id: 'abdomen_right', label: 'Abdômen direito', area: 'abdomen', cx: 112, cy: 156 },
+  { id: 'thigh_left', label: 'Coxa esquerda', area: 'thigh', cx: 86, cy: 262 },
+  { id: 'thigh_right', label: 'Coxa direita', area: 'thigh', cx: 114, cy: 262 },
+  { id: 'arm_left', label: 'Braço esquerdo', area: 'arm', cx: 52, cy: 140 },
+  { id: 'arm_right', label: 'Braço direito', area: 'arm', cx: 148, cy: 140 },
 ];
 
 interface Props {
@@ -34,8 +35,8 @@ interface Props {
 }
 
 /**
- * Desenho simples do corpo com os pontos de aplicação.
- * O ponto sugerido fica preenchido; o último usado tem anel.
+ * Corpo inteiro em linha única (SVG), com os pontos de aplicação.
+ * O sugerido fica preenchido; o último usado tem anel.
  */
 export function BodySiteMap({
   height = 220,
@@ -45,153 +46,73 @@ export function BodySiteMap({
   onSelect,
 }: Props) {
   const { colors } = useTheme();
-  const width = Math.round(height * 0.52);
+  const width = Math.round(height * 0.56);
+  const line = '#c7ccd4';
 
-  const dotColor = (site: BodySite) => {
-    if (site.id === selectedId) return colors.primary;
-    if (site.id === recommendedId) return colors.primary;
-    return colors.surface;
-  };
+  const body = [
+    // pescoço
+    'M100 56 L100 70',
+    // tronco (ombros até o quadril)
+    'M64 80 C70 116 74 168 80 206 C88 214 112 214 120 206 C126 168 130 116 136 80 Z',
+    // braço esquerdo
+    'M66 82 C60 112 54 152 49 198 L61 200 C66 160 68 120 72 90',
+    // braço direito
+    'M134 82 C140 112 146 152 151 198 L139 200 C134 160 132 120 128 90',
+    // perna esquerda
+    'M82 208 C80 250 80 292 80 330 L95 330 C95 292 96 250 98 212',
+    // perna direita
+    'M118 208 C120 250 120 292 120 330 L105 330 C105 292 104 250 102 212',
+    // pés
+    'M78 330 L97 330',
+    'M103 330 L122 330',
+  ].join(' ');
 
   return (
-    <View
-      style={[styles.body, { height, width }]}
-      accessibilityRole="image"
-      accessibilityLabel="Desenho do corpo com os locais de aplicação"
-    >
-      <View style={styles.head} />
-      <View style={styles.torso} />
-      <View style={styles.armLeft} />
-      <View style={styles.armRight} />
-      <View style={styles.legLeft} />
-      <View style={styles.legRight} />
+    <View style={{ alignSelf: 'center' }}>
+      <Svg width={width} height={height} viewBox="0 0 200 360">
+        {/* cabeça */}
+        <Circle cx={100} cy={34} r={22} stroke={line} strokeWidth={3} fill="none" />
+        {/* corpo */}
+        <Path
+          d={body}
+          stroke={line}
+          strokeWidth={3}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* umbigo (referência visual para o abdômen) */}
+        <Circle cx={100} cy={156} r={2.5} fill={line} />
 
-      {BODY_SITES.map((site) => {
-        const isRecommended = site.id === recommendedId;
-        const isSelected = site.id === selectedId;
-        const isLastUsed = site.id === lastUsedId;
-        const filled = isRecommended || isSelected;
+        {BODY_SITES.map((site) => {
+          const isRecommended = site.id === recommendedId;
+          const isSelected = site.id === selectedId;
+          const isLastUsed = site.id === lastUsedId;
+          const filled = isRecommended || isSelected;
 
-        return (
-          <TouchableOpacity
-            key={site.id}
-            activeOpacity={0.8}
-            disabled={!onSelect}
-            onPress={() => onSelect?.(site)}
-            style={[styles.pin, { left: `${site.x}%`, top: `${site.y}%` }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${site.label}${isRecommended ? ', local sugerido' : ''}`}
-            accessibilityState={{ selected: isSelected }}
-          >
-            <View
-              style={[
-                styles.dot,
-                {
-                  backgroundColor: filled ? dotColor(site) : colors.surface,
-                  borderColor: filled ? dotColor(site) : colors.borderStrong,
-                  borderWidth: isSelected ? 3 : 2,
-                },
-                isLastUsed && !filled && { borderColor: colors.primaryBorder },
-              ]}
-            >
-              {isRecommended && <View style={styles.innerDot} />}
-            </View>
-          </TouchableOpacity>
-        );
-      })}
+          return (
+            <G key={site.id} onPress={() => onSelect?.(site)}>
+              <Circle
+                cx={site.cx}
+                cy={site.cy}
+                r={9}
+                fill={filled ? colors.primary : isLastUsed ? colors.primarySoft : colors.surface}
+                stroke={filled || isLastUsed ? colors.primary : line}
+                strokeWidth={isSelected ? 3.5 : 2.5}
+                onPress={() => onSelect?.(site)}
+              />
+              {isRecommended && (
+                <Circle cx={site.cx} cy={site.cy} r={3} fill="#fff" onPress={() => onSelect?.(site)} />
+              )}
+            </G>
+          );
+        })}
+      </Svg>
     </View>
   );
 }
 
-/** Nome curto + área, para legenda. */
+/** Nome do local par(a) legenda. */
 export function bodySiteLabel(site?: BodySite | null): string {
   return site ? site.label : 'Nenhum local';
 }
-
-const styles = themed({
-  body: { alignSelf: 'center', position: 'relative' },
-  head: {
-    position: 'absolute',
-    top: '2%',
-    left: '37%',
-    width: '26%',
-    height: '15%',
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  torso: {
-    position: 'absolute',
-    top: '20%',
-    left: '25%',
-    width: '50%',
-    height: '38%',
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  armLeft: {
-    position: 'absolute',
-    top: '22%',
-    left: '13%',
-    width: '10%',
-    height: '32%',
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  armRight: {
-    position: 'absolute',
-    top: '22%',
-    right: '13%',
-    width: '10%',
-    height: '32%',
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  legLeft: {
-    position: 'absolute',
-    top: '60%',
-    left: '30%',
-    width: '18%',
-    height: '36%',
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  legRight: {
-    position: 'absolute',
-    top: '60%',
-    right: '30%',
-    width: '18%',
-    height: '36%',
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#d4d4d8',
-    backgroundColor: '#fff',
-  },
-  pin: {
-    position: 'absolute',
-    width: 26,
-    height: 26,
-    marginLeft: -13,
-    marginTop: -13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-  },
-  dot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },
-});

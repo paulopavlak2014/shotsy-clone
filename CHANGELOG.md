@@ -2,6 +2,15 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.1] — 2026-12-13
+
+### Mapa de aplicação
+- O boneco deixou de ser feito de retângulos soltos e passou a ser um **desenho vetorial de
+  corpo inteiro** (cabeça, tronco, braços e pernas em linha única), próximo da referência.
+- Pontos de abdômen reposicionados para **ao lado do umbigo** (não no peito); coxas e braços
+  nos lugares corretos.
+- Continua simples: um toque no ponto abre a rotação; o local sugerido fica preenchido.
+
 ## [1.9.0] — 2026-12-13
 
 ### Início profissional (nova direção visual)
