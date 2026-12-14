@@ -296,7 +296,12 @@ export default function Dashboard() {
                 <Text style={styles.nextInjCountdown}>{countdown}</Text>
               )}
               <View style={styles.nextInjActions}>
-                <Button variant={isOverdue ? 'destructive' : 'primary'} onPress={() => router.push(`/injection/${nextInjection.id}`)} style={styles.actionBtn}>
+                <Button
+                  variant={isOverdue ? 'destructive' : 'primary'}
+                  size="small"
+                  onPress={() => router.push(`/injection/${nextInjection.id}`)}
+                  style={styles.actionBtn}
+                >
                   {isOverdue ? 'Registrar agora' : 'Registrar injeção'}
                 </Button>
                 <Button variant="outline" size="small" onPress={() => router.push('/injection-sites')}>
@@ -675,7 +680,7 @@ const styles = themed({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
   loadingText: { color: '#71717a' },
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  content: { padding: 20, paddingBottom: 96, gap: 20 },
 
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   topInfo: { gap: 2 },
@@ -688,19 +693,19 @@ const styles = themed({
   periodLabelActive: { color: '#16a34a', fontWeight: '700' },
 
   mainCard: { padding: 0, overflow: 'hidden' },
-  mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
+  mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   medInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  medIcon: { width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  medIcon: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   medIconText: { fontSize: 24 },
   medName: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   medDose: { fontSize: 14, color: '#71717a', marginTop: 2 },
-  nextInjectionCard: { padding: 20, backgroundColor: '#f0fdf4' },
-  nextInjStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  nextInjLabel: { fontSize: 14, fontWeight: '600' },
-  nextInjDate: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 4 },
-  nextInjCountdown: { fontSize: 14, color: '#16a34a', fontWeight: '600', marginBottom: 16 },
-  nextInjActions: { flexDirection: 'row', gap: 12 },
+  nextInjectionCard: { padding: 14, backgroundColor: '#f0fdf4' },
+  nextInjStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  nextInjLabel: { fontSize: 12.5, fontWeight: '600' },
+  nextInjDate: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 2 },
+  nextInjCountdown: { fontSize: 12.5, color: '#16a34a', fontWeight: '600', marginBottom: 10 },
+  nextInjActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   actionBtn: { flex: 1 },
   siteCard: {
     flexDirection: 'row',

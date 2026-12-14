@@ -10,9 +10,9 @@ import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSid
 import { themed, useTheme } from '@/theme';
 
 const SEVERITY_COLORS = {
-  mild: { bg: '#dcfce7', text: '#166534', label: 'Leve' },
-  moderate: { bg: '#fff7ed', text: '#9a3412', label: 'Moderado' },
-  severe: { bg: '#fef2f2', text: '#991b1b', label: 'Severo' },
+  mild: { bg: '#dcfce7', text: '#166534', border: '#86efac', label: 'Leve' },
+  moderate: { bg: '#fff7ed', text: '#9a3412', border: '#fdba74', label: 'Moderado' },
+  severe: { bg: '#fef2f2', text: '#991b1b', border: '#fca5a5', label: 'Severo' },
 };
 
 export default function SideEffectsScreen() {
@@ -39,6 +39,14 @@ export default function SideEffectsScreen() {
   });
 
   const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+
+  const durations = resolvedEffects
+    .map(se => se.durationHours)
+    .filter((hours): hours is number => hours != null && hours > 0);
+  const averageDuration =
+    durations.length > 0
+      ? durations.reduce((total, hours) => total + hours, 0) / durations.length
+      : null;
 
   const resetForm = () => {
     setFormData({ name: '', severity: 'mild', notes: '' });
@@ -110,10 +118,47 @@ export default function SideEffectsScreen() {
           <Text style={styles.pageTitle}>Efeitos Colaterais</Text>
           <Text style={styles.pageSubtitle}>Registre e acompanhe sintomas</Text>
         </View>
-        <Button variant="primary" onPress={() => setShowModal(true)}>
+        <Button variant="primary" size="small" onPress={() => setShowModal(true)}>
           <Ionicons name="add-outline" size={18} color="#fff" />
           <Text> Novo</Text>
         </Button>
+      </View>
+
+      {/* Resumo */}
+      <View style={styles.summaryRow}>
+        <Card style={styles.summaryCard}>
+          <View style={styles.summaryIcon}>
+            <AppIcon name="alert-circle" size={16} color="#f97316" />
+          </View>
+          <View>
+            <Text style={styles.summaryValue}>{activeSE.length}</Text>
+            <Text style={styles.summaryLabel}>Ativos</Text>
+          </View>
+        </Card>
+        <Card style={styles.summaryCard}>
+          <View style={[styles.summaryIcon, { backgroundColor: '#dcfce7' }]}>
+            <AppIcon name="checkmark-circle" size={16} color="#16a34a" />
+          </View>
+          <View>
+            <Text style={styles.summaryValue}>{resolvedEffects.length}</Text>
+            <Text style={styles.summaryLabel}>Resolvidos</Text>
+          </View>
+        </Card>
+        <Card style={styles.summaryCard}>
+          <View style={[styles.summaryIcon, { backgroundColor: '#dbeafe' }]}>
+            <AppIcon name="time" size={16} color="#3b82f6" />
+          </View>
+          <View>
+            <Text style={styles.summaryValue}>
+              {averageDuration == null
+                ? '—'
+                : averageDuration >= 48
+                ? `${Math.round(averageDuration / 24)}d`
+                : `${Math.round(averageDuration)}h`}
+            </Text>
+            <Text style={styles.summaryLabel}>Duração média</Text>
+          </View>
+        </Card>
       </View>
 
       {/* Filtros rápidos */}
@@ -139,74 +184,110 @@ export default function SideEffectsScreen() {
 
       {/* Efeitos Ativos */}
       {filter !== 'resolved' && (
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Ativos ({activeSE.length})</Text>
-        </View>
-        {activeSE.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <AppIcon name="checkmark-circle" size={44} />
-            <Text style={styles.emptyText}>Nenhum efeito ativo no momento</Text>
-            <Text style={styles.emptyDesc}>Ótimo! Continue acompanhando</Text>
-          </Card>
-        ) : (
-          <View style={styles.list}>
-            {activeSE.map(se => (
-              <Card key={se.id} style={styles.seCard}>
-                <View style={styles.seHeader}>
-                  <View style={styles.seInfo}>
-                    <Text style={styles.seName}>{se.name}</Text>
-                    <Text style={styles.seDate}>Iniciado: {formatDate(se.startedAt)}</Text>
-                  </View>
-                  <Badge variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} size="medium">
-                    {SEVERITY_COLORS[se.severity].label}
-                  </Badge>
-                </View>
-                {se.notes && <Text style={styles.seNotes}>{se.notes}</Text>}
-                <View style={styles.seActions}>
-                  <Button variant="outline" size="small" onPress={() => handleResolve(se)}>
-                    <Ionicons name="checkmark-circle-outline" size={16} color="#16a34a" />
-                    <Text> Resolver</Text>
-                  </Button>
-                  <Button variant="outline" size="small" onPress={() => openEditModal(se)}>
-                    <Ionicons name="create-outline" size={16} color="#3b82f6" />
-                    <Text> Editar</Text>
-                  </Button>
-                  <Button variant="outline" size="small" onPress={() => handleDelete(se)}>
-                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                    <Text> Excluir</Text>
-                  </Button>
-                </View>
-              </Card>
-            ))}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Ativos</Text>
+            <Text style={styles.sectionHint}>Toque em resolver quando melhorar</Text>
           </View>
-        )}
-      </View>
+          {activeSE.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <View style={styles.emptyIconBox}>
+                <AppIcon name="checkmark-circle" size={26} color="#16a34a" />
+              </View>
+              <Text style={styles.emptyText}>Nenhum efeito ativo</Text>
+              <Text style={styles.emptyDesc}>Registre um sintoma se aparecer.</Text>
+            </Card>
+          ) : (
+            <View style={styles.list}>
+              {activeSE.map(se => {
+                const severity = SEVERITY_COLORS[se.severity];
+                return (
+                  <Card
+                    key={se.id}
+                    style={[styles.seCard, { borderLeftWidth: 3, borderLeftColor: severity.border }]}
+                  >
+                    <View style={styles.seHeader}>
+                      <View style={styles.seInfo}>
+                        <View style={styles.seTitleRow}>
+                          <Text style={styles.seName}>{se.name}</Text>
+                          <Badge
+                            variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
+                            size="small"
+                          >
+                            {severity.label}
+                          </Badge>
+                        </View>
+                        <Text style={styles.seDate}>
+                          Iniciado em {formatDate(se.startedAt)} · {formatDate(se.startedAt, true)}
+                        </Text>
+                      </View>
+                    </View>
+                    {se.notes ? <Text style={styles.seNotes}>{se.notes}</Text> : null}
+                    <View style={styles.seActions}>
+                      <Button variant="outline" size="small" onPress={() => handleResolve(se)}>
+                        <Ionicons name="checkmark-circle-outline" size={15} color="#16a34a" />
+                        <Text> Resolver</Text>
+                      </Button>
+                      <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={() => openEditModal(se)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Editar ${se.name}`}
+                      >
+                        <Ionicons name="create-outline" size={17} color="#3b82f6" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={() => handleDelete(se)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Excluir ${se.name}`}
+                      >
+                        <Ionicons name="trash-outline" size={17} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+        </View>
       )}
 
       {/* Efeitos Resolvidos */}
       {(filter === 'resolved' || resolvedEffects.length > 0) && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Resolvidos ({resolvedEffects.length})</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Resolvidos</Text>
+            <Text style={styles.sectionHint}>{resolvedEffects.length} no histórico</Text>
+          </View>
           {resolvedEffects.length === 0 ? (
             <Card style={styles.emptyCard}>
-              <AppIcon name="time" size={44} />
+              <View style={styles.emptyIconBox}>
+                <AppIcon name="time" size={26} color="#71717a" />
+              </View>
               <Text style={styles.emptyText}>Nenhum efeito resolvido ainda</Text>
             </Card>
           ) : (
-          <View style={styles.list}>
-            {resolvedEffects.slice(0, resolvedLimit).map(se => (
-              <Card key={se.id} style={styles.seCardResolved}>
-                <View style={styles.seResolvedRow}>
-                  <View style={styles.seInfo}>
-                    <Text style={styles.seNameResolved}>{se.name}</Text>
-                    <View style={styles.seMeta}>
-                      <Text style={styles.seDate}>Início: {formatDate(se.startedAt)}</Text>
-                      <Text style={styles.seDate}>Fim: {formatDate(se.endedAt || 0)}</Text>
-                      {se.durationHours && <Text style={styles.seDate}>Duração: {se.durationHours}h</Text>}
-                    </View>
+            <Card style={styles.resolvedCard}>
+              {resolvedEffects.slice(0, resolvedLimit).map((se, index) => (
+                <View
+                  key={se.id}
+                  style={[styles.resolvedRow, index > 0 && styles.resolvedRowBorder]}
+                >
+                  <View style={[styles.resolvedIcon, { backgroundColor: SEVERITY_COLORS[se.severity].bg }]}>
+                    <Ionicons name="checkmark" size={14} color={SEVERITY_COLORS[se.severity].text} />
                   </View>
-                  <Badge variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'} size="small">
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.resolvedName}>{se.name}</Text>
+                    <Text style={styles.resolvedMeta}>
+                      {formatDate(se.startedAt)} → {formatDate(se.endedAt || 0)}
+                      {se.durationHours ? ` · ${se.durationHours}h` : ''}
+                    </Text>
+                  </View>
+                  <Badge
+                    variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
+                    size="small"
+                  >
                     {SEVERITY_COLORS[se.severity].label}
                   </Badge>
                   <TouchableOpacity
@@ -215,43 +296,50 @@ export default function SideEffectsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Excluir ${se.name}`}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
                   </TouchableOpacity>
                 </View>
-              </Card>
-            ))}
-            {resolvedEffects.length > resolvedLimit && (
-              <Button
-                variant="ghost"
-                size="small"
-                onPress={() => setResolvedLimit((limit) => limit + 20)}
-              >
-                Mostrar mais ({resolvedEffects.length - resolvedLimit})
-              </Button>
-            )}
-          </View>
+              ))}
+              {resolvedEffects.length > resolvedLimit && (
+                <Button
+                  variant="ghost"
+                  size="small"
+                  onPress={() => setResolvedLimit((limit) => limit + 20)}
+                >
+                  Mostrar mais ({resolvedEffects.length - resolvedLimit})
+                </Button>
+              )}
+            </Card>
           )}
         </View>
       )}
 
       {/* Efeitos Comuns Sugeridos */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Efeitos Comuns (toque para adicionar)</Text>
-        <View style={styles.commonGrid}>
-          {commonEffects.map(effect => (
-            <TouchableOpacity
-              key={effect}
-              style={styles.commonChip}
-              onPress={() => {
-                setFormData({ name: effect, severity: 'mild', notes: '' });
-                setShowModal(true);
-              }}
-            >
-              <Text style={styles.commonChipText}>{effect}</Text>
-            </TouchableOpacity>
-          ))}
+      {(commonEffects?.length ?? 0) > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Efeitos comuns</Text>
+            <Text style={styles.sectionHint}>Toque para registrar</Text>
+          </View>
+          <View style={styles.commonGrid}>
+            {(commonEffects ?? []).map(effect => (
+              <TouchableOpacity
+                key={effect}
+                style={styles.commonChip}
+                onPress={() => {
+                  setFormData({ name: effect, severity: 'mild', notes: '' });
+                  setShowModal(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Registrar ${effect}`}
+              >
+                <Ionicons name="add" size={14} color="#16a34a" />
+                <Text style={styles.commonChipText}>{effect}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Modal Novo/Editar */}
       <Modal visible={showModal} animationType="slide" transparent={true}>
@@ -266,7 +354,7 @@ export default function SideEffectsScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingSE ? 'Editar Efeito' : 'Novo Efeito Colateral'}</Text>
-              <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }}>
+              <TouchableOpacity onPress={() => { setShowModal(false); resetForm(); }} accessibilityLabel="Fechar">
                 <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
@@ -282,24 +370,27 @@ export default function SideEffectsScreen() {
 
               <Text style={styles.modalSectionTitle}>Severidade</Text>
               <View style={styles.severityOptions}>
-                {(['mild', 'moderate', 'severe'] as const).map(sev => (
-                  <TouchableOpacity
-                    key={sev}
-                    style={[
-                      styles.severityOption,
-                      formData.severity === sev && styles.severityOptionSelected,
-                    ]}
-                    onPress={() => setFormData({ ...formData, severity: sev })}
-                  >
-                    <View style={[styles.severityDot, { backgroundColor: SEVERITY_COLORS[sev].text }]} />
-                    <Text style={[
-                      styles.severityLabel,
-                      formData.severity === sev && styles.severityLabelSelected,
-                    ]}>
-                      {SEVERITY_COLORS[sev].label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {(['mild', 'moderate', 'severe'] as const).map(sev => {
+                  const selected = formData.severity === sev;
+                  const colors = SEVERITY_COLORS[sev];
+                  return (
+                    <TouchableOpacity
+                      key={sev}
+                      style={[
+                        styles.severityOption,
+                        selected && { borderColor: colors.border, backgroundColor: colors.bg },
+                      ]}
+                      onPress={() => setFormData({ ...formData, severity: sev })}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <View style={[styles.severityDot, { backgroundColor: colors.text }]} />
+                      <Text style={[styles.severityLabel, selected && { color: colors.text }]}>
+                        {colors.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
 
               <Input
@@ -308,7 +399,7 @@ export default function SideEffectsScreen() {
                 onChangeText={v => setFormData({ ...formData, notes: v })}
                 placeholder="Detalhes, horário, intensidade..."
                 multiline
-                numberOfLines={4}
+                numberOfLines={3}
               />
             </ScrollView>
 
@@ -329,67 +420,79 @@ export default function SideEffectsScreen() {
 
 const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  content: { padding: 20, paddingBottom: 96, gap: 16 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
-  emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
   emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
-  pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
-  section: { gap: 12 },
-  filterRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  filterChip: {
-    paddingHorizontal: 14,
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  pageTitle: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.3 },
+  pageSubtitle: { fontSize: 13.5, color: '#71717a', marginTop: 2 },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  summaryCard: { flexBasis: '30%', flexGrow: 1, minWidth: 130, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  summaryIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#ffedd5', alignItems: 'center', justifyContent: 'center' },
+  summaryValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },
+  summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.4 },
+  section: { gap: 10 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#18181b' },
+  sectionHint: { fontSize: 11.5, color: '#71717a' },
+  filterRow: { flexDirection: 'row', gap: 6, backgroundColor: '#eef2f7', padding: 4, borderRadius: 12 },
+  filterChip: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  filterChipActive: { backgroundColor: '#fff' },
+  filterChipText: { fontSize: 12.5, fontWeight: '600', color: '#71717a' },
+  filterChipTextActive: { color: '#166534' },
+  emptyCard: { padding: 22, alignItems: 'center', gap: 4 },
+  emptyIconBox: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#f0fdf4', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  emptyText: { fontSize: 15, fontWeight: '600', color: '#3f3f46' },
+  list: { gap: 8 },
+  seCard: { padding: 14 },
+  seHeader: { marginBottom: 6 },
+  seInfo: { flex: 1 },
+  seTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  seName: { fontSize: 15.5, fontWeight: '700', color: '#18181b' },
+  seDate: { fontSize: 11.5, color: '#71717a', marginTop: 3 },
+  seNotes: { fontSize: 12.5, color: '#52525b', lineHeight: 18, marginBottom: 10, fontStyle: 'italic' },
+  seActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconButton: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  resolvedCard: { padding: 0, paddingHorizontal: 14, paddingVertical: 4 },
+  resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  resolvedRowBorder: { borderTopWidth: 1, borderTopColor: '#eef2f7' },
+  resolvedIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  resolvedName: { fontSize: 13.5, fontWeight: '600', color: '#3f3f46' },
+  resolvedMeta: { fontSize: 10.5, color: '#71717a', marginTop: 2 },
+  commonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  commonChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 999,
+    backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#e4e9f0',
-    backgroundColor: '#fff',
+    borderRadius: 999,
   },
-  filterChipActive: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  filterChipTextActive: { color: '#16a34a' },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  emptyCard: { padding: 30, alignItems: 'center' },
-  emptyText: { fontSize: 16, fontWeight: '600', color: '#3f3f46', marginTop: 8, marginBottom: 4 },
-  list: { gap: 10 },
-  seCard: { padding: 16 },
-  seHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
-  seInfo: { flex: 1 },
-  seName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
-  seDate: { fontSize: 12, color: '#71717a', marginTop: 2 },
-  seNotes: { fontSize: 13, color: '#52525b', marginBottom: 12, fontStyle: 'italic' },
-  seActions: { flexDirection: 'row', gap: 8 },
-  seCardResolved: { padding: 16, backgroundColor: '#f2f5f9' },
-  seResolvedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  seNameResolved: { fontSize: 15, fontWeight: '600', color: '#52525b' },
-  seMeta: { flexDirection: 'row', gap: 12, marginTop: 4, flexWrap: 'wrap' },
-  commonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  commonChip: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 20 },
-  commonChipText: { fontSize: 13, color: '#3f3f46' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch', },
+  commonChipText: { fontSize: 12.5, color: '#3f3f46' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20, alignSelf: 'stretch' },
   modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '85%', maxWidth: 520, overflow: 'hidden' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 16 },
   modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 8 },
-  severityOptions: { flexDirection: 'row', gap: 12 },
-  severityOption: { 
-    flex: 1, 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    gap: 8, 
-    padding: 16, 
-    borderWidth: 2, 
-    borderColor: '#e4e9f0', 
+  severityOptions: { flexDirection: 'row', gap: 10 },
+  severityOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: '#e4e9f0',
     borderRadius: 12,
   },
-  severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  severityDot: { width: 12, height: 12, borderRadius: 6 },
-  severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
-  severityLabelSelected: { color: '#16a34a' },
+  severityDot: { width: 10, height: 10, borderRadius: 5 },
+  severityLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
   modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

@@ -246,30 +246,30 @@ export default function InjectionsScreen() {
                     </View>
                   </View>
                   <View style={styles.injActions}>
-                    <Button
-                      variant="primary"
-                      size="small"
+                    <TouchableOpacity
+                      style={styles.actionPrimary}
+                      accessibilityRole="button"
                       accessibilityLabel={`Registrar aplicação de ${formatDateOnly(inj.scheduledAt)}`}
                       onPress={() => openAdministerModal(inj)}
                     >
-                      <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="small"
+                      <Ionicons name="checkmark" size={18} color="#fff" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.actionIcon}
+                      accessibilityRole="button"
                       accessibilityLabel={`Editar dose de ${formatDateOnly(inj.scheduledAt)}`}
                       onPress={() => router.push(`/injection/${inj.id}`)}
                     >
-                      <Ionicons name="create-outline" size={18} color="#3b82f6" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="small"
+                      <Ionicons name="create-outline" size={17} color="#3b82f6" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.actionIcon}
+                      accessibilityRole="button"
                       accessibilityLabel={`Pular aplicação de ${formatDateOnly(inj.scheduledAt)}`}
                       onPress={() => handleSkip(inj)}
                     >
-                      <Ionicons name="play-skip-forward-outline" size={18} color="#6b7280" />
-                    </Button>
+                      <Ionicons name="play-skip-forward-outline" size={16} color="#6b7280" />
+                    </TouchableOpacity>
                   </View>
                 </View>
               </Card>
@@ -529,7 +529,7 @@ export default function InjectionsScreen() {
 
 const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  content: { padding: 20, paddingBottom: 96, gap: 16 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
@@ -539,8 +539,8 @@ const styles = themed({
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
   summaryRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  summaryCard: { flex: 1, minWidth: 100, paddingVertical: 14, alignItems: 'center', gap: 2 },
-  summaryValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
+  summaryCard: { flex: 1, minWidth: 100, paddingVertical: 10, alignItems: 'center', gap: 1 },
+  summaryValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },
   summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   injCardOverdue: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
   stockWarning: { padding: 14, gap: 4, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
@@ -552,21 +552,23 @@ const styles = themed({
   emptyCard: { padding: 20, alignItems: 'center' },
   emptyText: { fontSize: 14, color: '#71717a', marginBottom: 12 },
   list: { gap: 8 },
-  injCard: { padding: 16 },
-  injRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  injDate: { alignItems: 'center', paddingVertical: 8 },
-  injDay: { fontSize: 24, fontWeight: '700', color: '#18181b' },
-  injMonth: { fontSize: 12, color: '#71717a', textTransform: 'uppercase' },
+  injCard: { padding: 12 },
+  injRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  injDate: { alignItems: 'center', minWidth: 38, paddingVertical: 2 },
+  injDay: { fontSize: 20, fontWeight: '700', color: '#18181b' },
+  injMonth: { fontSize: 10.5, color: '#71717a', textTransform: 'uppercase' },
   injInfo: { flex: 1 },
-  injTime: { fontSize: 16, fontWeight: '600', color: '#18181b' },
-  injDose: { fontSize: 13, color: '#52525b', marginTop: 1 },
-  injStatusRow: { marginTop: 4 },
-  injActions: { flexDirection: 'row', gap: 8 },
-  historyCard: { padding: 16 },
+  injTime: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  injDose: { fontSize: 12, color: '#52525b', marginTop: 1 },
+  injStatusRow: { marginTop: 3, flexDirection: 'row' },
+  injActions: { flexDirection: 'row', gap: 6 },
+  actionPrimary: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#15803d', alignItems: 'center', justifyContent: 'center' },
+  actionIcon: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  historyCard: { padding: 12 },
   historyRow: { flexDirection: 'row', gap: 16 },
-  historyDate: { alignItems: 'center', paddingVertical: 8, minWidth: 50 },
-  historyDay: { fontSize: 20, fontWeight: '700', color: '#18181b' },
-  historyMonth: { fontSize: 11, color: '#71717a', textTransform: 'uppercase' },
+  historyDate: { alignItems: 'center', paddingVertical: 2, minWidth: 42 },
+  historyDay: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  historyMonth: { fontSize: 10.5, color: '#71717a', textTransform: 'uppercase' },
   historyInfo: { flex: 1 },
   historyMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   historyTime: { fontSize: 14, color: '#71717a' },

@@ -131,14 +131,23 @@ export default function InventoryScreen() {
 
       <View style={styles.grid}>
         <Card style={styles.statCard}>
+          <View style={[styles.statIcon, { backgroundColor: '#dcfce7' }]}>
+            <AppIcon name="cube" size={18} color="#16a34a" />
+          </View>
           <Text style={styles.statValue}>{doses}</Text>
           <Text style={styles.statLabel}>Doses restantes</Text>
         </Card>
         <Card style={styles.statCard}>
+          <View style={[styles.statIcon, { backgroundColor: '#dbeafe' }]}>
+            <AppIcon name="card" size={18} color="#3b82f6" />
+          </View>
           <Text style={styles.statValue}>{formatCurrency(spent)}</Text>
           <Text style={styles.statLabel}>Gasto total</Text>
         </Card>
         <Card style={styles.statCard}>
+          <View style={[styles.statIcon, { backgroundColor: '#ede9fe' }]}>
+            <AppIcon name="wallet" size={18} color="#8b5cf6" />
+          </View>
           <Text style={styles.statValue}>{averageCost != null ? formatCurrency(averageCost) : '—'}</Text>
           <Text style={styles.statLabel}>Custo médio/dose</Text>
         </Card>
@@ -146,61 +155,128 @@ export default function InventoryScreen() {
 
       {warnings.length > 0 && (
         <Card style={styles.warningCard}>
-          <Text style={styles.warningTitle}>Avisos de reposição</Text>
+          <View style={styles.warningHeader}>
+            <AppIcon name="alert-circle" size={18} color="#f97316" />
+            <Text style={styles.warningTitle}>Avisos de reposição</Text>
+          </View>
           {warnings.map((warning, index) => (
-            <Text key={`${warning.itemId}-${warning.kind}-${index}`} style={styles.warningText}>
-              • {warningLabel(warning)}: {warning.message}
-            </Text>
+            <View key={`${warning.itemId}-${warning.kind}-${index}`} style={styles.warningRow}>
+              <Text style={styles.warningTag}>{warningLabel(warning)}</Text>
+              <Text style={styles.warningText}>{warning.message}</Text>
+            </View>
           ))}
           <Text style={styles.warningHint}>
-            O aviso do sistema para reposição será agendado na etapa de lembretes.
+            Cada aplicação registrada desconta 1 dose do item mais antigo com saldo.
           </Text>
         </Card>
       )}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Itens ({items.length})</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Itens</Text>
+          <Text style={styles.sectionCount}>{items.length}</Text>
+        </View>
         {items.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <AppIcon name="cube" size={44} />
+            <View style={styles.emptyIconBox}>
+              <AppIcon name="cube" size={26} color="#16a34a" />
+            </View>
             <Text style={styles.emptyText}>Nenhum item de estoque</Text>
-            <Text style={styles.emptyDesc}>Adicione a quantidade comprada para acompanhar as doses.</Text>
+            <Text style={styles.emptyDesc}>
+              Registre a compra para acompanhar doses, validade e custo por aplicação.
+            </Text>
+            <Button variant="primary" size="small" onPress={openNew}>
+              Adicionar item
+            </Button>
           </Card>
         ) : (
           <View style={styles.list}>
             {items.map((item) => {
               const perDose = costPerDose(item);
               const isLow = item.dosesRemaining <= 2;
+              const expired = item.expiryDate != null && item.expiryDate < Date.now();
+              const expiring =
+                !expired &&
+                item.expiryDate != null &&
+                item.expiryDate < Date.now() + 30 * 24 * 60 * 60 * 1000;
+              const total = item.dosesTotal ?? Math.max(item.dosesRemaining, 1);
+              const ratio = total > 0 ? Math.min(1, item.dosesRemaining / total) : 0;
+              const accent = expired ? '#ef4444' : isLow ? '#f97316' : '#16a34a';
+
               return (
-                <Card key={item.id} style={styles.itemCard}>
+                <Card key={item.id} style={[styles.itemCard, { borderLeftWidth: 3, borderLeftColor: accent }]}>
                   <View style={styles.itemHeader}>
-                    <View style={{ flex: 1 }}>
+                    <View style={styles.itemTitleWrap}>
                       <Text style={styles.itemTitle}>
                         {item.dosesRemaining}
-                        {item.dosesTotal != null ? ` de ${item.dosesTotal}` : ''} dose(s)
+                        {item.dosesTotal != null ? ` de ${item.dosesTotal}` : ''}{' '}
+                        {item.dosesRemaining === 1 ? 'dose' : 'doses'}
                       </Text>
-                      <Text style={styles.itemMeta}>
-                        Compra {formatDateOnly(item.purchaseDate)}
-                        {item.expiryDate ? ` • Validade ${formatDateOnly(item.expiryDate)}` : ''}
-                      </Text>
-                      <Text style={styles.itemMeta}>
-                        {item.price != null ? `Pago ${formatCurrency(item.price)}` : 'Preço não informado'}
-                        {perDose != null ? ` • ${formatCurrency(perDose)}/dose` : ''}
-                      </Text>
-                      {item.notes ? <Text style={styles.itemNotes}>{item.notes}</Text> : null}
+                      <View style={styles.itemBadges}>
+                        {isLow && (
+                          <Badge variant={item.dosesRemaining === 0 ? 'danger' : 'warning'} size="small">
+                            {item.dosesRemaining === 0 ? 'Sem doses' : 'Baixo'}
+                          </Badge>
+                        )}
+                        {expired && <Badge variant="danger" size="small">Vencido</Badge>}
+                        {expiring && <Badge variant="warning" size="small">Vence em breve</Badge>}
+                      </View>
                     </View>
-                    {isLow && <Badge variant={item.dosesRemaining === 0 ? 'danger' : 'warning'} size="small">Baixo</Badge>}
+                    <View style={styles.itemActions}>
+                      <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={() => openEdit(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Editar item de estoque"
+                      >
+                        <Ionicons name="create-outline" size={17} color="#3b82f6" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.iconButton}
+                        onPress={() => handleDelete(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Excluir item de estoque"
+                      >
+                        <Ionicons name="trash-outline" size={17} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <View style={styles.itemActions}>
-                    <Button variant="outline" size="small" onPress={() => openEdit(item)}>
-                      <Ionicons name="create-outline" size={16} color="#3b82f6" />
-                      <Text> Editar</Text>
-                    </Button>
-                    <Button variant="outline" size="small" onPress={() => handleDelete(item)}>
-                      <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                      <Text> Excluir</Text>
-                    </Button>
+
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%`, backgroundColor: accent }]} />
                   </View>
+                  <Text style={styles.progressLabel}>
+                    {item.dosesTotal != null
+                      ? `${Math.round(ratio * 100)}% do lote disponível`
+                      : `${item.dosesRemaining} dose(s) em estoque`}
+                  </Text>
+
+                  <View style={styles.metaGrid}>
+                    <View style={styles.metaItem}>
+                      <Text style={styles.metaLabel}>Compra</Text>
+                      <Text style={styles.metaValue}>{formatDateOnly(item.purchaseDate)}</Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Text style={styles.metaLabel}>Validade</Text>
+                      <Text style={styles.metaValue}>
+                        {item.expiryDate ? formatDateOnly(item.expiryDate) : '—'}
+                      </Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Text style={styles.metaLabel}>Pago</Text>
+                      <Text style={styles.metaValue}>
+                        {item.price != null ? formatCurrency(item.price) : '—'}
+                      </Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Text style={styles.metaLabel}>Por dose</Text>
+                      <Text style={styles.metaValue}>
+                        {perDose != null ? formatCurrency(perDose) : '—'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {item.notes ? <Text style={styles.itemNotes}>{item.notes}</Text> : null}
                 </Card>
               );
             })}
@@ -281,26 +357,60 @@ const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  statCard: { flex: 1, minWidth: 140, paddingVertical: 16, alignItems: 'center', gap: 2 },
-  statValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },
+  statCard: { flexBasis: '30%', flexGrow: 1, minWidth: 140, padding: 14, gap: 4 },
+  statIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  statValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
   statLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
-  warningCard: { padding: 16, gap: 4, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
+  warningCard: { padding: 14, gap: 8, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
+  warningHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   warningTitle: { fontSize: 14, fontWeight: '700', color: '#9a3412' },
-  warningText: { fontSize: 12.5, color: '#7c2d12', lineHeight: 18 },
-  warningHint: { fontSize: 11, color: '#9a3412', marginTop: 4 },
+  warningRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  warningTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#9a3412',
+    backgroundColor: '#ffedd5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+    textTransform: 'uppercase',
+  },
+  warningText: { flex: 1, fontSize: 12.5, color: '#7c2d12', lineHeight: 18 },
+  warningHint: { fontSize: 11, color: '#9a3412' },
   section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  sectionCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#52525b',
+    backgroundColor: '#eef2f7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
   list: { gap: 10 },
-  itemCard: { padding: 16, gap: 10 },
+  itemCard: { padding: 14, gap: 8 },
   itemHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  itemTitle: { fontSize: 15, fontWeight: '700', color: '#18181b' },
-  itemMeta: { fontSize: 12, color: '#71717a', marginTop: 2 },
-  itemNotes: { fontSize: 12, color: '#52525b', marginTop: 4, fontStyle: 'italic' },
-  itemActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  emptyCard: { padding: 32, alignItems: 'center', gap: 6 },
-  emptyIcon: { fontSize: 36 },
+  itemTitleWrap: { flex: 1, gap: 4 },
+  itemTitle: { fontSize: 15.5, fontWeight: '700', color: '#18181b' },
+  itemBadges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  itemNotes: { fontSize: 12, color: '#52525b', fontStyle: 'italic' },
+  itemActions: { flexDirection: 'row', gap: 6 },
+  iconButton: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: '#eef2f7', overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3 },
+  progressLabel: { fontSize: 10.5, color: '#71717a' },
+  metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 },
+  metaItem: { minWidth: 80, flexGrow: 1 },
+  metaLabel: { fontSize: 10, fontWeight: '700', color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: 0.4 },
+  metaValue: { fontSize: 12.5, fontWeight: '600', color: '#3f3f46', marginTop: 1 },
+  emptyCard: { padding: 28, alignItems: 'center', gap: 6 },
+  emptyIconBox: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#f0fdf4', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   emptyText: { fontSize: 15, fontWeight: '600', color: '#3f3f46' },
-  emptyDesc: { fontSize: 12.5, color: '#71717a', textAlign: 'center' },
+  emptyDesc: { fontSize: 12.5, color: '#71717a', textAlign: 'center', maxWidth: 320 },
   emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8, backgroundColor: '#f2f5f9' },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

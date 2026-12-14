@@ -2,6 +2,22 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.5] — 2026-12-13
+
+### Telas mais compactas e profissionais
+- **Diário**: escalas em linhas curtas (2 colunas no desktop), calendário com células de
+  altura fixa e resumo de dias registrados; cabeçalho de data corrigido (“13 de dezembro”).
+- **Injeções**: cartões de próximas mais baixos, ações em ícones de 36 px e resumo enxuto.
+- **Início**: prévia da próxima injeção mais compacta.
+- **Efeitos colaterais**: resumo com ativos/resolvidos/duração média, cartões com faixa de
+  severidade, histórico em lista e chips de efeitos comuns.
+- **Estoque**: cartões de resumo com ícones, barra de doses restantes, validade/vencimento,
+  custo por dose e ações em ícones.
+- **Progresso**: ícones dos relatórios e dos estados vazios coloridos.
+- Telas com barra flutuante ganharam espaço inferior para o último item não ficar escondido.
+
+> Nenhuma alteração de dados, medicamentos ou doses.
+
 ## [1.9.4] — 2026-12-13
 
 ### Pressão e glicemia (opcional)

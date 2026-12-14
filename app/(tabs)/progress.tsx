@@ -363,7 +363,7 @@ export default function ProgressScreen() {
             />
           ) : (
             <View style={styles.emptyChart}>
-              <AppIcon name="stats-chart" size={32} />
+              <AppIcon name="stats-chart" size={32} color="#3b82f6" />
               <Text style={styles.emptyChartText}>Adicione medições para ver o gráfico</Text>
               <Text style={styles.emptyChartDesc}>Mínimo 2 pontos para tendência</Text>
             </View>
@@ -383,7 +383,7 @@ export default function ProgressScreen() {
             />
           ) : (
             <View style={styles.emptyChart}>
-              <AppIcon name="trending-up" size={32} />
+              <AppIcon name="trending-up" size={32} color="#16a34a" />
               <Text style={styles.emptyChartText}>Dados insuficientes</Text>
               <Text style={styles.emptyChartDesc}>
                 Registre pelo menos 2 pesos e 1 aplicação nos últimos 90 dias.
@@ -464,7 +464,7 @@ export default function ProgressScreen() {
         <Card style={styles.chartCard}>
           {!isValidHalfLife(levelData.halfLife) ? (
             <View style={styles.emptyChart}>
-              <AppIcon name="water" size={32} />
+              <AppIcon name="water" size={32} color="#3b82f6" />
               <Text style={styles.emptyChartText}>Curva indisponível</Text>
               <Text style={styles.emptyChartDesc}>
                 Cadastre a meia-vida do medicamento em Ajustes → Catálogo → medicamento
@@ -473,7 +473,7 @@ export default function ProgressScreen() {
             </View>
           ) : levelData.series.length === 0 || levelData.peak === 0 ? (
             <View style={styles.emptyChart}>
-              <AppIcon name="water" size={32} />
+              <AppIcon name="water" size={32} color="#3b82f6" />
               <Text style={styles.emptyChartText}>Sem aplicações no período</Text>
               <Text style={styles.emptyChartDesc}>
                 Registre uma aplicação para ver a curva estimada de nível.
@@ -517,7 +517,7 @@ export default function ProgressScreen() {
         </View>
         {entries.length === 0 ? (
           <Card style={styles.emptyCard}>
-            <AppIcon name="scale" size={44} />
+            <AppIcon name="scale" size={44} color="#3b82f6" />
             <Text style={styles.emptyText}>Nenhum registro de peso</Text>
             <Text style={styles.emptyDesc}>Toque em “Registrar” para começar</Text>
           </Card>
@@ -571,17 +571,23 @@ export default function ProgressScreen() {
         <Text style={styles.sectionTitle}>Relatórios</Text>
         <View style={styles.grid}>
           <Card onPress={handleExportPdf} style={styles.actionCard}>
-            <AppIcon name="document-text" size={26} />
+            <View style={[styles.actionIconBox, { backgroundColor: '#fef2f2' }]}>
+              <AppIcon name="document-text" size={22} color="#ef4444" />
+            </View>
             <Text style={styles.actionTitle}>Exportar PDF</Text>
             <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para levar ao médico'}</Text>
           </Card>
           <Card onPress={handleExportCsv} style={styles.actionCard}>
-            <AppIcon name="stats-chart" size={26} />
+            <View style={[styles.actionIconBox, { backgroundColor: '#dbeafe' }]}>
+              <AppIcon name="stats-chart" size={22} color="#3b82f6" />
+            </View>
             <Text style={styles.actionTitle}>Exportar CSV</Text>
             <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
           </Card>
           <Card onPress={handleConsultationReport} style={styles.actionCard}>
-            <AppIcon name="clipboard" size={26} />
+            <View style={[styles.actionIconBox, { backgroundColor: '#ede9fe' }]}>
+              <AppIcon name="clipboard" size={22} color="#8b5cf6" />
+            </View>
             <Text style={styles.actionTitle}>Relatório de consulta</Text>
             <Text style={styles.actionDesc}>
               {exporting ? 'Gerando…' : '1 página em PDF (90 dias)'}
@@ -715,7 +721,7 @@ export default function ProgressScreen() {
 
 const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
+  content: { padding: 20, paddingBottom: 96, gap: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
@@ -765,8 +771,15 @@ const styles = themed({
   entryMeta: { flexDirection: 'row', gap: 8, marginTop: 4 },
   entryNotes: { fontSize: 12, color: '#71717a', marginTop: 4, fontStyle: 'italic' },
   entryActions: { flexDirection: 'row', gap: 8 },
-  actionCard: { flex: 1, minWidth: 150, alignItems: 'center', padding: 20, gap: 8 },
-  actionIcon: { fontSize: 28 },
+  actionCard: { flex: 1, minWidth: 150, alignItems: 'center', padding: 18, gap: 6 },
+  actionIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   actionTitle: { fontSize: 14, fontWeight: '600', color: '#18181b', textAlign: 'center' },
   actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
   formRow: { flexDirection: 'row', gap: 12 },

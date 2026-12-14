@@ -1759,7 +1759,7 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
 
 const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 22 },
+  content: { padding: 20, paddingBottom: 96, gap: 20 },
 
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
