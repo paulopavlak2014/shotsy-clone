@@ -36,6 +36,8 @@ usuário, não em um servidor.
 - **Rotação de locais**: mapa corporal, estatísticas e sugestão de próximo local.
 - **Ajustes**: catálogo de medicamentos (10 terapias com fonte de bula), tratamentos,
   tema claro/escuro, lembretes, backup/importação e reset.
+- **Interface**: ícones vetoriais (sem emojis na UI), tokens de cor, tipografia, espaçamento
+  e raio; cartões, modais e barra de navegação padronizados.
 
 ### Painel administrativo (web, `/admin`)
 - Login por senha, sessão com expiração e **logout**.
