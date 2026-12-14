@@ -5,8 +5,9 @@ import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, Button, WeightChart, BodySiteMap, BODY_SITES, AppIcon, medIconName, type AppIconName } from '@/components/ui';
-import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSettings, useInventory } from '@/hooks';
+import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSettings, useInventory, useLatestVitalSigns } from '@/hooks';
 import { formatCurrency, formatDate, formatDateOnly, formatDose, frequencyLabel } from '@/utils/format';
+import { formatGlucose, formatPressure } from '@/utils/vitals';
 import { totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { themed, useTheme } from '@/theme';
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const { data: dailyLogs = [] } = useDailyLogs(180);
   const { data: settings } = useSettings();
   const { data: inventory = [] } = useInventory(activeMed?.id);
+  const { data: latestVitals } = useLatestVitalSigns();
 
   // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
   const onRefresh = async () => {
@@ -467,49 +469,83 @@ export default function Dashboard() {
       </View>
 
       {/* Medidas */}
-      {(moodPoints.length > 0 || currentWeight != null) && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Medidas</Text>
-          <View style={styles.metricGrid}>
-            <Card style={styles.measureCard}>
-              <View style={styles.metricHeader}>
-                <Text style={styles.metricLabel}>Humor</Text>
-                <AppIcon name="happy" size={18} />
-              </View>
-              {moodPoints.length === 0 ? (
-                <Text style={styles.metricSub}>Sem registros no diário.</Text>
-              ) : (
-                <>
-                  <View style={styles.moodBars}>
-                    {moodPoints.map((entry) => (
-                      <View
-                        key={entry.logDate}
-                        style={[styles.moodBar, { height: 6 + (entry.mood ?? 1) * 7 }]}
-                      />
-                    ))}
-                  </View>
-                  <Text style={styles.metricSub}>Últimos {moodPoints.length} registro(s)</Text>
-                </>
-              )}
-            </Card>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Medidas</Text>
+        <View style={styles.metricGrid}>
+          <Card style={styles.measureCard}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Humor</Text>
+              <AppIcon name="happy" size={18} />
+            </View>
+            {moodPoints.length === 0 ? (
+              <Text style={styles.metricSub}>Sem registros no diário.</Text>
+            ) : (
+              <>
+                <View style={styles.moodBars}>
+                  {moodPoints.map((entry) => (
+                    <View
+                      key={entry.logDate}
+                      style={[styles.moodBar, { height: 6 + (entry.mood ?? 1) * 7 }]}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.metricSub}>Últimos {moodPoints.length} registro(s)</Text>
+              </>
+            )}
+          </Card>
 
-            <Card style={styles.measureCard}>
-              <View style={styles.metricHeader}>
-                <Text style={styles.metricLabel}>Peso</Text>
-                <AppIcon name="scale" size={18} />
-              </View>
-              <Text style={styles.metricValue}>
-                {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
-              </Text>
-              <Text style={styles.metricSub}>
-                {weekChange != null
-                  ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel || 'em 7 dias'}`
-                  : 'sem variação em 7 dias'}
-              </Text>
-            </Card>
-          </View>
+          <Card style={styles.measureCard} onPress={() => router.push('/progress')}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Peso</Text>
+              <AppIcon name="scale" size={18} />
+            </View>
+            <Text style={styles.metricValue}>
+              {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
+            </Text>
+            <Text style={styles.metricSub}>
+              {weekChange != null
+                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel || 'em 7 dias'}`
+                : 'toque para registrar'}
+            </Text>
+          </Card>
+
+          <Card style={styles.measureCard} onPress={() => router.push('/vitals')}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Pressão</Text>
+              <AppIcon name="pulse" size={18} color="#3b82f6" />
+            </View>
+            <Text style={styles.metricValue}>
+              {formatPressure(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic) ??
+                '—'}
+            </Text>
+            <Text style={styles.metricSub}>
+              {latestVitals?.pressure
+                ? formatDate(latestVitals.pressure.measuredAt, true)
+                : 'toque para medir'}
+            </Text>
+          </Card>
+
+          <Card style={styles.measureCard} onPress={() => router.push('/vitals')}>
+            <View style={styles.metricHeader}>
+              <Text style={styles.metricLabel}>Glicemia</Text>
+              <AppIcon name="water" size={18} color="#f97316" />
+            </View>
+            <Text style={styles.metricValue}>
+              {latestVitals?.glucose
+                ? formatGlucose(
+                    latestVitals.glucose.glucose,
+                    (latestVitals.glucose.unit as 'mg/dL' | 'mmol/L') ?? 'mg/dL'
+                  )
+                : '—'}
+            </Text>
+            <Text style={styles.metricSub}>
+              {latestVitals?.glucose
+                ? formatDate(latestVitals.glucose.measuredAt, true)
+                : 'toque para medir'}
+            </Text>
+          </Card>
         </View>
-      )}
+      </View>
 
       {/* Efeitos ativos */}
       {activeSideEffects && activeSideEffects.length > 0 && (

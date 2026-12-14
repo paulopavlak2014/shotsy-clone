@@ -22,6 +22,8 @@ usuário, não em um servidor.
   medicamento (30/90 dias, quando a meia-vida está cadastrada) e relatórios PDF/CSV.
 - **Diário**: registro por dia (apetite, ruído alimentar, energia, humor, água, proteína e
   observações) com histórico em calendário.
+- **Pressão e glicemia** (opcional): pressão arterial e glicemia quando quiser medir, com
+  mg/dL ou mmol/L, histórico e última medida no Início.
 - **Insights**: correlações descritivas entre dose, efeitos, peso e diário, com a base de
   cálculo e sem linguagem de causa.
 - **Estoque e custo**: doses restantes, validade, preço, desconto automático na aplicação,

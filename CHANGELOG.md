@@ -2,6 +2,22 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.4] — 2026-12-13
+
+### Pressão e glicemia (opcional)
+- Nova tela **Pressão e glicemia** (Ferramentas / cards no Início) para registrar medidas
+  **só quando o usuário quiser**: pressão (sistólica/diastólica) e glicemia.
+- Glicemia aceita **mg/dL ou mmol/L**, com conversão automática ao trocar a unidade.
+- Histórico com data/hora, observações e exclusão; última medida em destaque.
+- O app **não interpreta** os valores nem dá diagnóstico — é registro pessoal para levar
+  às consultas.
+- Tabela `vital_signs` criada por migração aditiva (nada existente é alterado).
+
+### Rotação de locais
+- Cards de “Estatísticas por Local” em **duas colunas**, sem texto cortado nem card vazando
+  para fora da tela.
+- Número do passo da rotação com contraste correto (branco no círculo verde).
+
 ## [1.9.3] — 2026-12-13
 
 ### Mapa corporal

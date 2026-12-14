@@ -160,8 +160,25 @@ export const inventoryItems = sqliteTable('inventory_items', {
   updatedAt: integer('updated_at').default(nowExpr),
 });
 
-export const reminders = sqliteTable('reminders', {
+/**
+ * Sinais vitais medidos em casa: pressão arterial e glicemia.
+ * Opcionais — o app não pede, o usuário registra se quiser medir.
+ */
+export const vitalSigns = sqliteTable('vital_signs', {
   id: text('id').primaryKey(),
+  kind: text('kind', { enum: ['pressure', 'glucose'] }).notNull(),
+  /** Pressão: mmHg. */
+  systolic: integer('systolic'),
+  diastolic: integer('diastolic'),
+  /** Glicemia no valor informado, na unidade escolhida (padrão mg/dL). */
+  glucose: real('glucose'),
+  unit: text('unit').notNull(), // 'mmHg' | 'mg/dL'
+  measuredAt: integer('measured_at').notNull(),
+  notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
+export const reminders = sqliteTable('reminders', {  id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
   type: text('type', { enum: ['injection', 'dose_change', 'refill', 'appointment'] }).notNull(),
   triggerAt: integer('trigger_at').notNull(),
@@ -200,6 +217,8 @@ export type SideEffect = typeof sideEffects.$inferSelect;
 export type NewSideEffect = typeof sideEffects.$inferInsert;
 export type WeightEntry = typeof weightEntries.$inferSelect;
 export type NewWeightEntry = typeof weightEntries.$inferInsert;
+export type VitalSign = typeof vitalSigns.$inferSelect;
+export type NewVitalSign = typeof vitalSigns.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
 export type ExportRecord = typeof exportRecords.$inferSelect;

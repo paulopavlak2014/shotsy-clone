@@ -1,6 +1,6 @@
 {
   "name": "shotsy-clone",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "main": "expo-router/entry",
   "scripts": {
     "dev": "expo start",

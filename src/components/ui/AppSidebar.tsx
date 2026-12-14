@@ -15,6 +15,7 @@ const MAIN = [
 const TOOLS = [
   { href: '/inventory', label: 'Estoque', icon: 'cube-outline' },
   { href: '/daily-log', label: 'Diário', icon: 'book-outline' },
+  { href: '/vitals', label: 'Pressão e glicemia', icon: 'pulse-outline' },
   { href: '/dose-planner', label: 'Planejador', icon: 'calendar-outline' },
   { href: '/injection-sites', label: 'Rotação', icon: 'sync-outline' },
 ] as const;

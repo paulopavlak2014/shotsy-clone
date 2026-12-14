@@ -161,8 +161,8 @@ export default function InjectionSitesScreen() {
                 <View style={[styles.siteStatIcon, { backgroundColor: AREA_COLORS[site.area] + '20' }]}>
                   <AppIcon name="location" size={18} color={AREA_COLORS[site.area]} />
                 </View>
-                <View>
-                  <Text style={styles.siteStatName}>{site.label}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.siteStatName} numberOfLines={2}>{site.label}</Text>
                   <Text style={styles.siteStatArea}>{site.area === 'abdomen' ? 'Abdômen' : site.area === 'thigh' ? 'Coxa' : 'Braço'}</Text>
                 </View>
               </View>
@@ -172,7 +172,9 @@ export default function InjectionSitesScreen() {
                   <Text style={styles.siteStatLabel}>Total</Text>
                 </View>
                 <View style={styles.siteStatItem}>
-                  <Text style={styles.siteStatValue}>{site.lastUsed ? formatDate(site.lastUsed, true) : 'Nunca'}</Text>
+                  <Text style={styles.siteStatValue} numberOfLines={1}>
+                    {site.lastUsed ? formatDate(site.lastUsed, true) : 'Nunca'}
+                  </Text>
                   <Text style={styles.siteStatLabel}>Último</Text>
                 </View>
               </View>
@@ -233,7 +235,14 @@ export default function InjectionSitesScreen() {
                   styles.rotationStepCircle,
                   site.id === recommendedSite.id && styles.rotationStepCircleCurrent,
                 ]}>
-                  <Text style={styles.rotationStepNumber}>{idx + 1}</Text>
+                  <Text
+                    style={[
+                      styles.rotationStepNumber,
+                      site.id === recommendedSite.id && styles.rotationStepNumberCurrent,
+                    ]}
+                  >
+                    {idx + 1}
+                  </Text>
                 </View>
                 <Text style={styles.rotationStepLabel}>{site.label}</Text>
               </View>
@@ -298,15 +307,15 @@ const styles = themed({
   legendPinLastUsed: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#dbeafe', borderWidth: 2, borderColor: '#3b82f6' },
   legendText: { fontSize: 12, color: '#52525b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  siteStatCard: { flex: 1, minWidth: 150, padding: 16, borderWidth: 1 },
+  siteStatCard: { flexBasis: '47%', flexGrow: 1, minWidth: 160, padding: 14, borderWidth: 1 },
   siteStatCardSelected: { borderColor: '#16a34a', borderWidth: 2, backgroundColor: '#f0fdf4' },
   siteStatHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   siteStatIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   siteStatIconText: { fontSize: 18 },
   siteStatName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
   siteStatArea: { fontSize: 11, color: '#71717a' },
-  siteStatStats: { flexDirection: 'row', gap: 16 },
-  siteStatItem: { flex: 1 },
+  siteStatStats: { flexDirection: 'row', gap: 12 },
+  siteStatItem: { flex: 1, minWidth: 0 },
   siteStatValue: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   siteStatLabel: { fontSize: 11, color: '#71717a', marginTop: 2 },
   recommendedBadge: { marginTop: 12, alignSelf: 'flex-start' },
@@ -326,6 +335,7 @@ const styles = themed({
   rotationStepCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0', justifyContent: 'center', alignItems: 'center' },
   rotationStepCircleCurrent: { backgroundColor: '#16a34a', borderColor: '#16a34a' },
   rotationStepNumber: { fontSize: 18, fontWeight: '700', color: '#71717a' },
+  rotationStepNumberCurrent: { color: '#fff' },
   rotationStepLabel: { fontSize: 11, color: '#52525b', textAlign: 'center', maxWidth: 80 },
   rotationNote: { fontSize: 13, color: '#71717a', textAlign: 'center', lineHeight: 20 },
 });

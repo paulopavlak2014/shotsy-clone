@@ -173,4 +173,18 @@ export const migrations: string[] = [
   `ALTER TABLE user_medications ADD COLUMN hold_dose INTEGER DEFAULT 0;`,
   // Meia-vida (horas) para a curva estimada de nível. Nulo = curva indisponível.
   `ALTER TABLE medications ADD COLUMN half_life_hours REAL;`,
+
+  // Migration 003: sinais vitais (pressão arterial e glicemia), opcionais.
+  `CREATE TABLE IF NOT EXISTS vital_signs (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('pressure', 'glucose')),
+    systolic INTEGER,
+    diastolic INTEGER,
+    glucose REAL,
+    unit TEXT NOT NULL,
+    measured_at INTEGER NOT NULL,
+    notes TEXT,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_vital_signs_measured ON vital_signs(measured_at);`,
 ];

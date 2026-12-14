@@ -103,7 +103,7 @@ function resolveConfig(overrides = {}) {
       windowMs: 60 * 1000,
       max: overrides.apiMax ?? 120,
     },
-    version: overrides.version ?? env.APP_VERSION ?? '1.9.3',
+    version: overrides.version ?? env.APP_VERSION ?? '1.9.4',
     isProduction: overrides.isProduction ?? env.NODE_ENV === 'production',
     logger: overrides.logger ?? console,
   };
