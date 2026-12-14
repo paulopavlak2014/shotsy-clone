@@ -2,6 +2,15 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.3] — 2026-12-13
+
+### Mapa corporal
+- O desenho improvisado deu lugar a uma **silhueta humana frontal real** (corpo inteiro),
+  em **domínio público (CC0)** — sem contorno, na cor da superfície, legível nos dois temas.
+- Pontos recalibrados sobre a anatomia: abdômen **ao lado do umbigo**, coxas na metade da
+  coxa e braços no braço, com halo que recorta o ponto do corpo.
+- Mesmo componente no Início e na Rotação; no Início o desenho ficou maior.
+
 ## [1.9.2] — 2026-12-13
 
 ### Design system e ícones

@@ -332,7 +332,7 @@ export default function Dashboard() {
             </Button>
           </View>
           <BodySiteMap
-            height={170}
+            height={200}
             recommendedId={recommendedSite.id}
             lastUsedId={lastUsedSite?.id}
             onSelect={() => router.push('/injection-sites')}
