@@ -2,6 +2,16 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.9.6] — 2026-12-13
+
+### Planejador de doses
+- Tela reorganizada em **duas colunas** no desktop: configuração e prévia lado a lado.
+- **Titulação** virou uma faixa compacta (etapa atual destacada), sem cartões gigantes.
+- **Prévia** em lista curta (8 doses, carimbo do primeiro dia e faixa de doses).
+- **Agendadas** agora é um **calendário**: dias com injeção marcados; ao tocar no dia,
+  aparecem as doses daquele dia e dá para **editar a dose ali mesmo** ou excluir.
+- Ações “Criar” e “Adicionar única” ficaram menores e juntas da prévia.
+
 ## [1.9.5] — 2026-12-13
 
 ### Telas mais compactas e profissionais
