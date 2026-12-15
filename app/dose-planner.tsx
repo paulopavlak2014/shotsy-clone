@@ -462,7 +462,7 @@ export default function DosePlannerScreen() {
       {previewSchedule.length > 0 ? (
         <>
           <View style={[styles.previewGrid, wide && styles.previewGridWide]}>
-            {previewSchedule.slice(0, 8).map((item, idx) => (
+            {previewSchedule.slice(0, 4).map((item, idx) => (
               <View key={idx} style={[styles.previewItem, wide && styles.previewItemWide]}>
                 <View style={styles.previewDateWrap}>
                   <Text style={styles.previewDate}>{formatDateOnly(item.date)}</Text>
@@ -472,8 +472,8 @@ export default function DosePlannerScreen() {
               </View>
             ))}
           </View>
-          {previewSchedule.length > 8 && (
-            <Text style={styles.previewMore}>+ {previewSchedule.length - 8} doses no período</Text>
+          {previewSchedule.length > 4 && (
+            <Text style={styles.previewMore}>+ {previewSchedule.length - 4} doses no período</Text>
           )}
         </>
       ) : (

@@ -451,7 +451,7 @@ export default function ProgressScreen() {
                   <Text style={styles.goalMeta}>Peso inicial: {stats?.start != null ? formatDose(stats.start, 'kg') : '?'}</Text>
                   <Text style={styles.goalMeta}>Peso atual: {stats?.current != null ? formatDose(stats.current, 'kg') : '?'}</Text>
                   {goalForecast != null ? (
-                    <Text style={styles.goalMeta}>Previs?o: {formatDateOnly(goalForecast)}</Text>
+                    <Text style={styles.goalMeta}>Previsão: {formatDateOnly(goalForecast)}</Text>
                   ) : (
                     <Text style={styles.goalMeta}>Sem dados suficientes para prever uma data.</Text>
                   )}

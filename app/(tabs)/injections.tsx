@@ -50,6 +50,7 @@ export default function InjectionsScreen() {
   const generateSchedule = useGenerateInjectionSchedule();
 
   const [showModal, setShowModal] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [editingInjection, setEditingInjection] = useState<typeof injections[0] | null>(null);
   const [formData, setFormData] = useState({
     dose: '',
@@ -471,38 +472,46 @@ export default function InjectionsScreen() {
             <Text style={styles.emptyText}>Nenhuma injeção realizada ainda</Text>
           </Card>
         ) : (
-          <View style={styles.list}>
-            {pastInjections.slice(0, 50).map(item => (
-              <Card key={item.id} style={styles.historyCard}>
-                <View style={styles.historyRow}>
-                  <View style={styles.historyDate}>
-                    <Text style={styles.historyDay}>{new Date(item.administeredAt || item.scheduledAt).getDate()}</Text>
-                    <Text style={styles.historyMonth}>{new Date(item.administeredAt || item.scheduledAt).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
-                  </View>
-                  <View style={styles.historyInfo}>
-                    <View style={styles.historyMain}>
-                      <Text style={styles.historyTime}>{new Date(item.administeredAt || item.scheduledAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
-                      <Text style={styles.historyDose}>{item.dose} {item.doseUnit}</Text>
+          <>
+            <Card padding={0}>
+              {pastInjections.slice(0, showAllHistory ? 50 : 8).map((item, index) => {
+                const at = item.administeredAt || item.scheduledAt;
+                return (
+                  <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
+                    <View style={styles.historyDateCompact}>
+                      <Text style={styles.historyDayCompact}>{new Date(at).getDate()}</Text>
+                      <Text style={styles.historyMonthCompact}>
+                        {new Date(at).toLocaleDateString('pt-BR', { month: 'short' })}
+                      </Text>
                     </View>
-                    <View style={styles.historyMeta}>
-                      {item.site && (
-                        <Badge variant="default" size="small">
-                          {INJECTION_SITES.find(s => s.id === item.site)?.label || item.site}
-                        </Badge>
-                      )}
-                      <Badge variant={item.status === 'administered' ? 'success' : item.status === 'skipped' ? 'default' : 'danger'} size="small">
-                        {STATUS_LABELS[item.status as keyof typeof STATUS_LABELS]?.label}
-                      </Badge>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.historyDoseCompact}>
+                        {item.dose} {item.doseUnit}
+                      </Text>
+                      <Text style={styles.historyMetaCompact} numberOfLines={1}>
+                        {new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                        {item.site ? ` ? ${INJECTION_SITES.find((s) => s.id === item.site)?.label || item.site}` : ''}
+                      </Text>
                     </View>
-                    {item.notes && <Text style={styles.historyNotes}>{item.notes}</Text>}
+                    <Badge
+                      variant={item.status === 'administered' ? 'success' : item.status === 'skipped' ? 'default' : 'danger'}
+                      size="small"
+                    >
+                      {STATUS_LABELS[item.status as keyof typeof STATUS_LABELS]?.label}
+                    </Badge>
                   </View>
-                </View>
-              </Card>
-            ))}
-            {pastInjections.length > 50 && (
+                );
+              })}
+            </Card>
+            {!showAllHistory && pastInjections.length > 8 && (
+              <Button variant="ghost" size="small" onPress={() => setShowAllHistory(true)}>
+                Mostrar mais ({pastInjections.length - 8})
+              </Button>
+            )}
+            {showAllHistory && pastInjections.length > 50 && (
               <Text style={styles.historyNotes}>Mostrando as 50 mais recentes.</Text>
             )}
-          </View>
+          </>
         )}
       </View>
 
@@ -747,6 +756,19 @@ const styles = themed({
   injActions: { flexDirection: 'row', gap: 6 },
   actionPrimary: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#15803d', alignItems: 'center', justifyContent: 'center' },
   actionIcon: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  historyRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  rowBorder: { borderTopWidth: 1, borderTopColor: '#ececec' },
+  historyDateCompact: { alignItems: 'center', minWidth: 34 },
+  historyDayCompact: { fontSize: 17, fontWeight: '700', color: '#171717' },
+  historyMonthCompact: { fontSize: 10, color: '#737373', textTransform: 'uppercase' },
+  historyDoseCompact: { fontSize: 14, fontWeight: '600', color: '#171717' },
+  historyMetaCompact: { fontSize: 11.5, color: '#737373', marginTop: 1 },
   historyCard: { padding: 12 },
   historyRow: { flexDirection: 'row', gap: 16 },
   historyDate: { alignItems: 'center', paddingVertical: 2, minWidth: 42 },
