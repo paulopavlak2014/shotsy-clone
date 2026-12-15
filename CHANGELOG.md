@@ -2,6 +2,14 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.10.1] — 2026-12-15
+
+### Estoque
+- Registrar uma aplicação desconta **1 dose** do item mais antigo com saldo.
+- **Excluir** uma aplicação já registrada devolve a dose ao estoque.
+- **Editar o status** para/a partir de "aplicada" também movimenta o estoque.
+- Reabrir uma aplicação já registrada não desconta de novo (idempotente).
+
 ## [1.10.0] — 2026-12-15
 
 ### Design system

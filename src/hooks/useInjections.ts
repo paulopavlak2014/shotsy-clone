@@ -3,7 +3,28 @@ import { db } from '@/db';
 import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } from '@/db/schema';
 
 import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
-import { pickItemToDecrement } from '@/utils/inventory';
+import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
+
+/**
+ * Ajusta o estoque em +1/-1 dose para o tratamento.
+ * Mantem a regra de negocio em um so lugar (registrar, editar e excluir).
+ */
+function adjustInventory(userMedicationId: string, delta: 1 | -1) {
+  const items = db
+    .select()
+    .from(inventoryItems)
+    .where(eq(inventoryItems.userMedicationId, userMedicationId))
+    .all();
+  const target = delta < 0 ? pickItemToDecrement(items) : pickItemToRestore(items);
+  if (!target) return;
+  db.update(inventoryItems)
+    .set({
+      dosesRemaining: Math.max(0, target.dosesRemaining + delta),
+      updatedAt: Date.now(),
+    })
+    .where(eq(inventoryItems.id, target.id))
+    .run();
+}
 
 export function useInjections(userMedicationId?: string) {
   return useQuery({
@@ -115,10 +136,23 @@ export function useUpdateInjection() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<typeof injections.$inferInsert> }) => {
-      return db.update(injections).set({ ...data, updatedAt: Date.now() }).where(eq(injections.id, id)).run();
+      const before = db.select().from(injections).where(eq(injections.id, id)).get();
+      const result = db.update(injections).set({ ...data, updatedAt: Date.now() }).where(eq(injections.id, id)).run();
+
+      // Edicao de status tambem movimenta o estoque (entrada/saida de dose).
+      if (before) {
+        const nextStatus = data.status ?? before.status;
+        if (before.status !== 'administered' && nextStatus === 'administered') {
+          adjustInventory(before.userMedicationId, -1);
+        } else if (before.status === 'administered' && nextStatus !== 'administered') {
+          adjustInventory(before.userMedicationId, 1);
+        }
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
 }
@@ -136,6 +170,9 @@ export function useAdministerInjection() {
       dose?: number;
       doseUnit?: string;
     }) => {
+      const before = db.select().from(injections).where(eq(injections.id, id)).get();
+      const alreadyAdministered = before?.status === 'administered';
+
       const result = db.update(injections)
         .set({
           status: 'administered',
@@ -150,21 +187,10 @@ export function useAdministerInjection() {
         .where(eq(injections.id, id))
         .run();
 
-      // Desconta uma dose do estoque mais antigo com saldo, se houver.
-      const row = db.select().from(injections).where(eq(injections.id, id)).get();
-      if (row) {
-        const items = db
-          .select()
-          .from(inventoryItems)
-          .where(eq(inventoryItems.userMedicationId, row.userMedicationId))
-          .all();
-        const target = pickItemToDecrement(items);
-        if (target) {
-          db.update(inventoryItems)
-            .set({ dosesRemaining: target.dosesRemaining - 1, updatedAt: Date.now() })
-            .where(eq(inventoryItems.id, target.id))
-            .run();
-        }
+      // Desconta uma dose apenas na primeira vez (evita duplo desconto ao
+      // reabrir o modal de uma aplicacao ja registrada).
+      if (before && !alreadyAdministered) {
+        adjustInventory(before.userMedicationId, -1);
       }
 
       return result;
@@ -195,10 +221,17 @@ export function useDeleteInjection() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      return db.delete(injections).where(eq(injections.id, id)).run();
+      const before = db.select().from(injections).where(eq(injections.id, id)).get();
+      const result = db.delete(injections).where(eq(injections.id, id)).run();
+      // Excluir uma aplicacao ja registrada devolve a dose ao estoque.
+      if (before?.status === 'administered') {
+        adjustInventory(before.userMedicationId, 1);
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
 }

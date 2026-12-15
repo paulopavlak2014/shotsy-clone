@@ -5,6 +5,7 @@ import {
   inventoryWarnings,
   LOW_STOCK_THRESHOLD,
   pickItemToDecrement,
+  pickItemToRestore,
   totalDoses,
   totalSpent,
   type InventoryItemLike,
@@ -79,4 +80,12 @@ test('item sem preço/doses não quebra cálculo', () => {
   assert.equal(costPerDose(item({ price: null, dosesTotal: null })), null);
   assert.equal(totalSpent([item({ price: null })]), 0);
   assert.equal(totalDoses([item({ dosesRemaining: -2 })]), 0);
+});
+
+test('devolve a dose ao item mais recente com espaco', () => {
+  const full = item({ id: 'full', purchaseDate: NOW - 2 * DAY, dosesTotal: 4, dosesRemaining: 4 });
+  const withRoom = item({ id: 'room', purchaseDate: NOW - 10 * DAY, dosesTotal: 4, dosesRemaining: 1 });
+  assert.equal(pickItemToRestore([full, withRoom])?.id, 'room');
+  assert.equal(pickItemToRestore([full])?.id, 'full');
+  assert.equal(pickItemToRestore([]), null);
 });

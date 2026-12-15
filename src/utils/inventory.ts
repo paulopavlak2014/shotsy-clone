@@ -105,3 +105,22 @@ export function pickItemToDecrement(items: InventoryItemLike[]): InventoryItemLi
     .sort((a, b) => a.purchaseDate - b.purchaseDate);
   return available[0] ?? null;
 }
+
+/**
+ * Item que deve receber uma dose de volta (ex.: exclus?o de uma aplica??o j?
+ * registrada). Prefere o item mais recente que ainda tenha espa?o em rela??o
+ * ao total comprado; sem total definido, usa o mais recente.
+ */
+export function pickItemToRestore(items: InventoryItemLike[]): InventoryItemLike | null {
+  const valid = items.filter((item) => Number.isFinite(item.dosesRemaining));
+  const withRoom = valid
+    .filter(
+      (item) =>
+        item.dosesTotal == null ||
+        !Number.isFinite(item.dosesTotal) ||
+        item.dosesRemaining < (item.dosesTotal as number)
+    )
+    .sort((a, b) => b.purchaseDate - a.purchaseDate);
+  if (withRoom[0]) return withRoom[0];
+  return valid.sort((a, b) => b.purchaseDate - a.purchaseDate)[0] ?? null;
+}
