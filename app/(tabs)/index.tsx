@@ -492,7 +492,7 @@ export default function Dashboard() {
               icon="scale"
               tone="weight"
               value={weightValueText}
-              unit="kg"
+              unit={currentWeight != null ? 'kg' : undefined}
               onPress={() => router.push('/progress')}
               subtitle={
                 weekChange != null
@@ -608,7 +608,7 @@ export default function Dashboard() {
               icon="pulse"
               tone="pressure"
               value={pressureValue}
-              unit={pressureUnit}
+              unit={pressureMatch ? pressureUnit : undefined}
               subtitle={latestVitals?.pressure ? formatDate(latestVitals.pressure.measuredAt, true) : 'toque para medir'}
               onPress={() => router.push('/vitals')}
             />
@@ -618,7 +618,7 @@ export default function Dashboard() {
               icon="water"
               tone="glucose"
               value={glucoseValue}
-              unit={glucoseUnit}
+              unit={glucoseMatch ? glucoseUnit : undefined}
               subtitle={latestVitals?.glucose ? formatDate(latestVitals.glucose.measuredAt, true) : 'toque para medir'}
               onPress={() => router.push('/vitals')}
             />

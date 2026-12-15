@@ -83,7 +83,7 @@ const styles = themed({
     height: 122,
     borderWidth: 3,
     borderTopWidth: 2,
-    borderColor: '#e2e2e2',
+    borderColor: '#cfcfcf',
     borderTopLeftRadius: 6,
     borderTopRightRadius: 6,
     borderBottomLeftRadius: 20,
