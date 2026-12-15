@@ -1,10 +1,62 @@
 /**
  * Tokens de design do Shotsy.
  *
- * Escala única de espaçamento, tipografia, raios e elevação. Usar os tokens em
- * vez de números soltos mantém as telas consistentes e facilita ajustar o
- * acabamento visual em um só lugar.
+ * Fonte única de verdade visual: cores, escala tipográfica, espaçamento,
+ * raios, elevação e movimento. Componentes e telas devem referenciar estes
+ * valores em vez de espalhar números e cores soltos.
  */
+
+/** Paleta base (light). O dark mode fica em src/theme/index.tsx. */
+export const palette = {
+  white: '#ffffff',
+  bg: '#ffffff',
+  card: '#f5f5f5',
+  cardAlt: '#efefef',
+  cardPressed: '#e8e8e8',
+  border: '#ececec',
+  borderStrong: '#d4d4d4',
+  text: '#171717',
+  textSecondary: '#404040',
+  textBody: '#525252',
+  textMuted: '#737373',
+  textFaint: '#a3a3a3',
+  brand: '#15803d',
+  brandBright: '#16a34a',
+  brandSoft: '#e8f7ee',
+  brandBorder: '#bbf7d0',
+  danger: '#dc2626',
+  dangerSoft: '#fef2f2',
+  warning: '#d97706',
+  warningSoft: '#fff7ed',
+  info: '#2563eb',
+  infoSoft: '#eff6ff',
+} as const;
+
+/**
+ * Cores semânticas por categoria de dado.
+ * Aplicadas apenas no ícone/visualização; o card permanece neutro.
+ */
+export const category = {
+  dose: '#16a34a',
+  weight: '#3b82f6',
+  effect: '#f97316',
+  mood: '#d946ef',
+  pressure: '#8b5cf6',
+  glucose: '#f59e0b',
+  goal: '#a855f7',
+  diary: '#0ea5e9',
+  stock: '#10b981',
+  money: '#059669',
+  calendar: '#6366f1',
+  alert: '#ef4444',
+} as const;
+
+export type CategoryTone = keyof typeof category;
+
+/** Cor de fundo suave (12%) para o ícone de uma categoria. */
+export function categorySoft(tone: CategoryTone): string {
+  return `${category[tone]}1f`;
+}
 
 /** Escala de espaçamento (múltiplos de 4). */
 export const space = {
@@ -17,6 +69,8 @@ export const space = {
   '2xl': 24,
   '3xl': 32,
   '4xl': 40,
+  '5xl': 48,
+  '6xl': 64,
 } as const;
 
 /** Raio das bordas. */
@@ -26,6 +80,8 @@ export const radius = {
   lg: 12,
   xl: 16,
   '2xl': 20,
+  card: 22,
+  '3xl': 24,
   pill: 999,
 } as const;
 
@@ -33,9 +89,9 @@ export const radius = {
 export const iconSize = {
   xs: 14,
   sm: 16,
-  md: 18,
+  md: 20,
   lg: 22,
-  xl: 26,
+  xl: 24,
   '2xl': 32,
   '3xl': 44,
   '4xl': 52,
@@ -45,6 +101,7 @@ export const iconSize = {
 export const type = {
   caption: { fontSize: 11, lineHeight: 15 },
   small: { fontSize: 12, lineHeight: 17 },
+  compact: { fontSize: 13, lineHeight: 19 },
   body: { fontSize: 14, lineHeight: 20 },
   bodyStrong: { fontSize: 15, lineHeight: 21 },
   subtitle: { fontSize: 16, lineHeight: 22 },
@@ -52,6 +109,10 @@ export const type = {
   headline: { fontSize: 20, lineHeight: 27 },
   display: { fontSize: 24, lineHeight: 31 },
   big: { fontSize: 28, lineHeight: 35 },
+  metric: { fontSize: 32, lineHeight: 36, letterSpacing: -0.8 },
+  unit: { fontSize: 14, lineHeight: 18 },
+  pageTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
+  sectionTitle: { fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
 } as const;
 
 /** Pesos de fonte disponíveis (RN no Android só garante alguns). */
@@ -60,6 +121,7 @@ export const weight = {
   medium: '500',
   semibold: '600',
   bold: '700',
+  extrabold: '800',
 } as const;
 
 /** Elevação: sombra suave para cartões e botões. */
@@ -90,7 +152,21 @@ export const elevation = {
 
 /** Duração das transições (ms). */
 export const duration = {
-  fast: 120,
+  fast: 150,
   normal: 220,
   slow: 320,
+  ring: 600,
+} as const;
+
+/** Curvas de animação (usar com Easing.bezier quando animado em JS). */
+export const easing = {
+  out: [0.16, 1, 0.3, 1] as const,
+  micro: [0, 0, 0.2, 1] as const,
+};
+
+/** Breakpoints usados pelo WebShell e pelas telas. */
+export const breakpoint = {
+  tablet: 600,
+  desktop: 960,
+  wide: 1280,
 } as const;

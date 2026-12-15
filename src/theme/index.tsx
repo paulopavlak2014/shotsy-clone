@@ -16,6 +16,9 @@ export interface ThemeColors {
   background: string;
   surface: string;
   surfaceAlt: string;
+  card: string;
+  cardAlt: string;
+  cardPressed: string;
   border: string;
   borderStrong: string;
   text: string;
@@ -24,6 +27,7 @@ export interface ThemeColors {
   textMuted: string;
   textFaint: string;
   primary: string;
+  primaryBright: string;
   primaryDark: string;
   primarySoft: string;
   primaryBorder: string;
@@ -43,40 +47,47 @@ export interface ThemeColors {
 }
 
 const light: ThemeColors = {
-  background: '#f2f5f9',
+  background: '#ffffff',
   surface: '#ffffff',
-  surfaceAlt: '#eef2f7',
-  border: '#e4e9f0',
-  borderStrong: '#d3dbe6',
-  text: '#18181b',
-  textSecondary: '#3f3f46',
-  textBody: '#52525b',
-  textMuted: '#71717a',
-  textFaint: '#a1a1aa',
-  primary: '#16a34a',
+  surfaceAlt: '#f5f5f5',
+  card: '#f5f5f5',
+  cardAlt: '#efefef',
+  cardPressed: '#e8e8e8',
+  border: '#ececec',
+  borderStrong: '#d4d4d4',
+  text: '#171717',
+  textSecondary: '#404040',
+  textBody: '#525252',
+  textMuted: '#737373',
+  textFaint: '#a3a3a3',
+  primary: '#15803d',
+  primaryBright: '#16a34a',
   primaryDark: '#166534',
-  primarySoft: '#f0fdf4',
+  primarySoft: '#e8f7ee',
   primaryBorder: '#bbf7d0',
-  info: '#3b82f6',
-  infoSoft: '#dbeafe',
+  info: '#2563eb',
+  infoSoft: '#eff6ff',
   infoDark: '#1e40af',
   successSoft: '#dcfce7',
   successDark: '#166534',
-  danger: '#ef4444',
+  danger: '#dc2626',
   dangerSoft: '#fef2f2',
   dangerDark: '#991b1b',
-  warning: '#f97316',
+  warning: '#d97706',
   warningSoft: '#fff7ed',
   warningDark: '#9a3412',
-  purple: '#8b5cf6',
+  purple: '#a855f7',
   shadow: '#000000',
 };
 
 const dark: ThemeColors = {
   background: '#0b0f14',
   surface: '#151b23',
-  surfaceAlt: '#1d2530',
-  border: '#2a333f',
+  surfaceAlt: '#1a212b',
+  card: '#161c24',
+  cardAlt: '#1c242e',
+  cardPressed: '#222b36',
+  border: '#262f3a',
   borderStrong: '#3a4553',
   text: '#eef2f7',
   textSecondary: '#d4d4d8',
@@ -84,6 +95,7 @@ const dark: ThemeColors = {
   textMuted: '#9aa4b0',
   textFaint: '#6b7684',
   primary: '#4ade80',
+  primaryBright: '#4ade80',
   primaryDark: '#86efac',
   primarySoft: '#10241a',
   primaryBorder: '#1f5133',
@@ -102,55 +114,83 @@ const dark: ThemeColors = {
   shadow: '#000000',
 };
 
-/** Mapa cor clara -> cor escura, usado para recolorir os StyleSheet existentes. */
-const LIGHT_TO_DARK: Record<string, string> = (() => {
-  const pairs: [keyof ThemeColors, keyof ThemeColors][] = [
-    ['background', 'background'],
-    ['surface', 'surface'],
-    ['surfaceAlt', 'surfaceAlt'],
-    ['border', 'border'],
-    ['borderStrong', 'borderStrong'],
-    ['text', 'text'],
-    ['textSecondary', 'textSecondary'],
-    ['textBody', 'textBody'],
-    ['textMuted', 'textMuted'],
-    ['textFaint', 'textFaint'],
-    ['primary', 'primary'],
-    ['primaryDark', 'primaryDark'],
-    ['primarySoft', 'primarySoft'],
-    ['primaryBorder', 'primaryBorder'],
-    ['info', 'info'],
-    ['infoSoft', 'infoSoft'],
-    ['infoDark', 'infoDark'],
-    ['successSoft', 'successSoft'],
-    ['successDark', 'successDark'],
-    ['danger', 'danger'],
-    ['dangerSoft', 'dangerSoft'],
-    ['dangerDark', 'dangerDark'],
-    ['warning', 'warning'],
-    ['warningSoft', 'warningSoft'],
-    ['warningDark', 'warningDark'],
-    ['purple', 'purple'],
-  ];
-  const map: Record<string, string> = {};
-  for (const [l, d] of pairs) {
-    map[light[l].toLowerCase()] = dark[d];
-  }
-  // Aliases comuns escritos à mão nas telas.
-  map['#15803d'] = dark.primary;
-  map['#27272a'] = dark.textSecondary;
-  map['#6b7280'] = dark.textMuted;
-  map['#8b8b93'] = dark.textMuted;
-  map['#9a3412'] = dark.warningDark;
-  map['#7c2d12'] = dark.warningDark;
-  map['#b91c1c'] = dark.dangerDark;
-  map['#0d9488'] = '#2dd4bf';
-  map['#db2777'] = '#f472b6';
-  map['#65a30d'] = '#a3e635';
-  map['#10b981'] = '#34d399';
-  map['#f59e0b'] = '#fbbf24';
-  return map;
-})();
+/**
+ * Mapa cor clara -> cor escura, usado para recolorir os StyleSheet existentes.
+ * Inclui os valores legados das vers?es anteriores para o dark mode continuar
+ * funcionando mesmo em estilos ainda n?o migrados para os tokens.
+ */
+const LIGHT_TO_DARK: Record<string, string> = {
+  '#f2f5f9': dark.background,
+  '#ffffff': dark.surface,
+  '#eef2f7': dark.surfaceAlt,
+  '#e4e9f0': dark.border,
+  '#d3dbe6': dark.borderStrong,
+  '#18181b': dark.text,
+  '#3f3f46': dark.textSecondary,
+  '#52525b': dark.textBody,
+  '#71717a': dark.textMuted,
+  '#a1a1aa': dark.textFaint,
+  '#16a34a': dark.primary,
+  '#15803d': dark.primary,
+  '#166534': dark.primaryDark,
+  '#f0fdf4': dark.primarySoft,
+  '#e8f7ee': dark.primarySoft,
+  '#bbf7d0': dark.primaryBorder,
+  '#3b82f6': dark.info,
+  '#2563eb': dark.info,
+  '#dbeafe': dark.infoSoft,
+  '#eff6ff': dark.infoSoft,
+  '#1e40af': dark.infoDark,
+  '#dcfce7': dark.successSoft,
+  '#ef4444': dark.danger,
+  '#dc2626': dark.danger,
+  '#fef2f2': dark.dangerSoft,
+  '#991b1b': dark.dangerDark,
+  '#f97316': dark.warning,
+  '#d97706': dark.warning,
+  '#fff7ed': dark.warningSoft,
+  '#9a3412': dark.warningDark,
+  '#8b5cf6': dark.purple,
+  '#a855f7': dark.purple,
+  '#f5f5f5': dark.card,
+  '#efefef': dark.cardAlt,
+  '#e8e8e8': dark.cardPressed,
+  '#ececec': dark.border,
+  '#d4d4d4': dark.borderStrong,
+  '#171717': dark.text,
+  '#404040': dark.textSecondary,
+  '#737373': dark.textMuted,
+  '#a3a3a3': dark.textFaint,
+  // Aliases comuns escritos ? m?o nas telas.
+  '#27272a': dark.textSecondary,
+  '#6b7280': dark.textMuted,
+  '#8b8b93': dark.textMuted,
+  '#7c2d12': dark.warningDark,
+  '#b91c1c': dark.dangerDark,
+  '#0d9488': '#2dd4bf',
+  '#db2777': '#f472b6',
+  '#65a30d': '#a3e635',
+  '#10b981': '#34d399',
+  '#f59e0b': '#fbbf24',
+};
+
+/**
+ * Remapeamento do tema claro: faz os estilos legados (fundo azulado, bordas
+ * fortes, cinzas fracos) adotarem os novos neutros sem reescrever cada tela.
+ */
+const LIGHT_REMAP: Record<string, string> = {
+  '#f2f5f9': light.background,
+  '#e4e9f0': light.border,
+  '#eef2f7': '#f0f0f0',
+  '#d3dbe6': light.borderStrong,
+  '#18181b': light.text,
+  '#3f3f46': light.textSecondary,
+  '#52525b': light.textBody,
+  '#71717a': light.textMuted,
+  '#a1a1aa': light.textMuted,
+  '#f0fdf4': light.primarySoft,
+  '#16a34a': light.primaryBright,
+};
 
 const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_SHORT = /^#([0-9a-f]{3})$/i;
@@ -172,7 +212,10 @@ function normalizeHex(hex: string): string | null {
 
 function recolorValue(value: unknown, isDark: boolean, key?: string): unknown {
   if (typeof value === 'string') {
-    if (!isDark) return value;
+    if (!isDark) {
+      const base = normalizeHex(value);
+      return (base && LIGHT_REMAP[base]) || value;
+    }
     // Aceita #abc, #aabbcc e #aabbccdd. Antes a checagem exigia 6 dígitos e
     // "#fff" era devolvido sem conversão (era a causa dos cartões brancos).
     const base = normalizeHex(value);
