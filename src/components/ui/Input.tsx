@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View, Text, TextInput, StyleProp, TextStyle, ViewStyle, KeyboardTypeOptions, TextInputProps } from 'react-native';
 import { themed, useTheme } from '@/theme';
 
@@ -26,8 +27,13 @@ interface InputProps {
   inputStyle?: StyleProp<TextStyle>;
   onSubmitEditing?: () => void;
   autoFocus?: boolean;
+  accessibilityLabel?: string;
 }
 
+/**
+ * Campo de texto do design system: superfície cinza-clara, sem borda em
+ * repouso, borda de marca no foco e mensagem de erro explicando como corrigir.
+ */
 export function Input({
   label,
   value,
@@ -51,8 +57,10 @@ export function Input({
   inputStyle,
   onSubmitEditing,
   autoFocus = false,
+  accessibilityLabel,
 }: InputProps) {
-  useTheme(); // assina mudanças de tema
+  const { colors, isDark } = useTheme();
+  const [focused, setFocused] = useState(false);
   const isEditable = editable ?? !disabled;
 
   return (
@@ -63,11 +71,20 @@ export function Input({
           {required && <Text style={styles.asterisk}> *</Text>}
         </Text>
       )}
-      <View style={[styles.inputWrapper, !!error && styles.inputError, disabled && styles.wrapperDisabled]}>
+      <View
+        style={[
+          styles.inputWrapper,
+          { backgroundColor: isDark ? colors.card : '#f5f5f5' },
+          focused && { borderColor: colors.primary, borderWidth: 1.5 },
+          !!error && { borderColor: colors.danger, borderWidth: 1.5 },
+          disabled && { backgroundColor: colors.cardAlt },
+        ]}
+      >
         {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
         <TextInput
           style={[
             styles.input,
+            { color: colors.text },
             secureTextEntry ? styles.inputSecure : null,
             leftIcon ? styles.inputWithLeftIcon : null,
             rightIcon ? styles.inputWithRightIcon : null,
@@ -78,7 +95,7 @@ export function Input({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="#a1a1aa"
+          placeholderTextColor="#737373"
           secureTextEntry={secureTextEntry}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
@@ -89,6 +106,9 @@ export function Input({
           maxLength={maxLength}
           onSubmitEditing={onSubmitEditing}
           autoFocus={autoFocus}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          accessibilityLabel={accessibilityLabel ?? label}
         />
         {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
       </View>
@@ -101,29 +121,29 @@ export function Input({
 
 const styles = themed({
   container: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: '#3f3f46', letterSpacing: 0.1 },
-  asterisk: { color: '#ef4444' },
-  labelError: { color: '#ef4444' },
-  labelDisabled: { color: '#a1a1aa' },
+  label: { fontSize: 13, fontWeight: '600', color: '#404040' },
+  asterisk: { color: '#dc2626' },
+  labelError: { color: '#dc2626' },
+  labelDisabled: { color: '#737373' },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
     borderWidth: 1.5,
-    borderColor: '#e4e9f0',
+    borderColor: 'transparent',
     borderRadius: 16,
     paddingHorizontal: 14,
+    minHeight: 48,
   },
-  inputError: { borderColor: '#ef4444' },
-  wrapperDisabled: { backgroundColor: '#eef2f7', borderColor: '#e4e9f0' },
-  input: { flex: 1, fontSize: 15, color: '#18181b', paddingVertical: 13 },
+  inputError: { borderColor: '#dc2626' },
+  wrapperDisabled: {},
+  input: { flex: 1, fontSize: 15, paddingVertical: 12 },
   inputSecure: { paddingRight: 44 },
   inputWithLeftIcon: { paddingLeft: 8 },
   inputWithRightIcon: { paddingRight: 8 },
   inputMultiline: { textAlignVertical: 'top', minHeight: 84 },
-  inputDisabled: { color: '#71717a' },
+  inputDisabled: { color: '#737373' },
   iconLeft: { marginRight: 8 },
   iconRight: { marginLeft: 8 },
-  helper: { fontSize: 12, color: '#71717a', marginLeft: 2 },
-  errorText: { color: '#ef4444' },
+  helper: { fontSize: 12, color: '#737373', marginLeft: 2 },
+  errorText: { color: '#dc2626' },
 });

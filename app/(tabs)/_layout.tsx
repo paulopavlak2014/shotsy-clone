@@ -1,85 +1,75 @@
+import type { ComponentProps } from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, useWindowDimensions } from 'react-native';
 import { AppSidebar } from '@/components/ui';
 import { useTheme } from '@/theme';
 
+type IonName = ComponentProps<typeof Ionicons>['name'];
+
 export default function TabsLayout() {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   // Em telas grandes a navegação vira sidebar e a barra inferior some.
   const showSidebar = width >= 960;
 
+  const iconFor = (focused: boolean, active: IonName, inactive: IonName) => (
+    <Ionicons name={focused ? active : inactive} size={23} color={focused ? colors.text : colors.textFaint} />
+  );
+
   const tabs = (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          borderTopWidth: 0,
-          borderRadius: 26,
-          marginHorizontal: 12,
-          marginBottom: 8,
-          elevation: 10,
-          shadowColor: colors.shadow,
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: isDark ? 0.5 : 0.1,
-          shadowRadius: 16,
-          height: 62,
-          paddingTop: 6,
-          paddingBottom: 6,
+          borderTopWidth: 1,
+          height: 64,
+          paddingTop: 8,
+          paddingBottom: 8,
+          elevation: 0,
           ...(showSidebar ? { display: 'none' as const } : null),
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
-        tabBarIconStyle: { marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1 },
+        tabBarItemStyle: { paddingVertical: 2 },
         headerShown: false,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Início',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+          title: 'In?cio',
+          tabBarIcon: ({ focused }) => iconFor(focused, 'home', 'home-outline'),
         }}
       />
       <Tabs.Screen
         name="injections"
         options={{
-          title: 'Injeções',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="medkit-outline" size={size} color={color} />
-          ),
+          title: 'Inje??es',
+          tabBarIcon: ({ focused }) => iconFor(focused, 'medkit', 'medkit-outline'),
         }}
       />
       <Tabs.Screen
         name="side-effects"
         options={{
           title: 'Efeitos',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="warning-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ focused }) => iconFor(focused, 'warning', 'warning-outline'),
         }}
       />
       <Tabs.Screen
         name="progress"
         options={{
           title: 'Progresso',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ focused }) => iconFor(focused, 'trending-up', 'trending-up-outline'),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
-          ),
+          tabBarIcon: ({ focused }) => iconFor(focused, 'settings', 'settings-outline'),
         }}
       />
     </Tabs>

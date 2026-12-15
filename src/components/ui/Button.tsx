@@ -1,7 +1,8 @@
-import { Pressable, Text, ActivityIndicator, StyleProp, ViewStyle, TextStyle } from 'react-native';
-import { themed, useTheme } from '@/theme';
+import { useState } from 'react';
+import { Pressable, Text, ActivityIndicator, StyleProp, ViewStyle, TextStyle, Platform } from 'react-native';
+import { useTheme, themed } from '@/theme';
 
-type Variant = 'primary' | 'outline' | 'destructive' | 'ghost';
+type Variant = 'primary' | 'outline' | 'secondary' | 'destructive' | 'ghost';
 type Size = 'small' | 'medium' | 'large';
 
 interface ButtonProps {
@@ -28,24 +29,18 @@ interface VariantStyle {
   ripple: string;
 }
 
-const variantStyles: Record<Variant, VariantStyle> = {
-  primary: { backgroundColor: '#15803d', borderColor: '#15803d', textColor: '#fff', ripple: '#ffffff33' },
-  outline: { backgroundColor: 'transparent', borderColor: '#16a34a', textColor: '#16a34a', ripple: '#16a34a22' },
-  destructive: { backgroundColor: '#ef4444', borderColor: '#ef4444', textColor: '#fff', ripple: '#ffffff33' },
-  ghost: { backgroundColor: 'transparent', borderColor: 'transparent', textColor: '#16a34a', ripple: '#16a34a22' },
-};
-
-const sizeStyles: Record<Size, { paddingVertical: number; paddingHorizontal: number; fontSize: number; borderRadius: number; gap: number }> = {
-  small: { paddingVertical: 8, paddingHorizontal: 14, fontSize: 13, borderRadius: 10, gap: 6 },
-  medium: { paddingVertical: 12, paddingHorizontal: 18, fontSize: 15, borderRadius: 14, gap: 8 },
-  large: { paddingVertical: 15, paddingHorizontal: 22, fontSize: 16, borderRadius: 14, gap: 10 },
+const sizeStyles: Record<Size, { height: number; paddingHorizontal: number; fontSize: number }> = {
+  small: { height: 40, paddingHorizontal: 16, fontSize: 13.5 },
+  medium: { height: 46, paddingHorizontal: 20, fontSize: 15 },
+  large: { height: 52, paddingHorizontal: 24, fontSize: 16 },
 };
 
 /**
  * Botão base do app.
  *
- * Aceita tanto texto simples (`<Button>Salvar</Button>`) quanto conteúdo
- * rico (`<Button><Ionicons .../><Text>Salvar</Text></Button>`).
+ * Variantes: primary (marca, 1 por viewport), outline, secondary (neutro),
+ * destructive e ghost. Pílula, sem sombra, com estado de foco visível na web
+ * e alvo de toque mínimo de 44px (hitSlop no tamanho pequeno).
  */
 export function Button({
   children,
@@ -63,14 +58,25 @@ export function Button({
   testID,
   accessibilityLabel,
 }: ButtonProps) {
-  useTheme(); // assina mudanças de tema
-  const v = variantStyles[variant];
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   const s = sizeStyles[size];
   const isDisabled = disabled || loading;
 
-  // Conteúdo já tipado (ícones + <Text>) deve ser renderizado como está;
-  // texto puro recebe a tipografia do botão.
+  const variantStyles: Record<Variant, VariantStyle> = {
+    primary: { backgroundColor: colors.primary, borderColor: colors.primary, textColor: '#ffffff', ripple: '#ffffff33' },
+    outline: { backgroundColor: 'transparent', borderColor: colors.primary, textColor: colors.primary, ripple: '#16a34a22' },
+    secondary: { backgroundColor: colors.card, borderColor: colors.card, textColor: colors.text, ripple: '#0000000a' },
+    destructive: { backgroundColor: colors.danger, borderColor: colors.danger, textColor: '#ffffff', ripple: '#ffffff33' },
+    ghost: { backgroundColor: 'transparent', borderColor: 'transparent', textColor: colors.primary, ripple: '#16a34a22' },
+  };
+  const v = variantStyles[variant];
+
   const isPlainString = typeof children === 'string' || typeof children === 'number';
+  const focusStyle =
+    focused && Platform.OS === 'web'
+      ? ({ outlineWidth: 2, outlineColor: colors.primary, outlineStyle: 'solid', outlineOffset: 2 } as any)
+      : null;
 
   return (
     <Pressable
@@ -81,19 +87,21 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: isDisabled }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      hitSlop={size === 'small' ? 2 : 0}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: v.backgroundColor,
           borderColor: v.borderColor,
-          paddingVertical: s.paddingVertical,
+          height: s.height,
           paddingHorizontal: s.paddingHorizontal,
-          borderRadius: s.borderRadius,
-          gap: s.gap,
         },
         fullWidth && styles.fullWidth,
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
+        focusStyle,
         style,
       ]}
       android_ripple={{ color: v.ripple }}
@@ -120,16 +128,13 @@ const styles = themed({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderRadius: 999,
     overflow: 'hidden',
-    // micro-elevação: o botão parece "apoiado" sobre o cartão
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
+    gap: 8,
   },
   fullWidth: { width: '100%' },
   disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.97 }] },
   text: { fontWeight: '600', textAlign: 'center', letterSpacing: 0.1 },
 });
