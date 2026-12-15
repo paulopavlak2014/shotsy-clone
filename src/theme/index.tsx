@@ -60,11 +60,11 @@ const light: ThemeColors = {
   textBody: '#525252',
   textMuted: '#737373',
   textFaint: '#a3a3a3',
-  primary: '#15803d',
-  primaryBright: '#16a34a',
-  primaryDark: '#166534',
-  primarySoft: '#e8f7ee',
-  primaryBorder: '#bbf7d0',
+  primary: '#0369a1',
+  primaryBright: '#0284c7',
+  primaryDark: '#075985',
+  primarySoft: '#e0f2fe',
+  primaryBorder: '#bae6fd',
   info: '#2563eb',
   infoSoft: '#eff6ff',
   infoDark: '#1e40af',
@@ -94,11 +94,11 @@ const dark: ThemeColors = {
   textBody: '#c0c8d1',
   textMuted: '#9aa4b0',
   textFaint: '#6b7684',
-  primary: '#4ade80',
-  primaryBright: '#4ade80',
-  primaryDark: '#86efac',
-  primarySoft: '#10241a',
-  primaryBorder: '#1f5133',
+  primary: '#7dd3fc',
+  primaryBright: '#38bdf8',
+  primaryDark: '#bae6fd',
+  primarySoft: '#0b2533',
+  primaryBorder: '#155e75',
   info: '#60a5fa',
   infoSoft: '#132337',
   infoDark: '#93c5fd',
@@ -190,6 +190,9 @@ const LIGHT_REMAP: Record<string, string> = {
   '#a1a1aa': light.textMuted,
   '#f0fdf4': light.primarySoft,
   '#16a34a': light.primaryBright,
+  '#15803d': light.primary,
+  '#bbf7d0': light.primaryBorder,
+  '#166534': light.primaryDark,
 };
 
 const HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
@@ -382,7 +385,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.lang = 'pt-BR';
       document.body.style.fontFamily = FONT_STACK;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1216' : '#16a34a');
+      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1216' : '#38bdf8');
     }
   }, [resolved, scheme]);
 

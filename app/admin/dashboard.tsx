@@ -54,7 +54,7 @@ export default function AdminDashboard() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
         <Text style={styles.loadingText}>Carregando dashboard...</Text>
       </View>
     );
@@ -65,7 +65,7 @@ export default function AdminDashboard() {
   return (
     <ScrollView
       style={styles.scroll}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#16a34a']} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284c7']} />}
       contentContainerStyle={styles.content}
     >
       <ScreenHeader
@@ -90,14 +90,14 @@ export default function AdminDashboard() {
           delta={stats.users?.new_this_week}
           deltaLabel="novos esta semana"
           icon={<AppIcon name="people" size={18} color="#3b82f6" />}
-          color="#16a34a"
+          color="#0284c7"
         />
         <StatCard
           title="Usuários Ativos (24h)"
           value={stats.engagement ? formatNumber(stats.engagement.dau) : '—'}
           delta={stats.engagement?.mau}
           deltaLabel="ativos 30d"
-          icon={<AppIcon name="trending-up" size={18} color="#16a34a" />}
+          icon={<AppIcon name="trending-up" size={18} color="#0284c7" />}
           color="#3b82f6"
         />
         <StatCard

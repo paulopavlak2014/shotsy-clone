@@ -83,7 +83,7 @@ export default function AdminLayout() {
   if (checking) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
       </View>
     );
   }

@@ -2,6 +2,39 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.10.0] ? 2026-12-15
+
+### Design system
+- **Tema azul**: marca em azul (`#0369a1` texto/a??es, `#0284c7` ?cones, `#38bdf8` destaque),
+  substituindo o verde em toda a interface; ?cones e splash regenerados em azul.
+- Tokens completos: paleta neutra (fundo branco, cards `#f5f5f5`), cor de marca ?nica,
+  cores sem?nticas por categoria (dose, peso, efeito, humor, press?o, glicemia, meta),
+  tipografia, espa?amento, raio de card 22, movimento e breakpoints.
+- Tema claro remapeia automaticamente os valores legados; dark mode preservado.
+
+### Componentes
+- `Card` flat (sem borda/sombra), `Button` p?lula com foco vis?vel e alvo de 44px,
+  `Badge` p?lula, `Input` preenchido com foco na marca.
+- Novos: `MetricCard`, `ProgressBar`, `ProgressRing`, `LineChart`, `BarChart`,
+  `Stepper`, `WeekStrip`, `FAB`, `EmptyState`, `Skeleton`, `WaterTracker`.
+- Abas: ?cone ativo preenchido/escuro, inativos cinza, barra plana.
+
+### In?cio
+- Novo dashboard com faixa semanal (conclu?do/pendente/hoje) e sequ?ncia de dias.
+- Grid masonry de duas colunas: peso com linha e meta, locais de aplica??o,
+  ades?o em anel, press?o, glicemia, investimento e humor em barras.
+- **?gua**: copo com preenchimento e bot?es ?/+ de 250 ml, salvo no di?rio do dia.
+- FAB para registrar a pr?xima dose.
+
+### Press?o e glicemia
+- Modal com `KeyboardAvoidingView` e rolagem com `keyboardShouldPersistTaps`,
+  garantindo que o bot?o Salvar fique acess?vel com o teclado aberto no Android.
+
+### Progresso
+- Meta de peso com anel de progresso e resumo (inicial, atual, previs?o).
+- **Jornada de peso + doses** no estilo "Results": linha muda de cor por faixa de dose,
+  etiquetas de dose, meta tracejada e filtro de per?odo (30/90/180/tudo).
+
 ## [1.9.7] — 2026-12-14
 
 ### Aba Injeções — Calendário + edição inline

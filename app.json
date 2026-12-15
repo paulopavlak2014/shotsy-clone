@@ -2,14 +2,14 @@
   "expo": {
     "name": "Shotsy",
     "slug": "shotsy-clone",
-    "version": "1.9.7",
+    "version": "1.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#16a34a"
+      "backgroundColor": "#38bdf8"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -24,10 +24,10 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#16a34a"
+        "backgroundColor": "#38bdf8"
       },
       "package": "com.shotsy.app",
-      "versionCode": 29,
+      "versionCode": 30,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE"

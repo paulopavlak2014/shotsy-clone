@@ -99,7 +99,7 @@ export default function AdminLogin() {
   if (exchangingToken) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
         <Text style={styles.loadingText}>Autenticando...</Text>
       </View>
     );
@@ -109,7 +109,7 @@ export default function AdminLogin() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.logoContainer}>
-          <AppIcon name="shield-checkmark" size={44} color="#16a34a" />
+          <AppIcon name="shield-checkmark" size={44} color="#0284c7" />
           <Text style={styles.title}>Shotsy Admin</Text>
           <Text style={styles.subtitle}>Painel de administração</Text>
         </View>

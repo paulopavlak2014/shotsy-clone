@@ -243,7 +243,7 @@ export default function InjectionsScreen() {
           <Text style={styles.pageSubtitle}>{activeMed.name} • {formatDose(activeMed.currentDose, activeMed.doseUnit)}</Text>
         </View>
         <Button variant="outline" size="small" onPress={openScheduleModal}>
-          <Ionicons name="calendar-outline" size={18} color="#16a34a" />
+          <Ionicons name="calendar-outline" size={18} color="#0284c7" />
           <Text>Agendar</Text>
         </Button>
       </View>
@@ -263,7 +263,7 @@ export default function InjectionsScreen() {
           <Text style={styles.summaryLabel}>Realizadas</Text>
         </Card>
         <Card style={styles.summaryCard}>
-          <Text style={[styles.summaryValue, { color: '#16a34a' }]}>
+          <Text style={[styles.summaryValue, { color: '#0284c7' }]}>
             {stats ? `${stats.adherence}%` : '—'}
           </Text>
           <Text style={styles.summaryLabel}>Aderência</Text>
@@ -356,6 +356,7 @@ export default function InjectionsScreen() {
                           isSelected && styles.dayCellSelected,
                         ]}
                         onPress={() => setSelectedDay(key)}
+                        hitSlop={5}
                         accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
                         accessibilityLabel={`${key}${hasDoses ? ', com injeção agendada' : ''}`}
@@ -401,6 +402,7 @@ export default function InjectionsScreen() {
                           </Button>
                           <TouchableOpacity
                             style={styles.iconButton}
+                            hitSlop={4}
                             onPress={() => setEditingId(null)}
                             accessibilityRole="button"
                             accessibilityLabel="Cancelar edição"
@@ -418,6 +420,7 @@ export default function InjectionsScreen() {
                         <View style={styles.scheduledActions}>
                           <TouchableOpacity
                             style={styles.dayActionPrimary}
+                            hitSlop={2}
                             accessibilityRole="button"
                             accessibilityLabel={`Registrar aplicação ${time}`}
                             onPress={() => openAdministerModal(inj)}
@@ -426,6 +429,7 @@ export default function InjectionsScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={styles.iconButton}
+                            hitSlop={4}
                             onPress={() => startEditing(inj)}
                             accessibilityRole="button"
                             accessibilityLabel="Editar dose"
@@ -434,6 +438,7 @@ export default function InjectionsScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             style={styles.iconButton}
+                            hitSlop={4}
                             accessibilityRole="button"
                             accessibilityLabel="Excluir agendamento"
                             onPress={() =>
@@ -539,7 +544,7 @@ export default function InjectionsScreen() {
                     ]}
                     onPress={() => setFormData({ ...formData, site: formData.site === site.id ? '' : site.id })}
                   >
-                    <AppIcon name="location" size={16} color={formData.site === site.id ? '#16a34a' : '#71717a'} />
+                    <AppIcon name="location" size={16} color={formData.site === site.id ? '#0284c7' : '#71717a'} />
                     <Text style={[
                       styles.siteLabel,
                       formData.site === site.id && styles.siteLabelSelected,
@@ -780,7 +785,7 @@ const styles = themed({
   freqOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 10, alignItems: 'center' },
   freqOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
-  freqLabelSelected: { color: '#16a34a' },
+  freqLabelSelected: { color: '#0284c7' },
   freqHint: { fontSize: 12, color: '#71717a' },
   intervalOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   intervalOption: {
@@ -794,12 +799,12 @@ const styles = themed({
   },
   intervalOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   intervalLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  intervalLabelSelected: { color: '#16a34a' },
+  intervalLabelSelected: { color: '#0284c7' },
   dayOptions: { flexDirection: 'row', gap: 8 },
   dayOption: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   dayOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  dayLabelSelected: { color: '#16a34a' },
+  dayLabelSelected: { color: '#0284c7' },
 
   // Calendário
   linkText: { fontSize: 12.5, fontWeight: '600', color: '#16a34a' },
@@ -847,6 +852,6 @@ const styles = themed({
   dayDose: { flex: 1, fontSize: 13.5, fontWeight: '700', color: '#18181b' },
   dayBadge: { marginRight: 8 },
   scheduledActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dayActionPrimary: { width: 32, height: 32, borderRadius: 8, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center' },
-  iconButton: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  dayActionPrimary: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
 });

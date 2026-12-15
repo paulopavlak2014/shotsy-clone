@@ -1,16 +1,38 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, Button, WeightChart, BodySiteMap, BODY_SITES, AppIcon, medIconName, type AppIconName } from '@/components/ui';
-import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSettings, useInventory, useLatestVitalSigns } from '@/hooks';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  Card,
+  Button,
+  WeightChart,
+  BodySiteMap,
+  BODY_SITES,
+  AppIcon,
+  medIconName,
+  type AppIconName,
+  MetricCard,
+  ProgressBar,
+  ProgressRing,
+  LineChart,
+  BarChart,
+  WeekStrip,
+  FAB,
+  Skeleton,
+  Badge,
+  WaterTracker,
+} from '@/components/ui';
+import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns } from '@/hooks';
 import { formatCurrency, formatDate, formatDateOnly, formatDose, frequencyLabel } from '@/utils/format';
 import { formatGlucose, formatPressure } from '@/utils/vitals';
 import { totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
+import { dateKey } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
+import { category } from '@/theme/tokens';
 
 const DAY = 24 * 60 * 60 * 1000;
 const PERIODS = [7, 30, 90] as const;
@@ -23,7 +45,9 @@ const SEVERITY_LABEL: Record<string, string> = {
 };
 
 export default function Dashboard() {
-  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const showFAB = width < 960;
 
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -41,6 +65,7 @@ export default function Dashboard() {
   const { data: settings } = useSettings();
   const { data: inventory = [] } = useInventory(activeMed?.id);
   const { data: latestVitals } = useLatestVitalSigns();
+  const saveDailyLog = useSaveDailyLog();
 
   // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
   const onRefresh = async () => {
@@ -150,13 +175,6 @@ export default function Dashboard() {
     [injections, sideEffects, entries, dailyLogs]
   );
 
-  if (medLoading || injLoading) {
-    return (
-      <View style={styles.loading}>
-        <Text style={styles.loadingText}>Carregando dashboard...</Text>
-      </View>
-    );
-  }
 
   const timeUntilNext = nextInjection ? nextInjection.scheduledAt - Date.now() : null;
   const isOverdue = timeUntilNext !== null && timeUntilNext < 0;
@@ -224,571 +242,685 @@ export default function Dashboard() {
     .slice(0, 14)
     .reverse();
 
-  return (
-    <ScrollView
-      style={styles.scroll}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#16a34a']} />}
-      contentContainerStyle={styles.content}
-    >
-      {/* Cabeçalho + período */}
-      <View style={styles.topRow}>
-        <View style={styles.topInfo}>
-          <Text style={styles.pageTitle}>Visão geral</Text>
-          <Text style={styles.pageSubtitle}>
-            {activeMed
-              ? `${activeMed.name} • ${formatDose(activeMed.currentDose, activeMed.doseUnit)}`
-              : 'Acompanhamento GLP-1'}
-          </Text>
-        </View>
-        <View style={styles.periodRow}>
-          {PERIODS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              onPress={() => setPeriod(p)}
-              style={[styles.periodButton, period === p && styles.periodButtonActive]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: period === p }}
-              accessibilityLabel={`Últimos ${p} dias`}
-            >
-              <Text style={[styles.periodLabel, period === p && styles.periodLabelActive]}>{p}d</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
+  // --- Dados derivados apenas para apresentação (sem alterar regra de negócio) ---
+  const todayKey = dateKey(Date.now());
+  const weekDays = useMemo(() => {
+    const logged = new Set(dailyLogs.map((entry) => entry.logDate));
+    const injected = new Set(
+      injections
+        .filter((injection) => injection.status === 'administered')
+        .map((injection) => dateKey(injection.administeredAt ?? injection.scheduledAt))
+    );
+    const letters = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    return Array.from({ length: 7 }, (_, index) => {
+      const ts = Date.now() - (6 - index) * DAY;
+      const key = dateKey(ts);
+      return {
+        key,
+        label: letters[new Date(ts).getDay()],
+        done: logged.has(key) || injected.has(key),
+        today: key === todayKey,
+      };
+    });
+  }, [dailyLogs, injections, todayKey]);
 
-      {/* Próxima Injeção - Card Principal */}
-      {activeMed && (
-        <Card style={styles.mainCard}>
-          <View style={styles.mainCardHeader}>
-            <View style={styles.medInfo}>
-              <View style={[styles.medIcon, { backgroundColor: activeMed.color + '20' }]}>
-                <AppIcon name={medIconName(activeMed.icon)} size={22} />
-              </View>
-              <View>
-                <Text style={styles.medName}>
-                  {activeMed.name}
-                  {activeMed.brandName && activeMed.brandName !== activeMed.name ? ` (${activeMed.brandName})` : ''}
-                </Text>
-                <Text style={styles.medDose}>
-                  {formatDose(activeMed.currentDose, activeMed.doseUnit)} •{' '}
-                  {activeMed.intervalDays
-                    ? `a cada ${activeMed.intervalDays} dias`
-                    : frequencyLabel(activeMed.frequency)}
-                  {activeMed.holdDose ? ' • dose mantida' : ''}
-                </Text>
-              </View>
+  const streak = useMemo(() => {
+    const logged = new Set(dailyLogs.map((entry) => entry.logDate));
+    const injected = new Set(
+      injections
+        .filter((injection) => injection.status === 'administered')
+        .map((injection) => dateKey(injection.administeredAt ?? injection.scheduledAt))
+    );
+    let count = 0;
+    for (let back = 0; back < 60; back += 1) {
+      const key = dateKey(Date.now() - back * DAY);
+      if (logged.has(key) || injected.has(key)) count += 1;
+      else if (back > 0) break;
+    }
+    return count;
+  }, [dailyLogs, injections]);
+
+  const weightValues = periodData.weights.map((point) => point.weight);
+  const weightValueText =
+    currentWeight != null ? currentWeight.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—';
+  const goalFraction =
+    goalKg != null && currentWeight != null && startWeight != null && startWeight > goalKg
+      ? Math.max(0, Math.min(1, (startWeight - currentWeight) / (startWeight - goalKg)))
+      : null;
+
+  const moodBars = moodPoints.slice(-7).map((entry) => ({
+    label: entry.logDate.slice(8),
+    value: entry.mood ?? 0,
+  }));
+  const moodAverage =
+    moodPoints.length > 0
+      ? moodPoints.reduce((sum, entry) => sum + (entry.mood ?? 0), 0) / moodPoints.length
+      : null;
+
+  const pressureText = formatPressure(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic);
+  const pressureMatch = pressureText ? pressureText.match(/^([\d/]+)\s+(.+)$/) : null;
+  const pressureValue = pressureMatch ? pressureMatch[1] : '—';
+  const pressureUnit = pressureMatch ? pressureMatch[2] : undefined;
+
+  const glucoseText = latestVitals?.glucose
+    ? formatGlucose(latestVitals.glucose.glucose, (latestVitals.glucose.unit as 'mg/dL' | 'mmol/L') ?? 'mg/dL')
+    : null;
+  const glucoseMatch = glucoseText ? glucoseText.match(/^([\d.,-]+)\s+(.+)$/) : null;
+  const glucoseValue = glucoseMatch ? glucoseMatch[1] : '—';
+  const glucoseUnit = glucoseMatch ? glucoseMatch[2] : undefined;
+
+  const quickActions: { icon: AppIconName; title: string; to: string; color: string }[] = [
+    { icon: 'water', title: 'Nova dose', to: '/injections', color: category.dose },
+    { icon: 'scale', title: 'Novo peso', to: '/progress', color: category.weight },
+    { icon: 'alert-circle', title: 'Sintomas', to: '/side-effects', color: category.effect },
+    { icon: 'book', title: 'Diário', to: '/daily-log', color: category.diary },
+    { icon: 'cube', title: 'Estoque', to: '/inventory', color: category.stock },
+    { icon: 'sync', title: 'Rotação', to: '/injection-sites', color: category.calendar },
+  ];
+
+  const rawDateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+  const dateLabel = rawDateLabel.charAt(0).toUpperCase() + rawDateLabel.slice(1);
+
+  const todayLog = dailyLogs.find((entry) => entry.logDate === todayKey) ?? null;
+  const waterMl = todayLog?.waterMl ?? 0;
+  const updateWater = (next: number) => {
+    const clamped = Math.max(0, Math.min(20000, Math.round(next)));
+    saveDailyLog.mutate({
+      logDate: todayKey,
+      appetite: todayLog?.appetite ?? null,
+      foodNoise: todayLog?.foodNoise ?? null,
+      energy: todayLog?.energy ?? null,
+      mood: todayLog?.mood ?? null,
+      waterMl: clamped,
+      proteinG: todayLog?.proteinG ?? null,
+      notes: todayLog?.notes ?? null,
+    });
+  };
+
+  if (medLoading || injLoading) {
+    return (
+      <View style={styles.root}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          <View style={styles.topRow}>
+            <View style={styles.topInfo}>
+              <Skeleton width={150} height={28} radius={10} />
+              <Skeleton width={110} height={14} />
             </View>
-            <Button variant="primary" size="small" onPress={() => router.push('/injections')}>
-              Ver histórico
-            </Button>
           </View>
-
-          {nextInjection && (
-            <View style={styles.nextInjectionCard}>
-              <View style={styles.nextInjStatus}>
-                <View style={[styles.statusDot, { backgroundColor: isOverdue ? '#ef4444' : '#16a34a' }]} />
-                <Text style={[styles.nextInjLabel, { color: isOverdue ? '#ef4444' : '#16a34a' }]}>
-                  {isOverdue ? 'Injeção atrasada' : 'Próxima injeção'}
-                </Text>
-              </View>
-              <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
-              {!isOverdue && countdown && (
-                <Text style={styles.nextInjCountdown}>{countdown}</Text>
-              )}
-              <View style={styles.nextInjActions}>
-                <Button
-                  variant={isOverdue ? 'destructive' : 'primary'}
-                  size="small"
-                  onPress={() => router.push(`/injection/${nextInjection.id}`)}
-                  style={styles.actionBtn}
-                >
-                  {isOverdue ? 'Registrar agora' : 'Registrar injeção'}
-                </Button>
-                <Button variant="outline" size="small" onPress={() => router.push('/injection-sites')}>
-                  <AppIcon name="sync" size={16} color="#16a34a" />
-                  <Text> Rotação</Text>
-                </Button>
-              </View>
+          <Skeleton width="100%" height={72} radius={22} />
+          <Skeleton width="100%" height={150} radius={22} />
+          <View style={styles.masonry}>
+            <View style={styles.col}>
+              <Skeleton width="100%" height={190} radius={22} />
+              <Skeleton width="100%" height={130} radius={22} />
             </View>
-          )}
+            <View style={styles.col}>
+              <Skeleton width="100%" height={180} radius={22} />
+              <Skeleton width="100%" height={140} radius={22} />
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
 
-          {!nextInjection && (
-            <View style={styles.noInjCard}>
-              <Text style={styles.noInjText}>Nenhuma injeção agendada</Text>
-              <Button variant="outline" onPress={() => router.push('/dose-planner')}>
-                Planejar doses
+  return (
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284c7']} />}
+        contentContainerStyle={styles.content}
+      >
+        {/* Cabeçalho: data + sequência */}
+        <View style={styles.topRow}>
+          <View style={styles.topInfo}>
+            <Text style={styles.pageTitle}>Visão geral</Text>
+            <Text style={styles.pageSubtitle}>
+              {activeMed
+                ? `${activeMed.name} · ${formatDose(activeMed.currentDose, activeMed.doseUnit)}`
+                : 'Acompanhamento GLP-1'}
+            </Text>
+          </View>
+          <View style={styles.headerRight}>
+            <View style={styles.datePill}>
+              <Ionicons name="calendar" size={14} color={colors.textMuted} />
+              <Text style={styles.datePillText}>{dateLabel}</Text>
+            </View>
+            {streak > 0 && (
+              <View style={[styles.streakPill, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="flame" size={15} color={category.effect} />
+                <Text style={styles.streakText}>{streak}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        <Card padding={14}>
+          <WeekStrip days={weekDays} color={colors.primaryBright} />
+        </Card>
+
+        {!activeMed && (
+          <Card padding={20}>
+            <View style={styles.emptyContent}>
+              <View style={styles.emptyIconBox}>
+                <Ionicons name="medkit" size={24} color={category.dose} />
+              </View>
+              <Text style={styles.emptyTitle}>Vamos começar?</Text>
+              <Text style={styles.emptyDesc}>Adicione seu medicamento para acompanhar doses e progresso.</Text>
+              <Button variant="primary" onPress={() => router.push('/settings')}>
+                Configurar medicamento
               </Button>
             </View>
-          )}
-        </Card>
-      )}
-
-      {activeMed && (
-        <Card style={styles.siteCard}>
-          <View style={styles.siteInfo}>
-            <Text style={styles.siteTitle}>Onde aplicar</Text>
-            <Text style={styles.siteName}>{recommendedSite.label}</Text>
-            <Text style={styles.siteHint}>
-              {recommendedSite.count === 0
-                ? 'Ainda não usado'
-                : `Usado ${recommendedSite.count}x`}{' '}
-              · alterne os lados a cada aplicação
-            </Text>
-            <Button variant="outline" size="small" onPress={() => router.push('/injection-sites')}>
-              Ver rotação
-            </Button>
-          </View>
-          <BodySiteMap
-            height={200}
-            recommendedId={recommendedSite.id}
-            lastUsedId={lastUsedSite?.id}
-            onSelect={() => router.push('/injection-sites')}
-          />
-        </Card>
-      )}
-
-      {!activeMed && (
-        <Card style={styles.emptyCard}>
-          <View style={styles.emptyContent}>
-            <AppIcon name="medkit" size={44} />
-            <Text style={styles.emptyTitle}>Nenhum medicamento configurado</Text>
-            <Text style={styles.emptyDesc}>Adicione seu primeiro medicamento para começar</Text>
-            <Button variant="primary" onPress={() => router.push('/settings')}>
-              Configurar medicamento
-            </Button>
-          </View>
-        </Card>
-      )}
-
-      {/* Resumo */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Resumo</Text>
-        <View style={styles.metricGrid}>
-          <Card style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Peso inicial</Text>
-              <AppIcon name="scale" size={18} />
-            </View>
-            <Text style={styles.metricValue}>
-              {startWeight != null ? formatDose(startWeight, 'kg') : '—'}
-            </Text>
           </Card>
+        )}
 
-          <Card style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Peso atual</Text>
-              <AppIcon name="scale" size={18} />
-            </View>
-            <Text style={styles.metricValue}>
-              {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
-            </Text>
-            <Text style={styles.metricSub}>
-              {toGoal != null
-                ? `${formatDose(Math.abs(toGoal), 'kg')} para a meta`
-                : 'Defina uma meta em Progresso'}
-            </Text>
-          </Card>
-
-          <Card style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Perda total</Text>
-              <AppIcon name="trending-down" size={18} />
-            </View>
-            <Text
-              style={[
-                styles.metricValue,
-                {
-                  color:
-                    totalLost == null
-                      ? '#18181b'
-                      : totalLost > 0
-                      ? '#16a34a'
-                      : totalLost < 0
-                      ? '#ef4444'
-                      : '#18181b',
-                },
-              ]}
-            >
-              {totalLost == null
-                ? '—'
-                : `${totalLost > 0 ? '-' : totalLost < 0 ? '+' : ''}${formatDose(Math.abs(totalLost), 'kg')}`}
-            </Text>
-            <Text style={styles.metricSub}>
-              {weekChange != null
-                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel}`
-                : 'sem registro na semana'}
-            </Text>
-          </Card>
-
-          <Card style={styles.metricCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Próxima dose</Text>
-              <AppIcon name="calendar" size={18} />
-            </View>
-            <Text style={[styles.metricValue, { color: isOverdue ? '#ef4444' : '#3b82f6' }]}>
-              {nextLabel}
-            </Text>
-            <Text style={styles.metricSub}>{treatmentLabel}</Text>
-          </Card>
-        </View>
-      </View>
-
-      {spent > 0 && (
-        <Card style={styles.investCard}>
-          <View style={styles.metricHeader}>
-            <Text style={styles.metricLabel}>Investimento total</Text>
-            <AppIcon name="card" size={18} />
-          </View>
-          <View style={styles.investRow}>
-            <Text style={styles.investValue}>{formatCurrency(spent)}</Text>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.investDoses}>{dosesApplied}</Text>
-              <Text style={styles.metricSub}>doses aplicadas</Text>
-            </View>
-          </View>
-          <Text style={styles.metricSub}>Com base nos itens de estoque cadastrados.</Text>
-        </Card>
-      )}
-
-      {/* Registro rápido */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Registro rápido</Text>
-        <View style={styles.quickGrid}>
-          {[
-            { icon: 'water', title: 'Nova dose', to: '/injections' },
-            { icon: 'scale', title: 'Novo peso', to: '/progress' },
-            { icon: 'alert-circle', title: 'Sintomas', to: '/side-effects' },
-            { icon: 'book', title: 'Diário', to: '/daily-log' },
-            { icon: 'cube', title: 'Estoque', to: '/inventory' },
-            { icon: 'sync', title: 'Rotação', to: '/injection-sites' },
-          ].map((action) => (
-            <Card key={action.to} onPress={() => router.push(action.to)} style={styles.quickCard}>
-              <View style={styles.quickIconBox}>
-                <AppIcon name={action.icon as AppIconName} size={18} color="#16a34a" />
-              </View>
-              <Text style={styles.quickTitle}>{action.title}</Text>
-              <Text style={styles.quickPlus}>+</Text>
-            </Card>
-          ))}
-        </View>
-      </View>
-
-      {/* Medidas */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Medidas</Text>
-        <View style={styles.metricGrid}>
-          <Card style={styles.measureCard}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Humor</Text>
-              <AppIcon name="happy" size={18} />
-            </View>
-            {moodPoints.length === 0 ? (
-              <Text style={styles.metricSub}>Sem registros no diário.</Text>
-            ) : (
-              <>
-                <View style={styles.moodBars}>
-                  {moodPoints.map((entry) => (
-                    <View
-                      key={entry.logDate}
-                      style={[styles.moodBar, { height: 6 + (entry.mood ?? 1) * 7 }]}
-                    />
-                  ))}
+        {/* Próxima injeção — card principal */}
+        {activeMed && (
+          <Card padding={18} style={styles.mainCard}>
+            <View style={styles.mainCardHeader}>
+              <View style={styles.medInfo}>
+                <View style={[styles.medIcon, { backgroundColor: `${category.dose}1f` }]}>
+                  <AppIcon name={medIconName(activeMed.icon)} size={22} color={category.dose} />
                 </View>
-                <Text style={styles.metricSub}>Últimos {moodPoints.length} registro(s)</Text>
-              </>
-            )}
-          </Card>
-
-          <Card style={styles.measureCard} onPress={() => router.push('/progress')}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Peso</Text>
-              <AppIcon name="scale" size={18} />
-            </View>
-            <Text style={styles.metricValue}>
-              {currentWeight != null ? formatDose(currentWeight, 'kg') : '—'}
-            </Text>
-            <Text style={styles.metricSub}>
-              {weekChange != null
-                ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel || 'em 7 dias'}`
-                : 'toque para registrar'}
-            </Text>
-          </Card>
-
-          <Card style={styles.measureCard} onPress={() => router.push('/vitals')}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Pressão</Text>
-              <AppIcon name="pulse" size={18} color="#3b82f6" />
-            </View>
-            <Text style={styles.metricValue}>
-              {formatPressure(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic) ??
-                '—'}
-            </Text>
-            <Text style={styles.metricSub}>
-              {latestVitals?.pressure
-                ? formatDate(latestVitals.pressure.measuredAt, true)
-                : 'toque para medir'}
-            </Text>
-          </Card>
-
-          <Card style={styles.measureCard} onPress={() => router.push('/vitals')}>
-            <View style={styles.metricHeader}>
-              <Text style={styles.metricLabel}>Glicemia</Text>
-              <AppIcon name="water" size={18} color="#f97316" />
-            </View>
-            <Text style={styles.metricValue}>
-              {latestVitals?.glucose
-                ? formatGlucose(
-                    latestVitals.glucose.glucose,
-                    (latestVitals.glucose.unit as 'mg/dL' | 'mmol/L') ?? 'mg/dL'
-                  )
-                : '—'}
-            </Text>
-            <Text style={styles.metricSub}>
-              {latestVitals?.glucose
-                ? formatDate(latestVitals.glucose.measuredAt, true)
-                : 'toque para medir'}
-            </Text>
-          </Card>
-        </View>
-      </View>
-
-      {/* Efeitos ativos */}
-      {activeSideEffects && activeSideEffects.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Efeitos ativos</Text>
-          <View style={styles.list}>
-            {activeSideEffects.slice(0, 3).map((se) => (
-              <Card key={se.id} style={styles.seCard}>
-                <View style={styles.seHeader}>
-                  <Text style={styles.seName}>{se.name}</Text>
-                  <Text style={[styles.seSeverity, { backgroundColor: se.severity === 'severe' ? '#fef2f2' : se.severity === 'moderate' ? '#fff7ed' : '#dcfce7', color: se.severity === 'severe' ? '#ef4444' : se.severity === 'moderate' ? '#f97316' : '#16a34a' }]}>
-                    {SEVERITY_LABEL[se.severity] ?? se.severity}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.medName} numberOfLines={1}>
+                    {activeMed.name}
+                    {activeMed.brandName && activeMed.brandName !== activeMed.name ? ` (${activeMed.brandName})` : ''}
+                  </Text>
+                  <Text style={styles.medDose} numberOfLines={1}>
+                    {formatDose(activeMed.currentDose, activeMed.doseUnit)} ·{' '}
+                    {activeMed.intervalDays
+                      ? `a cada ${activeMed.intervalDays} dias`
+                      : frequencyLabel(activeMed.frequency)}
+                    {activeMed.holdDose ? ' · dose mantida' : ''}
                   </Text>
                 </View>
-                <Text style={styles.seDate}>Iniciado em {formatDate(se.startedAt, true)}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.historyLink}
+                onPress={() => router.push('/injections')}
+                accessibilityRole="button"
+                accessibilityLabel="Ver histórico de injeções"
+              >
+                <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {nextInjection && (
+              <View style={[styles.nextInjectionCard, { backgroundColor: isOverdue ? colors.dangerSoft : colors.primarySoft }]}>
+                <View style={styles.nextInjStatus}>
+                  <View style={[styles.statusDot, { backgroundColor: isOverdue ? colors.danger : category.dose }]} />
+                  <Text style={[styles.nextInjLabel, { color: isOverdue ? colors.danger : colors.primary }]}>
+                    {isOverdue ? 'Injeção atrasada' : 'Próxima injeção'}
+                  </Text>
+                </View>
+                <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
+                {!isOverdue && countdown && <Text style={styles.nextInjCountdown}>{countdown}</Text>}
+                <View style={styles.nextInjActions}>
+                  <Button
+                    variant={isOverdue ? 'destructive' : 'primary'}
+                    size="small"
+                    onPress={() => router.push(`/injection/${nextInjection.id}`)}
+                    style={styles.actionBtn}
+                  >
+                    {isOverdue ? 'Registrar agora' : 'Registrar injeção'}
+                  </Button>
+                  <Button variant="secondary" size="small" onPress={() => router.push('/injection-sites')}>
+                    Rotação
+                  </Button>
+                </View>
+              </View>
+            )}
+
+            {!nextInjection && (
+              <View style={styles.noInjCard}>
+                <Text style={styles.noInjText}>Nenhuma injeção agendada</Text>
+                <Button variant="outline" size="small" onPress={() => router.push('/dose-planner')}>
+                  Planejar doses
+                </Button>
+              </View>
+            )}
+          </Card>
+        )}
+
+        {/* Grid masonry: duas colunas com alturas variadas */}
+        <View style={styles.masonry}>
+          {/* Coluna esquerda */}
+          <View style={styles.col}>
+            <MetricCard
+              title="Peso atual"
+              icon="scale"
+              tone="weight"
+              value={weightValueText}
+              unit="kg"
+              onPress={() => router.push('/progress')}
+              subtitle={
+                weekChange != null
+                  ? `${weekChange > 0 ? '+' : ''}${formatDose(weekChange, 'kg')} ${weekLabel || 'em 7 dias'}`
+                  : toGoal != null
+                  ? `${formatDose(Math.abs(toGoal), 'kg')} para a meta`
+                  : totalLost != null
+                  ? `${formatDose(Math.abs(totalLost), 'kg')} desde o início`
+                  : 'Registre seu peso'
+              }
+            >
+              {weightValues.length > 1 && (
+                <LineChart
+                  values={weightValues}
+                  height={76}
+                  color={category.weight}
+                  highlightLabel={currentWeight != null ? `${weightValueText} kg` : undefined}
+                  accessibilityLabel="Evolução do peso no período"
+                />
+              )}
+              {goalFraction != null && (
+                <View style={styles.goalWrap}>
+                  <ProgressBar value={goalFraction} color={category.goal} accessibilityLabel="Progresso da meta de peso" />
+                  <Text style={styles.goalText}>{Math.round(goalFraction * 100)}% da meta</Text>
+                </View>
+              )}
+            </MetricCard>
+
+            {activeMed && (
+              <Card padding={16} style={styles.siteCard}>
+                <View style={styles.cardTitleRow}>
+                  <View style={[styles.iconBox, { backgroundColor: `${category.calendar}1f` }]}>
+                    <Ionicons name="location" size={16} color={category.calendar} />
+                  </View>
+                  <Text style={styles.cardTitle}>Onde aplicar</Text>
+                </View>
+                <BodySiteMap
+                  height={168}
+                  recommendedId={recommendedSite.id}
+                  lastUsedId={lastUsedSite?.id}
+                  onSelect={() => router.push('/injection-sites')}
+                />
+                <Text style={styles.siteName}>{recommendedSite.label}</Text>
+                <Text style={styles.siteHint}>
+                  {recommendedSite.count === 0 ? 'Ainda não usado' : `Usado ${recommendedSite.count}x`} · alterne os
+                  lados a cada aplicação
+                </Text>
               </Card>
-            ))}
-            {activeSideEffects.length > 3 && (
-              <Button variant="ghost" size="small" onPress={() => router.push('/side-effects')}>
-                Ver todos ({activeSideEffects.length})
-              </Button>
+            )}
+
+            <MetricCard
+              title="Humor"
+              icon="happy"
+              tone="mood"
+              value={moodAverage != null ? moodAverage.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}
+              unit={moodAverage != null ? '/5' : undefined}
+              subtitle={moodBars.length ? `Últimos ${moodBars.length} registro(s) do diário` : 'Sem registros no diário'}
+              onPress={() => router.push('/daily-log')}
+            >
+              {moodBars.length > 0 && (
+                <BarChart data={moodBars} height={60} color={category.mood} accessibilityLabel="Humor nos últimos dias" />
+              )}
+            </MetricCard>
+          </View>
+
+          {/* Coluna direita */}
+          <View style={styles.col}>
+            <Card padding={16} style={styles.ringCard}>
+              <View style={styles.cardTitleRow}>
+                <View style={[styles.iconBox, { backgroundColor: `${category.dose}1f` }]}>
+                  <Ionicons name="checkmark-circle" size={16} color={category.dose} />
+                </View>
+                <Text style={styles.cardTitle}>Adesão</Text>
+                {nextLabel ? (
+                  <Badge variant={isOverdue ? 'danger' : 'brand'} size="small" style={styles.nextBadge}>
+                    {nextLabel}
+                  </Badge>
+                ) : null}
+              </View>
+              <View style={styles.ringWrap}>
+                <ProgressRing
+                  progress={(periodData.adherence ?? 0) / 100}
+                  size={128}
+                  strokeWidth={12}
+                  color={category.dose}
+                  value={periodData.adherence != null ? `${periodData.adherence}%` : '—'}
+                  caption={`últimos ${period} dias`}
+                  accessibilityLabel="Aderência ao tratamento no período"
+                />
+              </View>
+              {treatmentLabel ? <Text style={styles.ringSubtitle}>{treatmentLabel}</Text> : null}
+            </Card>
+
+            <Card padding={16} style={styles.waterCard}>
+              <View style={styles.cardTitleRow}>
+                <View style={[styles.iconBox, { backgroundColor: `${category.diary}1f` }]}>
+                  <Ionicons name="water" size={16} color={category.diary} />
+                </View>
+                <Text style={styles.cardTitle}>Água</Text>
+                <Text style={styles.waterGoal}>meta 2 L</Text>
+              </View>
+              <WaterTracker
+                value={waterMl}
+                goal={2000}
+                step={250}
+                onChange={updateWater}
+                saving={saveDailyLog.isPending}
+              />
+            </Card>
+
+            <MetricCard
+              title="Pressão"
+              icon="pulse"
+              tone="pressure"
+              value={pressureValue}
+              unit={pressureUnit}
+              subtitle={latestVitals?.pressure ? formatDate(latestVitals.pressure.measuredAt, true) : 'toque para medir'}
+              onPress={() => router.push('/vitals')}
+            />
+
+            <MetricCard
+              title="Glicemia"
+              icon="water"
+              tone="glucose"
+              value={glucoseValue}
+              unit={glucoseUnit}
+              subtitle={latestVitals?.glucose ? formatDate(latestVitals.glucose.measuredAt, true) : 'toque para medir'}
+              onPress={() => router.push('/vitals')}
+            />
+
+            {spent > 0 && (
+              <MetricCard
+                title="Investimento"
+                icon="card"
+                tone="money"
+                value={formatCurrency(spent)}
+                subtitle={`${dosesApplied} dose(s) aplicada(s) · base no estoque`}
+                onPress={() => router.push('/inventory')}
+              />
             )}
           </View>
         </View>
-      )}
 
-      {/* Tendência de peso do período */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Tendência de peso</Text>
-        <Card style={styles.chartCard}>
-          {periodData.weights.length > 0 ? (
-            <>
-              <WeightChart
-                points={periodData.weights.map((p) => ({ date: p.measuredAt, weight: p.weight }))}
-                height={120}
-              />
-              <Text style={styles.chartDesc}>
-                {periodData.weights.length === 1
-                  ? 'Registre mais de uma medição para ver a variação.'
-                  : periodData.change != null && periodData.change !== 0
-                  ? `${periodData.change > 0 ? 'Ganho' : 'Perda'} de ${formatDose(Math.abs(periodData.change), 'kg')} em ${period} dias.`
-                  : 'Peso estável no período.'}
-              </Text>
-            </>
-          ) : (
-            <View style={styles.emptyChart}>
-              <AppIcon name="stats-chart" size={32} />
-              <Text style={styles.emptyChartText}>Nenhuma medição nos últimos {period} dias</Text>
-              <Button variant="outline" size="small" onPress={() => router.push('/progress')}>
-                Registrar peso
-              </Button>
-            </View>
-          )}
-        </Card>
-      </View>
-
-      {/* Atividades recentes */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Atividades recentes</Text>
-        <Card style={styles.activityCard}>
-          {periodData.events.length === 0 ? (
-            <Text style={styles.activityEmpty}>Nada registrado neste período.</Text>
-          ) : (
-            periodData.events.map((event) => (
-              <View key={event.key} style={styles.activityRow}>
-                <AppIcon name={event.icon as AppIconName} size={18} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.activityTitle}>{event.title}</Text>
-                  <Text style={styles.activityDetail}>{event.detail}</Text>
-                </View>
-                <Text style={styles.activityWhen}>{formatDate(event.at, true)}</Text>
-              </View>
-            ))
-          )}
-        </Card>
-      </View>
-
-      {/* Insights */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Insights</Text>
-        {insights.length === 0 ? (
-          <Card style={styles.activityCard}>
-            <Text style={styles.activityEmpty}>
-              Ainda não há registros suficientes para gerar insights. Continue anotando doses,
-              peso, efeitos e o diário.
-            </Text>
-          </Card>
-        ) : (
-          <View style={styles.insightList}>
-            {insights.map((insight) => (
-              <Card
-                key={insight.id}
-                style={[
-                  styles.insightCard,
-                  {
-                    borderLeftColor:
-                      insight.tone === 'positive'
-                        ? '#16a34a'
-                        : insight.tone === 'attention'
-                        ? '#f97316'
-                        : '#3b82f6',
-                  },
-                ]}
+        {/* Registro rápido */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Registro rápido</Text>
+          <View style={styles.quickGrid}>
+            {quickActions.map((action) => (
+              <Pressable
+                key={action.to}
+                onPress={() => router.push(action.to as never)}
+                style={({ pressed }) => [styles.quickCard, { backgroundColor: colors.card }, pressed && styles.quickCardPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={action.title}
               >
-                <Text style={styles.insightTitle}>{insight.title}</Text>
-                <Text style={styles.insightDetail}>{insight.detail}</Text>
-                <Text style={styles.insightBasis}>Base: {insight.basis}</Text>
-              </Card>
+                <View style={[styles.quickIconBox, { backgroundColor: `${action.color}1f` }]}>
+                  <Ionicons name={action.icon} size={18} color={action.color} />
+                </View>
+                <Text style={styles.quickTitle} numberOfLines={2}>
+                  {action.title}
+                </Text>
+              </Pressable>
             ))}
           </View>
-        )}
-        <Text style={styles.insightNote}>
-          Correlações observadas nos seus próprios registros. Não indicam causa e não substituem
-          orientação médica.
-        </Text>
-      </View>
+        </View>
 
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>Shotsy • Acompanhamento GLP-1</Text>
-        <Text style={styles.footerText}>Dados salvos localmente no seu dispositivo</Text>
-      </View>
-    </ScrollView>
+        {/* Efeitos ativos */}
+        {activeSideEffects && activeSideEffects.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Efeitos ativos</Text>
+            <Card padding={0}>
+              {activeSideEffects.slice(0, 3).map((se, index) => (
+                <View key={se.id} style={[styles.listRow, index > 0 && styles.listRowBorder]}>
+                  <View style={[styles.dotIcon, { backgroundColor: `${category.effect}1f` }]}>
+                    <Ionicons name="alert-circle" size={16} color={category.effect} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.listTitle}>{se.name}</Text>
+                    <Text style={styles.listSub}>Iniciado em {formatDate(se.startedAt, true)}</Text>
+                  </View>
+                  <Badge
+                    variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
+                    size="small"
+                  >
+                    {SEVERITY_LABEL[se.severity] ?? se.severity}
+                  </Badge>
+                </View>
+              ))}
+              {activeSideEffects.length > 3 && (
+                <View style={styles.cardFooter}>
+                  <Button variant="ghost" size="small" onPress={() => router.push('/side-effects')}>
+                    Ver todos ({activeSideEffects.length})
+                  </Button>
+                </View>
+              )}
+            </Card>
+          </View>
+        )}
+
+        {/* Tendência de peso do período */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Tendência de peso</Text>
+            <View style={styles.periodRow}>
+              {PERIODS.map((p) => (
+                <TouchableOpacity
+                  key={p}
+                  onPress={() => setPeriod(p)}
+                  style={[styles.periodButton, period === p && styles.periodButtonActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: period === p }}
+                  accessibilityLabel={`Últimos ${p} dias`}
+                >
+                  <Text style={[styles.periodLabel, period === p && styles.periodLabelActive]}>{p}d</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <Card padding={18} style={styles.chartCard}>
+            {periodData.weights.length > 0 ? (
+              <>
+                <WeightChart
+                  points={periodData.weights.map((p) => ({ date: p.measuredAt, weight: p.weight }))}
+                  height={120}
+                />
+                <Text style={styles.chartDesc}>
+                  {periodData.weights.length === 1
+                    ? 'Registre mais de uma medição para ver a variação.'
+                    : periodData.change != null && periodData.change !== 0
+                    ? `${periodData.change > 0 ? 'Ganho' : 'Perda'} de ${formatDose(Math.abs(periodData.change), 'kg')} em ${period} dias.`
+                    : 'Peso estável no período.'}
+                </Text>
+              </>
+            ) : (
+              <View style={styles.emptyChart}>
+                <Ionicons name="stats-chart" size={28} color={colors.textMuted} />
+                <Text style={styles.emptyChartText}>Nenhuma medição nos últimos {period} dias</Text>
+                <Button variant="outline" size="small" onPress={() => router.push('/progress')}>
+                  Registrar peso
+                </Button>
+              </View>
+            )}
+          </Card>
+        </View>
+
+        {/* Atividades recentes */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Atividades recentes</Text>
+          <Card padding={0}>
+            {periodData.events.length === 0 ? (
+              <Text style={styles.activityEmpty}>Nada registrado neste período.</Text>
+            ) : (
+              periodData.events.map((event, index) => (
+                <View key={event.key} style={[styles.listRow, index > 0 && styles.listRowBorder]}>
+                  <View style={styles.dotIconNeutral}>
+                    <AppIcon name={event.icon as AppIconName} size={16} color={colors.textMuted} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.listTitle}>{event.title}</Text>
+                    <Text style={styles.listSub}>{event.detail}</Text>
+                  </View>
+                  <Text style={styles.activityWhen}>{formatDate(event.at, true)}</Text>
+                </View>
+              ))
+            )}
+          </Card>
+        </View>
+
+        {/* Insights */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Insights</Text>
+          {insights.length === 0 ? (
+            <Card>
+              <Text style={styles.activityEmpty}>
+                Ainda não há registros suficientes para gerar insights. Continue anotando doses, peso, efeitos e o
+                diário.
+              </Text>
+            </Card>
+          ) : (
+            <View style={styles.insightList}>
+              {insights.map((insight) => {
+                const tone =
+                  insight.tone === 'positive'
+                    ? category.dose
+                    : insight.tone === 'attention'
+                    ? category.effect
+                    : category.weight;
+                return (
+                  <Card key={insight.id} padding={14} style={{ borderLeftWidth: 3, borderLeftColor: tone }}>
+                    <Text style={styles.insightTitle}>{insight.title}</Text>
+                    <Text style={styles.insightDetail}>{insight.detail}</Text>
+                    <Text style={styles.insightBasis}>Base: {insight.basis}</Text>
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+          <Text style={styles.insightNote}>
+            Correlações observadas nos seus próprios registros. Não indicam causa e não substituem orientação médica.
+          </Text>
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Shotsy · Acompanhamento GLP-1</Text>
+          <Text style={styles.footerText}>Dados salvos localmente no seu dispositivo</Text>
+        </View>
+      </ScrollView>
+
+      {showFAB && (
+        <FAB
+          label="Registrar dose"
+          icon="add"
+          onPress={() => (nextInjection ? router.push(`/injection/${nextInjection.id}`) : router.push('/dose-planner'))}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = themed({
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9' },
-  loadingText: { color: '#71717a' },
-  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 96, gap: 20 },
+  root: { flex: 1, backgroundColor: '#ffffff' },
+  scroll: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 20, paddingBottom: 120, gap: 16 },
 
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  topInfo: { gap: 2 },
-  pageTitle: { fontSize: 26, fontWeight: '800', color: '#18181b', letterSpacing: -0.4 },
-  pageSubtitle: { fontSize: 13, color: '#71717a' },
-  periodRow: { flexDirection: 'row', backgroundColor: '#eef2f7', borderRadius: 10, padding: 3, gap: 2 },
-  periodButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  periodButtonActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 2 },
-  periodLabel: { fontSize: 12.5, fontWeight: '600', color: '#71717a' },
-  periodLabelActive: { color: '#16a34a', fontWeight: '700' },
-
-  mainCard: { padding: 0, overflow: 'hidden' },
-  mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
-  medInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  medIcon: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  medIconText: { fontSize: 24 },
-  medName: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  medDose: { fontSize: 14, color: '#71717a', marginTop: 2 },
-  nextInjectionCard: { padding: 14, backgroundColor: '#f0fdf4' },
-  nextInjStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  nextInjLabel: { fontSize: 12.5, fontWeight: '600' },
-  nextInjDate: { fontSize: 18, fontWeight: '700', color: '#18181b', marginBottom: 2 },
-  nextInjCountdown: { fontSize: 12.5, color: '#16a34a', fontWeight: '600', marginBottom: 10 },
-  nextInjActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  actionBtn: { flex: 1 },
-  siteCard: {
+  topInfo: { gap: 2, flexShrink: 1 },
+  pageTitle: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: '#171717', letterSpacing: -0.5 },
+  pageSubtitle: { fontSize: 13, color: '#737373' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  datePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    padding: 16,
+    gap: 6,
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
-  siteInfo: { flex: 1, gap: 4 },
-  siteTitle: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
-  siteName: { fontSize: 18, fontWeight: '800', color: '#18181b' },
-  siteHint: { fontSize: 12, color: '#71717a', lineHeight: 16, marginBottom: 6 },
-  noInjCard: { padding: 20, alignItems: 'center', backgroundColor: '#f2f5f9' },
-  noInjText: { fontSize: 16, color: '#71717a', marginBottom: 16 },
-  emptyCard: { padding: 40, alignItems: 'center' },
-  emptyContent: { alignItems: 'center', gap: 12 },
-  emptyIcon: { fontSize: 48 },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b' },
-  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center' },
-  section: { gap: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  metricCard: { flexBasis: '47%', flexGrow: 1, minWidth: 150, padding: 16, gap: 6 },
-  metricHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  metricLabel: { fontSize: 13, fontWeight: '600', color: '#52525b' },
-  metricValue: { fontSize: 26, fontWeight: '800', color: '#18181b', letterSpacing: -0.3 },
-  metricSub: { fontSize: 11.5, color: '#71717a', lineHeight: 15 },
-  investCard: { padding: 16, gap: 8 },
-  investRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  investValue: { fontSize: 22, fontWeight: '800', color: '#16a34a' },
-  investDoses: { fontSize: 20, fontWeight: '800', color: '#18181b' },
+  datePillText: { fontSize: 12.5, fontWeight: '600', color: '#404040' },
+  streakPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999 },
+  streakText: { fontSize: 13, fontWeight: '700', color: '#171717' },
+
+  mainCard: { gap: 14 },
+  mainCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  medInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  medIcon: { width: 42, height: 42, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  medName: { fontSize: 17, fontWeight: '700', color: '#171717' },
+  medDose: { fontSize: 13, color: '#737373', marginTop: 2 },
+  historyLink: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#efefef' },
+  nextInjectionCard: { padding: 14, borderRadius: 16, gap: 2 },
+  nextInjStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  nextInjLabel: { fontSize: 12.5, fontWeight: '700' },
+  nextInjDate: { fontSize: 18, fontWeight: '700', color: '#171717', marginTop: 4 },
+  nextInjCountdown: { fontSize: 12.5, color: '#15803d', fontWeight: '600', marginBottom: 8 },
+  nextInjActions: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 },
+  actionBtn: { flex: 1 },
+  noInjCard: { padding: 16, alignItems: 'center', backgroundColor: '#efefef', borderRadius: 16, gap: 10 },
+  noInjText: { fontSize: 14, color: '#737373' },
+
+  emptyContent: { alignItems: 'center', gap: 10 },
+  emptyIconBox: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#0284c71f', alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
+  emptyDesc: { fontSize: 13, color: '#737373', textAlign: 'center', maxWidth: 280 },
+
+  masonry: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  col: { flex: 1, gap: 12 },
+  goalWrap: { gap: 4 },
+  goalText: { fontSize: 12, fontWeight: '600', color: '#737373' },
+  siteCard: { gap: 8 },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBox: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontSize: 15, fontWeight: '600', color: '#171717', flex: 1 },
+  nextBadge: { marginLeft: 'auto' },
+  siteName: { fontSize: 16, fontWeight: '700', color: '#171717' },
+  siteHint: { fontSize: 12, color: '#737373', lineHeight: 16 },
+  ringCard: { gap: 8 },
+  ringWrap: { alignItems: 'center', paddingVertical: 4 },
+  ringSubtitle: { fontSize: 12, color: '#737373', textAlign: 'center' },
+  waterCard: { gap: 10 },
+  waterGoal: { fontSize: 11.5, fontWeight: '600', color: '#737373' },
+
+  section: { gap: 10 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#171717', letterSpacing: -0.2 },
+  periodRow: { flexDirection: 'row', backgroundColor: '#f0f0f0', borderRadius: 999, padding: 3, gap: 2 },
+  periodButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  periodButtonActive: { backgroundColor: '#ffffff' },
+  periodLabel: { fontSize: 12.5, fontWeight: '600', color: '#737373' },
+  periodLabelActive: { color: '#171717', fontWeight: '700' },
+
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   quickCard: {
-    flexBasis: '47%',
+    flexBasis: '30%',
     flexGrow: 1,
-    minWidth: 140,
-    flexDirection: 'row',
+    minWidth: 96,
     alignItems: 'center',
-    gap: 10,
-    padding: 14,
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 18,
   },
-  quickIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#16a34a14',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickIcon: { fontSize: 18 },
-  quickTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: '#18181b' },
-  quickPlus: { fontSize: 20, fontWeight: '600', color: '#16a34a' },
-  measureCard: { flexBasis: '47%', flexGrow: 1, minWidth: 150, padding: 16, gap: 8 },
-  moodBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 62 },
-  moodBar: { flex: 1, maxWidth: 12, borderRadius: 3, backgroundColor: '#16a34a' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  actionCard: { flex: 1, minWidth: 150, alignItems: 'center', padding: 20, gap: 8 },
-  actionIcon: { fontSize: 28 },
-  actionTitle: { fontSize: 14, fontWeight: '600', color: '#18181b', textAlign: 'center' },
-  actionDesc: { fontSize: 12, color: '#71717a', textAlign: 'center' },
-  list: { gap: 8 },
-  seCard: { padding: 16 },
-  seHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  seName: { fontSize: 16, fontWeight: '600', color: '#18181b' },
-  seSeverity: { fontSize: 11, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  seDate: { fontSize: 12, color: '#71717a' },
-  chartCard: { padding: 20, alignItems: 'center' },
-  chartDesc: { fontSize: 13, color: '#71717a', textAlign: 'center', marginTop: 4 },
-  emptyChart: { padding: 24, alignItems: 'center', gap: 10 },
-  emptyChartIcon: { fontSize: 36 },
-  emptyChartText: { fontSize: 13, color: '#71717a', textAlign: 'center' },
-  activityCard: { padding: 0 },
-  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eef2f7' },
-  activityIcon: { fontSize: 18 },
-  activityTitle: { fontSize: 14, fontWeight: '600', color: '#18181b' },
-  activityDetail: { fontSize: 12, color: '#71717a', marginTop: 1 },
-  activityWhen: { fontSize: 11, color: '#a1a1aa' },
-  activityEmpty: { padding: 20, fontSize: 13, color: '#71717a', textAlign: 'center' },
+  quickCardPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  quickIconBox: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quickTitle: { fontSize: 12.5, fontWeight: '600', color: '#171717', textAlign: 'center' },
+
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  listRowBorder: { borderTopWidth: 1, borderTopColor: '#ececec' },
+  dotIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dotIconNeutral: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#efefef' },
+  listTitle: { fontSize: 14, fontWeight: '600', color: '#171717' },
+  listSub: { fontSize: 12, color: '#737373', marginTop: 1 },
+  cardFooter: { padding: 8, alignItems: 'center' },
+
+  chartCard: { alignItems: 'center' },
+  chartDesc: { fontSize: 13, color: '#737373', textAlign: 'center', marginTop: 6 },
+  emptyChart: { paddingVertical: 16, alignItems: 'center', gap: 10 },
+  emptyChartText: { fontSize: 13, color: '#737373', textAlign: 'center' },
+
+  activityWhen: { fontSize: 11, color: '#737373' },
+  activityEmpty: { padding: 16, fontSize: 13, color: '#737373', textAlign: 'center' },
+
   insightList: { gap: 10 },
-  insightCard: { padding: 14, borderLeftWidth: 3, gap: 6 },
-  insightTitle: { fontSize: 14.5, fontWeight: '700', color: '#18181b' },
-  insightDetail: { fontSize: 13, lineHeight: 19, color: '#52525b' },
-  insightBasis: { fontSize: 11, color: '#71717a' },
-  insightNote: { fontSize: 11, color: '#71717a', lineHeight: 15 },
-  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0', alignItems: 'center', gap: 4 },
-  footerText: { fontSize: 12, color: '#a1a1aa' },
+  insightTitle: { fontSize: 14.5, fontWeight: '700', color: '#171717' },
+  insightDetail: { fontSize: 13, lineHeight: 19, color: '#525252', marginTop: 2 },
+  insightBasis: { fontSize: 11, color: '#737373', marginTop: 4 },
+  insightNote: { fontSize: 11, lineHeight: 15, color: '#737373' },
+
+  footer: { paddingTop: 16, alignItems: 'center', gap: 4 },
+  footerText: { fontSize: 12, color: '#737373' },
 });

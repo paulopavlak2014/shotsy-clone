@@ -56,7 +56,7 @@ export function WeightChart({ points, height = 140, unit = 'kg', goal = null }: 
                   styles.bar,
                   {
                     height: barHeight,
-                    backgroundColor: isLast ? '#16a34a' : '#86efac',
+                    backgroundColor: isLast ? '#0284c7' : '#bae6fd',
                   },
                 ]}
               />
@@ -116,7 +116,7 @@ const styles = themed({
   },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   value: { fontSize: 9, color: '#71717a' },
-  valueStrong: { color: '#16a34a', fontWeight: '700' },
+  valueStrong: { color: '#0284c7', fontWeight: '700' },
   bar: { width: '100%', maxWidth: 34, borderRadius: 4, minHeight: 6 },
   goalLine: {
     position: 'absolute',

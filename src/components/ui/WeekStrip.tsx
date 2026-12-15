@@ -45,16 +45,16 @@ export function WeekStrip({ days, color = category.dose, onSelect, selectedKey }
                 styles.circle,
                 day.done
                   ? { backgroundColor: color, borderColor: color }
-                  : { borderColor: day.today || selected ? color : colors.borderStrong, borderStyle: day.today || selected ? 'solid' : 'dashed' },
+                  : { borderColor: day.today || selected ? color : '#c9c9c9', borderStyle: day.today || selected ? 'solid' : 'dashed' },
                 day.today && !day.done && { borderWidth: 2 },
                 selected && !day.done && { backgroundColor: colors.card },
               ]}
             >
               {day.done ? (
                 <Ionicons name="checkmark" size={18} color="#ffffff" />
-              ) : (
-                <View style={[styles.innerDot, { backgroundColor: day.today ? color : colors.borderStrong }]} />
-              )}
+              ) : day.today ? (
+                <View style={[styles.innerDot, { backgroundColor: color, opacity: 1 }]} />
+              ) : null}
             </View>
             <Text style={[styles.label, day.today && { color: colors.text, fontWeight: '700' }]}>{day.label}</Text>
           </Pressable>
@@ -75,7 +75,7 @@ const styles = themed({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  innerDot: { width: 6, height: 6, borderRadius: 3, opacity: 0.35 },
+  innerDot: { width: 7, height: 7, borderRadius: 4 },
   label: { fontSize: typography.small.fontSize, fontWeight: '600', color: '#737373' },
 });
 

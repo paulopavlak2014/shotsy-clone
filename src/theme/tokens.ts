@@ -20,10 +20,11 @@ export const palette = {
   textBody: '#525252',
   textMuted: '#737373',
   textFaint: '#a3a3a3',
-  brand: '#15803d',
-  brandBright: '#16a34a',
-  brandSoft: '#e8f7ee',
-  brandBorder: '#bbf7d0',
+  brand: '#0369a1',
+  brandBright: '#0284c7',
+  brandLight: '#7dd3fc',
+  brandSoft: '#e0f2fe',
+  brandBorder: '#bae6fd',
   danger: '#dc2626',
   dangerSoft: '#fef2f2',
   warning: '#d97706',
@@ -37,7 +38,7 @@ export const palette = {
  * Aplicadas apenas no ícone/visualização; o card permanece neutro.
  */
 export const category = {
-  dose: '#16a34a',
+  dose: '#0284c7',
   weight: '#3b82f6',
   effect: '#f97316',
   mood: '#d946ef',

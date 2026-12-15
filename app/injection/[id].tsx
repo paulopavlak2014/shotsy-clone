@@ -320,7 +320,7 @@ export default function InjectionDetailScreen() {
           <Text style={styles.sectionTitle}>Efeitos Colaterais ({sideEffects.length})</Text>
           {injection.status === 'administered' && (
             <Button variant="outline" size="small" onPress={() => setShowSEModal(true)}>
-              <Ionicons name="add-outline" size={16} color="#16a34a" />
+              <Ionicons name="add-outline" size={16} color="#0284c7" />
               <Text> Adicionar</Text>
             </Button>
           )}
@@ -364,7 +364,7 @@ export default function InjectionDetailScreen() {
                   {!se.endedAt && injection.status === 'administered' && (
                     <View style={styles.seActions}>
                       <Button variant="outline" size="small" onPress={() => handleSEResolve(se)}>
-                        <Ionicons name="checkmark-circle-outline" size={16} color="#16a34a" />
+                        <Ionicons name="checkmark-circle-outline" size={16} color="#0284c7" />
                         <Text> Resolver</Text>
                       </Button>
                     </View>
@@ -414,7 +414,7 @@ export default function InjectionDetailScreen() {
                     <AppIcon
                       name="location"
                       size={16}
-                      color={formData.site === site.id ? '#16a34a' : '#71717a'}
+                      color={formData.site === site.id ? '#0284c7' : '#71717a'}
                     />
                     <Text style={[
                       styles.siteLabel,
@@ -592,6 +592,6 @@ const styles = themed({
   severityOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   severityDot: { width: 12, height: 12, borderRadius: 6 },
   severityLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
-  severityLabelSelected: { color: '#16a34a' },
+  severityLabelSelected: { color: '#0284c7' },
   modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
 });

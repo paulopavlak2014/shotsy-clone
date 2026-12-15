@@ -39,7 +39,7 @@ export function AppSidebar() {
   return (
     <View style={styles.root}>
       <View style={styles.brandRow}>
-        <AppIcon name="pulse" size={26} color="#16a34a" />
+        <AppIcon name="pulse" size={26} color="#0284c7" />
         <View>
           <Text style={styles.brand}>Shotsy</Text>
           <Text style={styles.brandSub}>Acompanhamento GLP-1</Text>

@@ -26,3 +26,5 @@ export * from './EmptyState';
 export * from './Skeleton';
 export * from './MetricCard';
 export * from './motion';
+export * from './WaterTracker';
+export * from './WeightJourneyChart';

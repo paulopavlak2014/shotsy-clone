@@ -845,7 +845,7 @@ export default function SettingsScreen() {
 
         {activeTreatments.length === 0 && inactiveTreatments.length === 0 ? (
           <Card style={styles.addMedCard} onPress={openNewTreatment}>
-            <AppIcon name="medkit" size={26} color="#16a34a" />
+            <AppIcon name="medkit" size={26} color="#0284c7" />
             <Text style={styles.addMedTitle}>Nenhum medicamento ainda</Text>
             <Text style={styles.addMedText}>Toque aqui para adicionar seu primeiro medicamento</Text>
           </Card>
@@ -879,7 +879,7 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>Catálogo</Text>
           <View style={styles.catalogActions}>
             <Button variant="outline" size="small" onPress={openNewCatalog}>
-              <Ionicons name="add-outline" size={16} color="#16a34a" />
+              <Ionicons name="add-outline" size={16} color="#0284c7" />
               <Text style={{ color: '#16a34a', fontWeight: '600' }}> Criar</Text>
             </Button>
             <Button
@@ -1016,7 +1016,7 @@ export default function SettingsScreen() {
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <Button variant="outline" fullWidth onPress={() => setExportVisible(true)}>
-              <Ionicons name="download-outline" size={18} color="#16a34a" />
+              <Ionicons name="download-outline" size={18} color="#0284c7" />
               <Text style={{ color: '#16a34a', fontWeight: '600' }}> Exportar Backup</Text>
             </Button>
           </View>
@@ -1108,7 +1108,7 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>Privacidade</Text>
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Ionicons name="lock-closed-outline" size={18} color="#16a34a" />
+            <Ionicons name="lock-closed-outline" size={18} color="#0284c7" />
             <Text style={[styles.settingDesc, { flex: 1 }]}>
               Seus dados ficam apenas neste dispositivo. Nada é enviado para servidores.
             </Text>
@@ -1490,7 +1490,7 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                       <Text style={styles.medOptionHint}>{med.concentration}</Text>
                     ) : null}
                   </View>
-                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={18} color="#16a34a" />}
+                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={18} color="#0284c7" />}
                 </TouchableOpacity>
               ))}
             </View>
@@ -1861,7 +1861,7 @@ const styles = themed({
   themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8 },
   themeOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   themeLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  themeLabelSelected: { color: '#16a34a' },
+  themeLabelSelected: { color: '#0284c7' },
 
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   infoLabel: { fontSize: 14, color: '#71717a' },
@@ -1917,13 +1917,13 @@ const styles = themed({
   freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  freqOptLabelSelected: { color: '#16a34a' },
+  freqOptLabelSelected: { color: '#0284c7' },
 
   dayOptions: { flexDirection: 'row', gap: 6 },
   dayOpt: { flex: 1, paddingVertical: 10, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
   dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
-  dayOptLabelSelected: { color: '#16a34a' },
+  dayOptLabelSelected: { color: '#0284c7' },
 
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   colorSwatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: 'transparent' },
@@ -1944,6 +1944,6 @@ const styles = themed({
   exportOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 10, alignItems: 'flex-start' },
   exportOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
   exportLabel: { fontSize: 16, fontWeight: '600', color: '#18181b' },
-  exportLabelSelected: { color: '#16a34a' },
+  exportLabelSelected: { color: '#0284c7' },
   exportDesc: { fontSize: 12, color: '#71717a', marginTop: 4 },
 });

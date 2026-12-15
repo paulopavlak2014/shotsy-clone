@@ -132,7 +132,7 @@ export default function InventoryScreen() {
       <View style={styles.grid}>
         <Card style={styles.statCard}>
           <View style={[styles.statIcon, { backgroundColor: '#dcfce7' }]}>
-            <AppIcon name="cube" size={18} color="#16a34a" />
+            <AppIcon name="cube" size={18} color="#0284c7" />
           </View>
           <Text style={styles.statValue}>{doses}</Text>
           <Text style={styles.statLabel}>Doses restantes</Text>
@@ -179,7 +179,7 @@ export default function InventoryScreen() {
         {items.length === 0 ? (
           <Card style={styles.emptyCard}>
             <View style={styles.emptyIconBox}>
-              <AppIcon name="cube" size={26} color="#16a34a" />
+              <AppIcon name="cube" size={26} color="#0284c7" />
             </View>
             <Text style={styles.emptyText}>Nenhum item de estoque</Text>
             <Text style={styles.emptyDesc}>

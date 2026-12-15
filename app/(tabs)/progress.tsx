@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightChart, WeightDoseChart, MedicationLevelChart, AppAlert, DateField, AppIcon } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, WeightChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing } from '@/components/ui';
 import { formatDateOnly, formatDose } from '@/utils/format';
 import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
@@ -32,9 +32,10 @@ export default function ProgressScreen() {
 
   const [exporting, setExporting] = useState(false);
   const [levelPeriod, setLevelPeriod] = useState<30 | 90>(30);
+  const [journeyDays, setJourneyDays] = useState<30 | 90 | 180 | 0>(90);
 
-  const combined = useMemo(() => {
-    const since = Date.now() - 90 * DAY;
+  const journey = useMemo(() => {
+    const since = journeyDays === 0 ? 0 : Date.now() - journeyDays * DAY;
     return {
       weights: entries
         .filter((entry) => entry.measuredAt >= since)
@@ -52,7 +53,7 @@ export default function ProgressScreen() {
         }))
         .sort((a, b) => a.date - b.date),
     };
-  }, [entries, injections]);
+  }, [entries, injections, journeyDays]);
   const [goalVisible, setGoalVisible] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalDateInput, setGoalDateInput] = useState<number | null>(null);
@@ -339,8 +340,8 @@ export default function ProgressScreen() {
             value={stats?.start != null ? formatDose(stats.totalLost, 'kg') : '—'}
             delta={stats?.start != null ? stats.totalLostPercent : undefined}
             deltaLabel="% do inicial"
-            icon={<AppIcon name="trending-down" size={18} color="#16a34a" />}
-            color="#16a34a"
+            icon={<AppIcon name="trending-down" size={18} color="#0284c7" />}
+            color="#0284c7"
           />
           <StatCard
             title="Registros"
@@ -370,24 +371,41 @@ export default function ProgressScreen() {
           )}
         </Card>
       </View>
-
-      {/* Peso + doses */}
+      {/* Jornada: peso + doses */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Peso + doses (90 dias)</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Peso + doses</Text>
+          <View style={styles.levelPeriods}>
+            {([30, 90, 180, 0] as const).map((days) => (
+              <TouchableOpacity
+                key={days}
+                style={[styles.levelPeriod, journeyDays === days && styles.levelPeriodActive]}
+                onPress={() => setJourneyDays(days)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: journeyDays === days }}
+                accessibilityLabel={days === 0 ? 'Todo o período' : `Últimos ${days} dias`}
+              >
+                <Text style={[styles.levelPeriodText, journeyDays === days && styles.levelPeriodTextActive]}>
+                  {days === 0 ? 'Tudo' : `${days}d`}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
         <Card style={styles.chartCard}>
-          {combined.weights.length > 1 && combined.doses.length > 0 ? (
-            <WeightDoseChart
-              weights={combined.weights}
-              doses={combined.doses}
+          {journey.weights.length > 1 ? (
+            <WeightJourneyChart
+              weights={journey.weights}
+              doses={journey.doses}
               doseUnit={activeMed?.doseUnit ?? 'mg'}
+              goal={savedGoalKg}
+              height={210}
             />
           ) : (
             <View style={styles.emptyChart}>
-              <AppIcon name="trending-up" size={32} color="#16a34a" />
-              <Text style={styles.emptyChartText}>Dados insuficientes</Text>
-              <Text style={styles.emptyChartDesc}>
-                Registre pelo menos 2 pesos e 1 aplicação nos últimos 90 dias.
-              </Text>
+              <AppIcon name="trending-up" size={32} color="#0284c7" />
+              <Text style={styles.emptyChartText}>Sem dados no período</Text>
+              <Text style={styles.emptyChartDesc}>Registre peso para ver a jornada.</Text>
             </View>
           )}
         </Card>
@@ -419,19 +437,26 @@ export default function ProgressScreen() {
                   <Text style={styles.goalDate}>até {formatDateOnly(savedGoalDate)}</Text>
                 )}
               </View>
-              <View style={styles.goalTrack}>
-                <View style={[styles.goalFill, { width: `${goalPct ?? 0}%` }]} />
+              <View style={styles.goalRingRow}>
+                <ProgressRing
+                  progress={(goalPct ?? 0) / 100}
+                  size={104}
+                  strokeWidth={11}
+                  color="#a855f7"
+                  value={goalPct != null ? `${goalPct}%` : '?'}
+                  caption="da meta"
+                  accessibilityLabel="Progresso da meta de peso"
+                />
+                <View style={styles.goalRingInfo}>
+                  <Text style={styles.goalMeta}>Peso inicial: {stats?.start != null ? formatDose(stats.start, 'kg') : '?'}</Text>
+                  <Text style={styles.goalMeta}>Peso atual: {stats?.current != null ? formatDose(stats.current, 'kg') : '?'}</Text>
+                  {goalForecast != null ? (
+                    <Text style={styles.goalMeta}>Previs?o: {formatDateOnly(goalForecast)}</Text>
+                  ) : (
+                    <Text style={styles.goalMeta}>Sem dados suficientes para prever uma data.</Text>
+                  )}
+                </View>
               </View>
-              <Text style={styles.goalMeta}>
-                {goalPct != null
-                  ? `${goalPct}% do caminho entre o peso inicial e a meta`
-                  : 'Registre peso para acompanhar o progresso.'}
-              </Text>
-              <Text style={styles.goalMeta}>
-                {goalForecast != null
-                  ? `Previsão pela tendência recente: ${formatDateOnly(goalForecast)}`
-                  : 'Sem dados suficientes para prever uma data.'}
-              </Text>
               <Text style={styles.goalNote}>
                 Previsão matemática baseada nos seus registros; não é promessa nem orientação médica.
               </Text>
@@ -739,6 +764,8 @@ const styles = themed({
   goalHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   goalValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
   goalDate: { fontSize: 12.5, color: '#71717a' },
+  goalRingRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  goalRingInfo: { flex: 1, gap: 6 },
   goalTrack: { height: 8, borderRadius: 4, backgroundColor: '#eef2f7', overflow: 'hidden', marginTop: 4 },
   goalFill: { height: 8, borderRadius: 4, backgroundColor: '#16a34a' },
   goalMeta: { fontSize: 12.5, color: '#52525b' },

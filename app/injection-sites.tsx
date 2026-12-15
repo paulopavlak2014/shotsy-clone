@@ -81,7 +81,7 @@ export default function InjectionSitesScreen() {
       <Card style={styles.recommendCard}>
         <View style={styles.recommendHeader}>
           <View style={styles.recommendIcon}>
-            <AppIcon name="checkmark-circle" size={22} color="#16a34a" />
+            <AppIcon name="checkmark-circle" size={22} color="#0284c7" />
           </View>
           <View style={styles.recommendInfo}>
             <Text style={styles.recommendTitle}>Local Recomendado</Text>

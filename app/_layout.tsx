@@ -93,7 +93,7 @@ export default function RootLayout() {
   if (!ready) {
     return (
       <View style={styles.splash}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
       </View>
     );
   }

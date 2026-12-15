@@ -169,7 +169,7 @@ export default function AdminSettings() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
         <Text style={styles.loadingText}>Carregando segurança...</Text>
       </View>
     );

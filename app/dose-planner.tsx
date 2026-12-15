@@ -491,7 +491,7 @@ export default function DosePlannerScreen() {
           <Text> Criar ({previewSchedule.length})</Text>
         </Button>
         <Button variant="outline" size="small" onPress={handleSingleAdd}>
-          <Ionicons name="add" size={16} color="#16a34a" />
+          <Ionicons name="add" size={16} color="#0284c7" />
           <Text> Única</Text>
         </Button>
       </View>
@@ -625,6 +625,7 @@ export default function DosePlannerScreen() {
                       isSelected && styles.dayCellSelected,
                     ]}
                     onPress={() => setSelectedDay(key)}
+                    hitSlop={5}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={`${key}${hasDoses ? ', com injeção agendada' : ''}`}
@@ -681,6 +682,7 @@ export default function DosePlannerScreen() {
                       </Button>
                       <TouchableOpacity
                         style={styles.iconButton}
+                            hitSlop={4}
                         onPress={() => setEditingId(null)}
                         accessibilityRole="button"
                         accessibilityLabel="Cancelar edição"
@@ -697,6 +699,7 @@ export default function DosePlannerScreen() {
                     <View style={styles.scheduledActions}>
                       <TouchableOpacity
                         style={styles.iconButton}
+                            hitSlop={4}
                         onPress={() => startEditing(inj)}
                         accessibilityRole="button"
                         accessibilityLabel="Editar dose"
@@ -705,6 +708,7 @@ export default function DosePlannerScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.iconButton}
+                            hitSlop={4}
                         accessibilityRole="button"
                         accessibilityLabel="Excluir injeção agendada"
                         onPress={() =>

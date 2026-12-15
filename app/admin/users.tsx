@@ -49,7 +49,7 @@ export default function AdminUsers() {
   if (loading && users.length === 0) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#16a34a" />
+        <ActivityIndicator size="large" color="#0284c7" />
         <Text style={styles.loadingText}>Carregando usuários...</Text>
       </View>
     );

@@ -7,8 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 import os
 
 OUT = os.path.dirname(os.path.abspath(__file__))
-GREEN_LIGHT = (22, 163, 74)
-GREEN_DARK = (21, 128, 61)
+GREEN_LIGHT = (56, 189, 248)
+GREEN_DARK = (2, 132, 199)
 SS = 3  # supersampling
 RESAMPLE = Image.Resampling.LANCZOS
 

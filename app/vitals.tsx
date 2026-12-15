@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   AppAlert,
@@ -258,8 +258,11 @@ export default function VitalsScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={visible} animationType="slide" transparent onRequestClose={() => setVisible(false)}>
-        <View style={styles.modalOverlay}>
+      <Modal visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setVisible(false)}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <Pressable style={styles.modalBackdrop} onPress={() => setVisible(false)} />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -269,7 +272,12 @@ export default function VitalsScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalBody}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <View style={styles.kindRow}>
                 {(['pressure', 'glucose'] as const).map((kind) => {
                   const active = form.kind === kind;
@@ -290,7 +298,7 @@ export default function VitalsScreen() {
                       <AppIcon
                         name={kind === 'pressure' ? 'pulse' : 'water'}
                         size={18}
-                        color={active ? '#16a34a' : '#71717a'}
+                        color={active ? '#0284c7' : '#71717a'}
                       />
                       <Text style={[styles.kindLabel, active && styles.kindLabelActive]}>
                         {kind === 'pressure' ? 'Pressão' : 'Glicemia'}
@@ -399,7 +407,7 @@ export default function VitalsScreen() {
               </Button>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -435,12 +443,12 @@ const styles = themed({
   emptyDesc: { fontSize: 13, color: '#71717a', textAlign: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalBackdrop: { ...StyleSheet.absoluteFillObject },
-  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxWidth: 520, maxHeight: '88%', overflow: 'hidden' },
+  modalContent: { backgroundColor: '#fff', borderRadius: 22, width: '100%', maxWidth: 520, maxHeight: '92%', overflow: 'hidden' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 14 },
-  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, padding: 20, paddingBottom: 24, borderTopWidth: 1, borderTopColor: '#ececec' },
   kindRow: { flexDirection: 'row', gap: 10 },
   kindOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: '#e4e9f0', backgroundColor: '#fff' },
   kindOptionActive: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },

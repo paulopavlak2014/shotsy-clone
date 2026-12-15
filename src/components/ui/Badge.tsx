@@ -21,7 +21,7 @@ const LIGHT_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }>
   warning: { bg: '#fff7ed', text: '#9a3412', dot: '#f97316' },
   danger: { bg: '#fef2f2', text: '#991b1b', dot: '#ef4444' },
   info: { bg: '#eff6ff', text: '#1e40af', dot: '#3b82f6' },
-  brand: { bg: '#e8f7ee', text: '#15803d', dot: '#16a34a' },
+  brand: { bg: '#e0f2fe', text: '#0369a1', dot: '#0284c7' },
 };
 
 const DARK_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }> = {
@@ -30,7 +30,7 @@ const DARK_VARIANTS: Record<Variant, { bg: string; text: string; dot: string }> 
   warning: { bg: '#2a1a0d', text: '#fdba74', dot: '#fb923c' },
   danger: { bg: '#2a1416', text: '#fca5a5', dot: '#f87171' },
   info: { bg: '#132337', text: '#93c5fd', dot: '#60a5fa' },
-  brand: { bg: '#10241a', text: '#86efac', dot: '#4ade80' },
+  brand: { bg: '#0b2533', text: '#7dd3fc', dot: '#38bdf8' },
 };
 
 const sizeStyles = {

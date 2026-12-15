@@ -20,7 +20,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no"
         />
         <meta name="description" content="Acompanhamento de terapia GLP-1: injeções, doses, efeitos colaterais e progresso." />
-        <meta name="theme-color" content="#16a34a" />
+        <meta name="theme-color" content="#38bdf8" />
         <title>Shotsy</title>
         <style id="app-reset">{`
           html, body { height: 100%; }
