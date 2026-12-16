@@ -9,7 +9,6 @@ import {
   type RestockAlert,
   totalDoses,
   totalSpent,
-  type InventoryWarning,
 } from '@/utils/inventory';
 import { useActiveMedication, useDeleteInventoryItem, useInventory, useSaveInventoryItem } from '@/hooks';
 import { themed, useTheme } from '@/theme';
