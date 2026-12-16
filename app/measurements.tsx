@@ -16,8 +16,12 @@ import {
   VitalsChart,
   toneFromCategoryColor,
   ToneIcon,
+  HistoryFooter,
+  HistoryMonthHeader,
+  useProgressiveList,
   type AppIconName,
 } from '@/components/ui';
+import { groupByMonth } from '@/utils/history';
 import {
   useBodyMeasurements,
   useCreateBodyMeasurement,
@@ -217,6 +221,31 @@ export default function MeasurementsScreen() {
       },
     ];
   }, [compEntries]);
+
+  const orderedMeasures = useMemo(() => [...filteredMeasures].reverse(), [filteredMeasures]);
+  const measureHistory = useProgressiveList(orderedMeasures, {
+    pageSize: 6,
+    resetKey: `${period}:${selectedField.key}`,
+  });
+  const measureGroups = useMemo(
+    () => groupByMonth(measureHistory.visibleItems, (entry) => entry.measuredAt),
+    [measureHistory.visibleItems]
+  );
+  const orderedCompEntries = useMemo(() => [...compEntries].reverse(), [compEntries]);
+  const compHistory = useProgressiveList(orderedCompEntries, {
+    pageSize: 6,
+    resetKey: `${period}:${deviceFilter}`,
+  });
+  const compGroups = useMemo(
+    () => groupByMonth(compHistory.visibleItems, (entry) => entry.measuredAt),
+    [compHistory.visibleItems]
+  );
+  const orderedPhotos = useMemo(() => [...sortedPhotos].reverse(), [sortedPhotos]);
+  const photoHistory = useProgressiveList(orderedPhotos, { pageSize: 6 });
+  const photoGroups = useMemo(
+    () => groupByMonth(photoHistory.visibleItems, (photo) => photo.takenAt),
+    [photoHistory.visibleItems]
+  );
 
   const comparable = useMemo(() => compEntries.filter((entry) => String(entry.device ?? '').trim().length > 0), [compEntries]);
   const fromEntry = comparable.find((entry) => entry.id === compareFromId) ?? comparable[0] ?? null;
@@ -565,33 +594,55 @@ export default function MeasurementsScreen() {
                 </View>
 
                 <View style={styles.section}>
-                  <View style={styles.titleRow}>
-                    <ToneIcon name="time" tone="calendar" />
-                    <Text style={styles.sectionTitle}>Histórico ({filteredMeasures.length})</Text>
+                  <View style={styles.sectionHeader}>
+                    <View style={styles.titleRow}>
+                      <ToneIcon name="time" tone="calendar" />
+                      <Text style={styles.sectionTitle}>Histórico ({filteredMeasures.length})</Text>
+                    </View>
+                    <Text style={styles.ratioHint}>Mais recentes primeiro</Text>
                   </View>
-                  <Card padding={0} tone="calendar">
-                    {[...filteredMeasures].reverse().map((entry, index) => (
-                      <View key={entry.id} style={[styles.row, index > 0 && styles.rowBorder]}>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={styles.rowDate}>{formatDateOnly(entry.measuredAt)}</Text>
-                          <Text style={styles.rowValues} numberOfLines={2}>
-                            {fieldsToShow
-                              .filter((item) => (entry as any)[item.key] != null)
-                              .map((item) => `${item.label} ${formatMeasure((entry as any)[item.key], unit)}`)
-                              .join(' · ') || 'Sem medidas'}
-                          </Text>
-                          {entry.notes ? <Text style={styles.rowNotes} numberOfLines={2}>{entry.notes}</Text> : null}
+                  {filteredMeasures.length === 0 ? (
+                    <Card padding={0} tone="calendar">
+                      <Text style={styles.emptyText}>Nenhuma medição neste período.</Text>
+                    </Card>
+                  ) : (
+                    <>
+                      {measureGroups.map((group) => (
+                        <View key={group.key} style={styles.historyGroup}>
+                          <HistoryMonthHeader label={group.label} count={group.items.length} tone="weight" />
+                          <Card padding={0} tone="calendar">
+                            {group.items.map((entry, index) => (
+                              <View key={entry.id} style={[styles.row, index > 0 && styles.rowBorder]}>
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                  <Text style={styles.rowDate}>{formatDateOnly(entry.measuredAt)}</Text>
+                                  <Text style={styles.rowValues} numberOfLines={2}>
+                                    {fieldsToShow
+                                      .filter((item) => (entry as any)[item.key] != null)
+                                      .map((item) => `${item.label} ${formatMeasure((entry as any)[item.key], unit)}`)
+                                      .join(' · ') || 'Sem medidas'}
+                                  </Text>
+                                  {entry.notes ? <Text style={styles.rowNotes} numberOfLines={2}>{entry.notes}</Text> : null}
+                                </View>
+                                <TouchableOpacity style={styles.iconBtn} onPress={() => openEditMeasure(entry)} accessibilityRole="button" accessibilityLabel="Editar medição">
+                                  <Ionicons name="create-outline" size={18} color="#0284c7" />
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.iconBtn} onPress={() => removeMeasure(entry.id)} accessibilityRole="button" accessibilityLabel="Excluir medição">
+                                  <Ionicons name="trash-outline" size={18} color="#dc2626" />
+                                </TouchableOpacity>
+                              </View>
+                            ))}
+                          </Card>
                         </View>
-                        <TouchableOpacity style={styles.iconBtn} onPress={() => openEditMeasure(entry)} accessibilityRole="button" accessibilityLabel="Editar medição">
-                          <Ionicons name="create-outline" size={18} color="#0284c7" />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.iconBtn} onPress={() => removeMeasure(entry.id)} accessibilityRole="button" accessibilityLabel="Excluir medição">
-                          <Ionicons name="trash-outline" size={18} color="#dc2626" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                    {filteredMeasures.length === 0 && <Text style={styles.emptyText}>Nenhuma medição neste período.</Text>}
-                  </Card>
+                      ))}
+                      <HistoryFooter
+                        shown={measureHistory.shownCount}
+                        total={measureHistory.total}
+                        onShowMore={measureHistory.showMore}
+                        onCollapse={measureHistory.collapse}
+                        pageSize={6}
+                      />
+                    </>
+                  )}
                 </View>
               </>
             )}
@@ -739,46 +790,65 @@ export default function MeasurementsScreen() {
                       {refWeight ? `Referência: ${formatDateOnly(refWeight.measuredAt)}` : ''}
                     </Text>
                   </View>
-                  <Card padding={0} tone="calendar">
-                    {[...compEntries].reverse().map((entry, index) => {
-                      const raw = weights.find((w) => w.id === entry.id) as (typeof weights)[number] | undefined;
-                      const fat = derivedFatMass(entry);
-                      const lean = derivedLeanMass(entry);
-                      return (
-                        <View key={entry.id ?? index} style={[styles.row, index > 0 && styles.rowBorder]}>
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={styles.rowDate}>
-                              {formatDateOnly(entry.measuredAt)} · {formatDose(entry.weight, 'kg')}
-                              {entry.device ? ` · ${entry.device}` : ''}
-                            </Text>
-                            <Text style={styles.rowValues} numberOfLines={2}>
-                              {[
-                                entry.bodyFat != null ? `Gordura ${String(entry.bodyFat).replace('.', ',')}%` : '',
-                                entry.muscleMass != null ? `Muscular ${formatDose(entry.muscleMass, 'kg')}` : '',
-                                entry.skeletalMuscleKg != null ? `Musc. esquelética ${formatDose(entry.skeletalMuscleKg, 'kg')}` : '',
-                                fat ? `Massa gorda ${formatDose(fat.value, 'kg')}${fat.computed ? ' (calculado)' : ''}` : '',
-                                lean ? `Massa magra ${formatDose(lean.value, 'kg')}${lean.computed ? ' (calculado)' : ''}` : '',
-                              ]
-                                .filter(Boolean)
-                                .join(' · ') || 'Somente peso'}
-                            </Text>
-                            {entry.notes ? <Text style={styles.rowNotes}>{entry.notes}</Text> : null}
-                          </View>
-                          {raw && (
-                            <>
-                              <TouchableOpacity style={styles.iconBtn} onPress={() => openEditComp(raw)} accessibilityRole="button" accessibilityLabel="Editar registro">
-                                <Ionicons name="create-outline" size={18} color="#0284c7" />
-                              </TouchableOpacity>
-                              <TouchableOpacity style={styles.iconBtn} onPress={() => removeWeight(raw.id)} accessibilityRole="button" accessibilityLabel="Excluir registro">
-                                <Ionicons name="trash-outline" size={18} color="#dc2626" />
-                              </TouchableOpacity>
-                            </>
-                          )}
+                  {compEntries.length === 0 ? (
+                    <Card padding={0} tone="calendar">
+                      <Text style={styles.emptyText}>Nenhum registro neste período/aparelho.</Text>
+                    </Card>
+                  ) : (
+                    <>
+                      {compGroups.map((group) => (
+                        <View key={group.key} style={styles.historyGroup}>
+                          <HistoryMonthHeader label={group.label} count={group.items.length} tone="weight" />
+                          <Card padding={0} tone="calendar">
+                            {group.items.map((entry, index) => {
+                              const raw = weights.find((w) => w.id === entry.id) as (typeof weights)[number] | undefined;
+                              const fat = derivedFatMass(entry);
+                              const lean = derivedLeanMass(entry);
+                              return (
+                                <View key={entry.id ?? index} style={[styles.row, index > 0 && styles.rowBorder]}>
+                                  <View style={{ flex: 1, minWidth: 0 }}>
+                                    <Text style={styles.rowDate}>
+                                      {formatDateOnly(entry.measuredAt)} · {formatDose(entry.weight, 'kg')}
+                                      {entry.device ? ` · ${entry.device}` : ''}
+                                    </Text>
+                                    <Text style={styles.rowValues} numberOfLines={2}>
+                                      {[
+                                        entry.bodyFat != null ? `Gordura ${String(entry.bodyFat).replace('.', ',')}%` : '',
+                                        entry.muscleMass != null ? `Muscular ${formatDose(entry.muscleMass, 'kg')}` : '',
+                                        entry.skeletalMuscleKg != null ? `Musc. esquelética ${formatDose(entry.skeletalMuscleKg, 'kg')}` : '',
+                                        fat ? `Massa gorda ${formatDose(fat.value, 'kg')}${fat.computed ? ' (calculado)' : ''}` : '',
+                                        lean ? `Massa magra ${formatDose(lean.value, 'kg')}${lean.computed ? ' (calculado)' : ''}` : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ') || 'Somente peso'}
+                                    </Text>
+                                    {entry.notes ? <Text style={styles.rowNotes}>{entry.notes}</Text> : null}
+                                  </View>
+                                  {raw && (
+                                    <>
+                                      <TouchableOpacity style={styles.iconBtn} onPress={() => openEditComp(raw)} accessibilityRole="button" accessibilityLabel="Editar registro">
+                                        <Ionicons name="create-outline" size={18} color="#0284c7" />
+                                      </TouchableOpacity>
+                                      <TouchableOpacity style={styles.iconBtn} onPress={() => removeWeight(raw.id)} accessibilityRole="button" accessibilityLabel="Excluir registro">
+                                        <Ionicons name="trash-outline" size={18} color="#dc2626" />
+                                      </TouchableOpacity>
+                                    </>
+                                  )}
+                                </View>
+                              );
+                            })}
+                          </Card>
                         </View>
-                      );
-                    })}
-                    {compEntries.length === 0 && <Text style={styles.emptyText}>Nenhum registro neste período/aparelho.</Text>}
-                  </Card>
+                      ))}
+                      <HistoryFooter
+                        shown={compHistory.shownCount}
+                        total={compHistory.total}
+                        onShowMore={compHistory.showMore}
+                        onCollapse={compHistory.collapse}
+                        pageSize={6}
+                      />
+                    </>
+                  )}
                 </View>
               </>
             )}
@@ -866,27 +936,39 @@ export default function MeasurementsScreen() {
                       Excluir só as fotos
                     </Button>
                   </View>
-                  <Card padding={0} tone="calendar">
-                    {[...sortedPhotos].reverse().map((photo, index) => (
-                      <View key={photo.id} style={[styles.row, index > 0 && styles.rowBorder]}>
-                        <Image source={{ uri: photo.thumbnail ?? photo.fileUri ?? undefined }} style={styles.photoThumbSmall} />
-                        <Text style={[styles.rowDate, { flex: 1 }]}>{formatDateOnly(photo.takenAt)}</Text>
-                        <TouchableOpacity
-                          style={styles.iconBtn}
-                          onPress={() =>
-                            AppAlert.alert('Excluir foto', 'Remover esta foto?', [
-                              { text: 'Cancelar', style: 'cancel' },
-                              { text: 'Excluir', style: 'destructive', onPress: () => deletePhoto.mutate(photo.id) },
-                            ])
-                          }
-                          accessibilityRole="button"
-                          accessibilityLabel="Excluir foto"
-                        >
-                          <Ionicons name="trash-outline" size={18} color="#dc2626" />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </Card>
+                  {photoGroups.map((group) => (
+                    <View key={group.key} style={styles.historyGroup}>
+                      <HistoryMonthHeader label={group.label} count={group.items.length} tone="mood" />
+                      <Card padding={0} tone="calendar">
+                        {group.items.map((photo, index) => (
+                          <View key={photo.id} style={[styles.row, index > 0 && styles.rowBorder]}>
+                            <Image source={{ uri: photo.thumbnail ?? photo.fileUri ?? undefined }} style={styles.photoThumbSmall} />
+                            <Text style={[styles.rowDate, { flex: 1 }]}>{formatDateOnly(photo.takenAt)}</Text>
+                            <TouchableOpacity
+                              style={styles.iconBtn}
+                              onPress={() =>
+                                AppAlert.alert('Excluir foto', 'Remover esta foto?', [
+                                  { text: 'Cancelar', style: 'cancel' },
+                                  { text: 'Excluir', style: 'destructive', onPress: () => deletePhoto.mutate(photo.id) },
+                                ])
+                              }
+                              accessibilityRole="button"
+                              accessibilityLabel="Excluir foto"
+                            >
+                              <Ionicons name="trash-outline" size={18} color="#dc2626" />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </Card>
+                    </View>
+                  ))}
+                  <HistoryFooter
+                    shown={photoHistory.shownCount}
+                    total={photoHistory.total}
+                    onShowMore={photoHistory.showMore}
+                    onCollapse={photoHistory.collapse}
+                    pageSize={6}
+                  />
                 </View>
               </>
             )}
@@ -1035,6 +1117,7 @@ const styles = themed({
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  historyGroup: { gap: 8 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0', borderWidth: 1.5, borderColor: 'transparent' },

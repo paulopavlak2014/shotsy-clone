@@ -28,6 +28,7 @@ export * from './Skeleton';
 export * from './MetricCard';
 export * from './motion';
 export * from './Reveal';
+export * from './History';
 export * from './WaterTracker';
 export * from './WeightJourneyChart';
 export * from './WeightTrendChart';

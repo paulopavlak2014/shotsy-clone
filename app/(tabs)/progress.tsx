@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState, ToneIcon } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState, ToneIcon, HistoryFooter, HistoryMonthHeader, useProgressiveList } from '@/components/ui';
+import { groupByMonth } from '@/utils/history';
 import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
 import { formatGlucose, formatPressure, type GlucoseUnit } from '@/utils/vitals';
 import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements, useVitalSigns, useTreatmentPhaseHistory } from '@/hooks';
@@ -35,6 +36,11 @@ export default function ProgressScreen() {
   const { data: bodyMeasurements = [] } = useBodyMeasurements();
   const { data: vitalSigns = [] } = useVitalSigns();
   const { data: phaseHistory = [] } = useTreatmentPhaseHistory(activeMed?.id);
+  const weightHistoryPage = useProgressiveList(entries, { pageSize: 6 });
+  const groupedWeightHistory = useMemo(
+    () => groupByMonth(weightHistoryPage.visibleItems, (entry) => entry.measuredAt),
+    [weightHistoryPage.visibleItems]
+  );
   const treatmentPhase = normalizePhase(activeMed?.phase);
   const administeredDoses = injections
     .filter((injection) => injection.status === 'administered')
@@ -814,6 +820,7 @@ export default function ProgressScreen() {
             <ToneIcon name="time" tone="calendar" />
             <Text style={styles.sectionTitle}>Histórico ({entries.length})</Text>
           </View>
+          <Text style={styles.historyOrderText}>Mais recentes primeiro</Text>
         </View>
         {entries.length === 0 ? (
           <Card style={styles.emptyCard} tone="weight">
@@ -822,47 +829,63 @@ export default function ProgressScreen() {
             <Text style={styles.emptyDesc}>Toque em “Registrar” para começar</Text>
           </Card>
         ) : (
-          <View style={styles.list}>
-            {entries.map(entry => (
-              <Card key={entry.id} style={styles.entryCard}>
-                <View style={styles.entryRow}>
-                  <View style={styles.entryDate}>
-                    <Text style={styles.entryDay}>{new Date(entry.measuredAt).getDate()}</Text>
-                    <Text style={styles.entryMonth}>{new Date(entry.measuredAt).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
-                  </View>
-                  <View style={styles.entryInfo}>
-                    <View style={styles.entryMain}>
-                      <Text style={styles.entryWeight}>{formatDose(entry.weight, 'kg')}</Text>
-                      {entry.bmi && <Text style={styles.entryBMI}>IMC: {entry.bmi}</Text>}
-                    </View>
-                    <View style={styles.entryMeta}>
-                      {entry.bodyFat && <Badge variant="default" size="small">{entry.bodyFat}% gordura</Badge>}
-                      {entry.muscleMass && <Badge variant="default" size="small">{entry.muscleMass} kg músculo</Badge>}
-                    </View>
-                    {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
-                  </View>
-                  <View style={styles.entryActions}>
-                    <Button
-                      variant="outline"
-                      size="small"
-                      accessibilityLabel="Editar registro de peso"
-                      onPress={() => openEditModal(entry)}
-                    >
-                      <Ionicons name="create-outline" size={16} color="#3b82f6" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="small"
-                      accessibilityLabel="Excluir registro de peso"
-                      onPress={() => handleDelete(entry)}
-                    >
-                      <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                    </Button>
-                  </View>
+          <>
+            {groupedWeightHistory.map((group) => (
+              <View key={group.key} style={styles.historyGroup}>
+                <HistoryMonthHeader label={group.label} count={group.items.length} tone="weight" />
+                <View style={styles.list}>
+                  {group.items.map((entry) => (
+                    <Card key={entry.id} style={styles.entryCard}>
+                      <View style={styles.entryRow}>
+                        <View style={styles.entryDate}>
+                          <Text style={styles.entryDay}>{new Date(entry.measuredAt).getDate()}</Text>
+                          <Text style={styles.entryMonth}>
+                            {new Date(entry.measuredAt).toLocaleDateString('pt-BR', { month: 'short' })}
+                          </Text>
+                        </View>
+                        <View style={styles.entryInfo}>
+                          <View style={styles.entryMain}>
+                            <Text style={styles.entryWeight}>{formatDose(entry.weight, 'kg')}</Text>
+                            {entry.bmi && <Text style={styles.entryBMI}>IMC: {entry.bmi}</Text>}
+                          </View>
+                          <View style={styles.entryMeta}>
+                            {entry.bodyFat && <Badge variant="default" size="small">{entry.bodyFat}% gordura</Badge>}
+                            {entry.muscleMass && <Badge variant="default" size="small">{entry.muscleMass} kg músculo</Badge>}
+                          </View>
+                          {entry.notes && <Text style={styles.entryNotes}>{entry.notes}</Text>}
+                        </View>
+                        <View style={styles.entryActions}>
+                          <Button
+                            variant="outline"
+                            size="small"
+                            accessibilityLabel="Editar registro de peso"
+                            onPress={() => openEditModal(entry)}
+                          >
+                            <Ionicons name="create-outline" size={16} color="#3b82f6" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="small"
+                            accessibilityLabel="Excluir registro de peso"
+                            onPress={() => handleDelete(entry)}
+                          >
+                            <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                          </Button>
+                        </View>
+                      </View>
+                    </Card>
+                  ))}
                 </View>
-              </Card>
+              </View>
             ))}
-          </View>
+            <HistoryFooter
+              shown={weightHistoryPage.shownCount}
+              total={weightHistoryPage.total}
+              onShowMore={weightHistoryPage.showMore}
+              onCollapse={weightHistoryPage.collapse}
+              pageSize={6}
+            />
+          </>
         )}
       </View>
 
@@ -1089,6 +1112,8 @@ const styles = themed({
   levelPeriodText: { fontSize: 12, fontWeight: '600', color: '#71717a' },
   levelPeriodTextActive: { color: '#16a34a', fontWeight: '700' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  historyOrderText: { fontSize: 11.5, color: '#737373' },
+  historyGroup: { gap: 8 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   chartCard: { padding: 20, gap: 8 },

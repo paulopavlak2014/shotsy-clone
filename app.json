@@ -19,7 +19,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.shotsy.app",
       "infoPlist": {
-        "NSUserNotificationsUsageDescription": "Shotsy precisa enviar lembretes para suas injeções"
+        "NSUserNotificationsUsageDescription": "Shotsy precisa enviar lembretes para suas injeções e medicamentos"
       }
     },
     "android": {
@@ -31,7 +31,8 @@
       "versionCode": 32,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {

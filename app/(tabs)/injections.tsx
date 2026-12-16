@@ -4,7 +4,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, ToneIcon } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, ToneIcon, HistoryFooter, HistoryMonthHeader, useProgressiveList } from '@/components/ui';
+import { groupByMonth } from '@/utils/history';
 import { formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
 import { dateKey, monthLabel, monthMatrix } from '@/utils/dailyLog';
@@ -53,7 +54,6 @@ export default function InjectionsScreen() {
   const generateSchedule = useGenerateInjectionSchedule();
 
   const [showModal, setShowModal] = useState(false);
-  const [showAllHistory, setShowAllHistory] = useState(false);
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
   const { data: settings } = useSettings();
   const toleranceDays = normalizeToleranceDays(settings?.adherenceToleranceDays);
@@ -88,6 +88,11 @@ export default function InjectionsScreen() {
   };
 
   const pastInjections = injections.filter(i => i.status !== 'pending').sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0));
+  const pastHistoryPage = useProgressiveList(pastInjections, { pageSize: 8 });
+  const groupedPastHistory = useMemo(
+    () => groupByMonth(pastHistoryPage.visibleItems, (item) => item.administeredAt || item.scheduledAt),
+    [pastHistoryPage.visibleItems]
+  );
 
   const handleAdminister = async (inj: typeof injections[0]) => {
     if (!formData.dose) {
@@ -600,6 +605,9 @@ export default function InjectionsScreen() {
             <ToneIcon name="time" tone="dose" />
             <Text style={styles.sectionTitle}>Histórico ({pastInjections.length})</Text>
           </View>
+          {pastInjections.length > 0 ? (
+            <Text style={styles.historyOrderText}>Mais recentes primeiro</Text>
+          ) : null}
         </View>
         {pastInjections.length === 0 ? (
           <Card style={styles.emptyCard} tone="calendar">
@@ -607,48 +615,52 @@ export default function InjectionsScreen() {
           </Card>
         ) : (
           <>
-            <Card padding={0} tone="calendar">
-              {pastInjections.slice(0, showAllHistory ? 50 : 8).map((item, index) => {
-                const at = item.administeredAt || item.scheduledAt;
-                const late = item.status === 'administered' && isAppliedLate(item, toleranceDays);
-                return (
-                  <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
-                    <View style={styles.historyDateCompact}>
-                      <Text style={styles.historyDayCompact}>{new Date(at).getDate()}</Text>
-                      <Text style={styles.historyMonthCompact}>
-                        {new Date(at).toLocaleDateString('pt-BR', { month: 'short' })}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.historyDoseCompact}>
-                        {item.dose} {item.doseUnit}
-                      </Text>
-                      <Text style={styles.historyMetaCompact} numberOfLines={1}>
-                        {new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                        {item.site ? ` ? ${INJECTION_SITES.find((s) => s.id === item.site)?.label || item.site}` : ''}
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {late && <Badge variant="warning" size="small">Com atraso</Badge>}
-                      <Badge
-                        variant={item.status === 'administered' ? 'success' : item.status === 'skipped' ? 'default' : 'danger'}
-                        size="small"
-                      >
-                        {STATUS_LABELS[item.status as keyof typeof STATUS_LABELS]?.label}
-                      </Badge>
-                    </View>
-                  </View>
-                );
-              })}
-            </Card>
-            {!showAllHistory && pastInjections.length > 8 && (
-              <Button variant="ghost" size="small" onPress={() => setShowAllHistory(true)}>
-                Mostrar mais ({pastInjections.length - 8})
-              </Button>
-            )}
-            {showAllHistory && pastInjections.length > 50 && (
-              <Text style={styles.historyNotes}>Mostrando as 50 mais recentes.</Text>
-            )}
+            {groupedPastHistory.map((group) => (
+              <View key={group.key} style={styles.historyGroup}>
+                <HistoryMonthHeader label={group.label} count={group.items.length} tone="dose" />
+                <Card padding={0} tone="calendar">
+                  {group.items.map((item, index) => {
+                    const at = item.administeredAt || item.scheduledAt;
+                    const late = item.status === 'administered' && isAppliedLate(item, toleranceDays);
+                    return (
+                      <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
+                        <View style={styles.historyDateCompact}>
+                          <Text style={styles.historyDayCompact}>{new Date(at).getDate()}</Text>
+                          <Text style={styles.historyMonthCompact}>
+                            {new Date(at).toLocaleDateString('pt-BR', { month: 'short' })}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={styles.historyDoseCompact}>
+                            {item.dose} {item.doseUnit}
+                          </Text>
+                          <Text style={styles.historyMetaCompact} numberOfLines={1}>
+                            {new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                            {item.site ? ` · ${INJECTION_SITES.find((s) => s.id === item.site)?.label || item.site}` : ''}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          {late && <Badge variant="warning" size="small">Com atraso</Badge>}
+                          <Badge
+                            variant={item.status === 'administered' ? 'success' : item.status === 'skipped' ? 'default' : 'danger'}
+                            size="small"
+                          >
+                            {STATUS_LABELS[item.status as keyof typeof STATUS_LABELS]?.label}
+                          </Badge>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </Card>
+              </View>
+            ))}
+            <HistoryFooter
+              shown={pastHistoryPage.shownCount}
+              total={pastHistoryPage.total}
+              onShowMore={pastHistoryPage.showMore}
+              onCollapse={pastHistoryPage.collapse}
+              pageSize={8}
+            />
           </>
         )}
       </View>
@@ -870,6 +882,8 @@ const styles = themed({
   section: { gap: 12 },
   summaryRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
+  historyOrderText: { fontSize: 11.5, color: '#737373' },
+  historyGroup: { gap: 8 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   summaryCard: { flex: 1, minWidth: 100, paddingVertical: 10, alignItems: 'center', gap: 1 },
   summaryValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },

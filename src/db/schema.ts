@@ -342,6 +342,24 @@ export type VitalSign = typeof vitalSigns.$inferSelect;
 export type NewVitalSign = typeof vitalSigns.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
+
+/** Remédios de uso diário (pressão/glicemia) cadastrados pelo usuário. */
+export const vitalMedications = sqliteTable('vital_medications', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  dose: text('dose'),
+  /** pressure | glucose | other */
+  kind: text('kind', { enum: ['pressure', 'glucose', 'other'] }).notNull().default('pressure'),
+  /** JSON array de horários "HH:mm", ex.: ["08:00","20:00"]. */
+  times: text('times').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true),
+  notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
+});
+
+export type VitalMedication = typeof vitalMedications.$inferSelect;
+export type NewVitalMedication = typeof vitalMedications.$inferInsert;
 export type ExportRecord = typeof exportRecords.$inferSelect;
 
 /** @deprecated Use `ExportRecord`. */

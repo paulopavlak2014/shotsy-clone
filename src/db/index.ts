@@ -84,6 +84,7 @@ export async function resetDatabase(): Promise<void> {
       'saved_meals',
       'food_favorites',
       'food_portions',
+      'vital_medications',
       'reminders',
       'side_effects',
       'injections',

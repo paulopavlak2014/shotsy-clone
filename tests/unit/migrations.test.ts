@@ -89,6 +89,7 @@ test('migrações preservam banco/backup antigo v1.10.1 e criam os novos recurso
     'progress_photos',
     'treatment_phase_history',
     'body_measurements',
+    'vital_medications',
   ]) {
     assert.ok(tables.includes(table), `tabela ${table}`);
   }

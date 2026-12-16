@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, AppIcon, EmptyState, BarChart, ToneIcon } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, AppIcon, EmptyState, BarChart, ToneIcon, HistoryFooter, HistoryMonthHeader, useProgressiveList } from '@/components/ui';
+import { groupByMonth } from '@/utils/history';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -34,7 +35,7 @@ export default function SideEffectsScreen() {
   const [showModal, setShowModal] = useState(false);
   const [editingSE, setEditingSE] = useState<typeof sideEffects[0] | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'resolved'>('all');
-  const [resolvedLimit, setResolvedLimit] = useState(10);
+
   const [period, setPeriod] = useState<30 | 90 | 180 | 0>(0);
   const [formData, setFormData] = useState({
     name: '',
@@ -59,6 +60,11 @@ export default function SideEffectsScreen() {
   const resolvedEffects = periodEffects
     .filter((se) => se.endedAt)
     .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  const resolvedPage = useProgressiveList(resolvedEffects, { pageSize: 8, resetKey: period });
+  const groupedResolved = useMemo(
+    () => groupByMonth(resolvedPage.visibleItems, (se) => se.endedAt ?? se.startedAt),
+    [resolvedPage.visibleItems]
+  );
   const timingBuckets = effectsByDaysAfterDose(periodEffects, doseTimes);
   const linkedEffects = timingBuckets.reduce((total, bucket) => total + bucket.value, 0);
 
@@ -334,63 +340,68 @@ export default function SideEffectsScreen() {
             <Text style={styles.sectionHint}>{resolvedEffects.length} no histórico</Text>
           </View>
           {resolvedEffects.length === 0 ? (
-            <Card style={styles.emptyCard}>
+            <Card style={styles.emptyCard} tone="stock">
               <View style={styles.emptyIconBox}>
                 <AppIcon name="time" size={26} color="#71717a" />
               </View>
               <Text style={styles.emptyText}>Nenhum efeito resolvido ainda</Text>
             </Card>
           ) : (
-            <Card style={styles.resolvedCard} tone="stock">
-              {resolvedEffects.slice(0, resolvedLimit).map((se, index) => (
-                <View
-                  key={se.id}
-                  style={[styles.resolvedRow, index > 0 && styles.resolvedRowBorder]}
-                >
-                  <View style={[styles.resolvedIcon, { backgroundColor: SEVERITY_COLORS[se.severity].bg }]}>
-                    <Ionicons name="checkmark" size={14} color={SEVERITY_COLORS[se.severity].text} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.resolvedName}>{se.name}</Text>
-                    {(() => {
-                      const days = daysAfterLastDose(se.startedAt, doseTimes);
-                      return days != null ? (
-                        <Text style={styles.afterDose}>
-                          {days === 0 ? 'No dia da última injeção' : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
-                        </Text>
-                      ) : null;
-                    })()}
-                    <Text style={styles.resolvedMeta}>
-                      {formatDate(se.startedAt)} → {formatDate(se.endedAt || 0)}
-                      {effectDurationHours(se) != null ? ` · ${formatEffectDuration(effectDurationHours(se))}` : ''}
-                    </Text>
-                  </View>
-                  <Badge
-                    variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
-                    size="small"
-                  >
-                    {SEVERITY_COLORS[se.severity].label}
-                  </Badge>
-                  <TouchableOpacity
-                    onPress={() => handleDelete(se)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Excluir ${se.name}`}
-                  >
-                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                  </TouchableOpacity>
+            <>
+              {groupedResolved.map((group) => (
+                <View key={group.key} style={styles.historyGroup}>
+                  <HistoryMonthHeader label={group.label} count={group.items.length} tone="stock" />
+                  <Card style={styles.resolvedCard} tone="stock">
+                    {group.items.map((se, index) => (
+                      <View
+                        key={se.id}
+                        style={[styles.resolvedRow, index > 0 && styles.resolvedRowBorder]}
+                      >
+                        <View style={[styles.resolvedIcon, { backgroundColor: SEVERITY_COLORS[se.severity].bg }]}>
+                          <Ionicons name="checkmark" size={14} color={SEVERITY_COLORS[se.severity].text} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.resolvedName}>{se.name}</Text>
+                          {(() => {
+                            const days = daysAfterLastDose(se.startedAt, doseTimes);
+                            return days != null ? (
+                              <Text style={styles.afterDose}>
+                                {days === 0 ? 'No dia da última injeção' : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
+                              </Text>
+                            ) : null;
+                          })()}
+                          <Text style={styles.resolvedMeta}>
+                            {formatDate(se.startedAt)} → {formatDate(se.endedAt || 0)}
+                            {effectDurationHours(se) != null ? ` · ${formatEffectDuration(effectDurationHours(se))}` : ''}
+                          </Text>
+                        </View>
+                        <Badge
+                          variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
+                          size="small"
+                        >
+                          {SEVERITY_COLORS[se.severity].label}
+                        </Badge>
+                        <TouchableOpacity
+                          onPress={() => handleDelete(se)}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Excluir ${se.name}`}
+                        >
+                          <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </Card>
                 </View>
               ))}
-              {resolvedEffects.length > resolvedLimit && (
-                <Button
-                  variant="ghost"
-                  size="small"
-                  onPress={() => setResolvedLimit((limit) => limit + 20)}
-                >
-                  Mostrar mais ({resolvedEffects.length - resolvedLimit})
-                </Button>
-              )}
-            </Card>
+              <HistoryFooter
+                shown={resolvedPage.shownCount}
+                total={resolvedPage.total}
+                onShowMore={resolvedPage.showMore}
+                onCollapse={resolvedPage.collapse}
+                pageSize={8}
+              />
+            </>
           )}
         </View>
       )}
@@ -547,6 +558,7 @@ const styles = themed({
   seNotes: { fontSize: 12.5, color: '#52525b', lineHeight: 18, marginBottom: 10, fontStyle: 'italic' },
   seActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  historyGroup: { gap: 8 },
   resolvedCard: { padding: 0, paddingHorizontal: 14, paddingVertical: 4 },
   resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   resolvedRowBorder: { borderTopWidth: 1, borderTopColor: '#eef2f7' },

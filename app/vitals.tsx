@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -23,10 +23,15 @@ import {
   EmptyState,
   Input,
   ScreenHeader,
+  Switch,
   TimeField,
   VitalsChart,
   ToneIcon,
+  HistoryFooter,
+  HistoryMonthHeader,
+  useProgressiveList,
 } from '@/components/ui';
+import { groupByMonth } from '@/utils/history';
 import { formatDate, formatTimeAgo, generateId } from '@/utils/format';
 import {
   convertGlucose,
@@ -43,16 +48,34 @@ import {
 import {
   useCreateVitalSign,
   useDeleteVitalSign,
+  useDeleteVitalMedication,
   useLatestVitalSigns,
+  useSaveVitalMedication,
   useSettings,
   useUpdateVitalSign,
+  useVitalMedications,
   useVitalSigns,
+  toVitalMedicationInput,
 } from '@/hooks';
+import {
+  describeVitalReminderState,
+  notificationsSupported,
+  syncVitalMedicationReminders,
+} from '@/services/notifications';
+import {
+  VITAL_MEDICATION_KINDS,
+  nextReminderAt,
+  normalizeTime,
+  parseMedTimes,
+  vitalMedicationKindInfo,
+  type VitalMedicationKind,
+} from '@/utils/vitalMedications';
 import { themed, useTheme } from '@/theme';
 import { categoryInk } from '@/theme/tokens';
 
 type Kind = 'pressure' | 'glucose';
-type Period = 7 | 30 | 90;
+type Period = 7 | 30 | 90 | 0;
+type HistoryKind = 'all' | Kind;
 
 const GLUCOSE_CONTEXTS = [
   { id: 'fasting', label: 'Jejum' },
@@ -103,6 +126,9 @@ export default function VitalsScreen() {
   const updateVital = useUpdateVitalSign();
   const deleteVital = useDeleteVitalSign();
   const { data: settings } = useSettings();
+  const { data: vitalMeds = [] } = useVitalMedications();
+  const saveVitalMed = useSaveVitalMedication();
+  const deleteVitalMed = useDeleteVitalMedication();
 
   const preferredUnit: GlucoseUnit = settings?.glucosePreferredUnit === 'mmol/L' ? 'mmol/L' : 'mg/dL';
   const rangesEnabled = settings?.vitalRangesEnabled === true;
@@ -119,6 +145,143 @@ export default function VitalsScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(() => makeEmptyForm(preferredUnit));
   const [period, setPeriod] = useState<Period>(30);
+  const [historyKind, setHistoryKind] = useState<HistoryKind>('all');
+
+  // Remédios de uso diário e lembretes locais.
+  const [medModalVisible, setMedModalVisible] = useState(false);
+  const [editingMedId, setEditingMedId] = useState<string | null>(null);
+  const [medName, setMedName] = useState('');
+  const [medDose, setMedDose] = useState('');
+  const [medKind, setMedKind] = useState<VitalMedicationKind>('pressure');
+  const [medTimes, setMedTimes] = useState<string[]>([]);
+  const [timeDraft, setTimeDraft] = useState(() => nowTime());
+  const [medEnabled, setMedEnabled] = useState(true);
+  const [vitalReminderStatus, setVitalReminderStatus] = useState('Verificando lembretes…');
+
+  const medsSignature = useMemo(
+    () =>
+      vitalMeds
+        .map(
+          (med) =>
+            `${med.id}:${med.enabled !== false ? 1 : 0}:${med.times}:${med.name}:${med.dose ?? ''}:${med.kind}`
+        )
+        .join('|'),
+    [vitalMeds]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const sync = async () => {
+      if (notificationsSupported) {
+        const result = await syncVitalMedicationReminders(
+          vitalMeds.map((med) => ({
+            id: med.id,
+            name: med.name,
+            dose: med.dose,
+            kindLabel: vitalMedicationKindInfo(med.kind).label,
+            times: parseMedTimes(med.times),
+            enabled: med.enabled !== false,
+          }))
+        );
+        if (result.permissionDenied) {
+          if (!cancelled) setVitalReminderStatus('Permissão de notificações não concedida');
+          return;
+        }
+      }
+      const described = await describeVitalReminderState();
+      if (!cancelled) setVitalReminderStatus(described);
+    };
+    sync();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [medsSignature]);
+
+  const openNewMed = () => {
+    setEditingMedId(null);
+    setMedName('');
+    setMedDose('');
+    setMedKind('pressure');
+    setMedTimes([]);
+    setTimeDraft(nowTime());
+    setMedEnabled(true);
+    setMedModalVisible(true);
+  };
+
+  const openEditMed = (med: (typeof vitalMeds)[number]) => {
+    const input = toVitalMedicationInput(med);
+    setEditingMedId(med.id);
+    setMedName(input.name);
+    setMedDose(input.dose ?? '');
+    setMedKind(input.kind);
+    setMedTimes(input.times);
+    setTimeDraft(input.times[0] ?? nowTime());
+    setMedEnabled(input.enabled !== false);
+    setMedModalVisible(true);
+  };
+
+  const addTimeDraft = () => {
+    const time = normalizeTime(timeDraft);
+    if (!time) return;
+    setMedTimes((current) => Array.from(new Set([...current, time])).sort((a, b) => a.localeCompare(b)));
+  };
+
+  const removeMedTime = (time: string) => {
+    setMedTimes((current) => current.filter((item) => item !== time));
+  };
+
+  const handleSaveMed = async () => {
+    const name = medName.trim();
+    if (!name) {
+      AppAlert.alert('Nome obrigatório', 'Informe o nome do remédio.');
+      return;
+    }
+    const draft = normalizeTime(timeDraft);
+    const times = medTimes.length > 0 ? parseMedTimes(medTimes) : draft ? [draft] : [];
+    if (times.length === 0) {
+      AppAlert.alert('Horário obrigatório', 'Escolha pelo menos um horário para o lembrete.');
+      return;
+    }
+    try {
+      await saveVitalMed.mutateAsync({
+        id: editingMedId ?? undefined,
+        name,
+        dose: medDose.trim() || null,
+        kind: medKind,
+        times,
+        enabled: medEnabled,
+      });
+      setMedModalVisible(false);
+      AppAlert.alert(
+        'Remédio salvo',
+        notificationsSupported
+          ? 'Horários salvos. Os lembretes diários foram atualizados no celular.'
+          : 'Horários salvos. No navegador o alerta do sistema não dispara; no celular ele será agendado.'
+      );
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
+  const handleToggleMed = (med: (typeof vitalMeds)[number], enabled: boolean) => {
+    saveVitalMed.mutate({
+      id: med.id,
+      name: med.name,
+      dose: med.dose,
+      kind: vitalMedicationKindInfo(med.kind).id,
+      times: parseMedTimes(med.times),
+      enabled,
+      notes: med.notes,
+    });
+  };
+
+  const handleDeleteMed = (med: (typeof vitalMeds)[number]) => {
+    AppAlert.alert('Excluir remédio', `Remover ${med.name} e os lembretes dele?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: () => deleteVitalMed.mutate(med.id) },
+    ]);
+  };
 
   const pressureText = useMemo(
     () => formatPressure(latest?.pressure?.systolic, latest?.pressure?.diastolic),
@@ -156,7 +319,34 @@ export default function VitalsScreen() {
       ? { label: 'Abaixo da faixa', variant: 'info' as const }
       : { label: 'Acima da faixa', variant: 'danger' as const };
 
-  const cutoff = Date.now() - period * DAY;
+  const cutoff = period === 0 ? 0 : Date.now() - period * DAY;
+  const periodEntries = useMemo(
+    () => entries.filter((entry) => entry.measuredAt >= cutoff),
+    [entries, cutoff]
+  );
+  const historyCounts = useMemo(
+    () => ({
+      all: periodEntries.length,
+      pressure: periodEntries.filter((entry) => entry.kind === 'pressure').length,
+      glucose: periodEntries.filter((entry) => entry.kind === 'glucose').length,
+    }),
+    [periodEntries]
+  );
+  const historyEntries = useMemo(
+    () =>
+      historyKind === 'all'
+        ? periodEntries
+        : periodEntries.filter((entry) => entry.kind === historyKind),
+    [periodEntries, historyKind]
+  );
+  const historyPage = useProgressiveList(historyEntries, {
+    pageSize: 6,
+    resetKey: `${period}:${historyKind}`,
+  });
+  const groupedHistory = useMemo(
+    () => groupByMonth(historyPage.visibleItems, (entry) => entry.measuredAt),
+    [historyPage.visibleItems]
+  );
   const pressureSeries = entries
     .filter(
       (entry) =>
@@ -389,7 +579,7 @@ export default function VitalsScreen() {
         </View>
 
         <View style={styles.periodRow}>
-          {([7, 30, 90] as const).map((days) => {
+          {([7, 30, 90, 0] as const).map((days) => {
             const active = period === days;
             return (
               <TouchableOpacity
@@ -398,9 +588,11 @@ export default function VitalsScreen() {
                 onPress={() => setPeriod(days)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`Ver últimos ${days} dias`}
+                accessibilityLabel={days === 0 ? 'Ver todo o período' : `Ver últimos ${days} dias`}
               >
-                <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>{days}d</Text>
+                <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>
+                  {days === 0 ? 'Tudo' : `${days}d`}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -408,7 +600,9 @@ export default function VitalsScreen() {
 
         {(pressureSeries.length > 0 || glucoseSeries.length > 0) && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tendência ({period} dias)</Text>
+            <Text style={styles.sectionTitle}>
+              Tendência ({period === 0 ? 'todo o período' : `${period} dias`})
+            </Text>
             {pressureSeries.length > 0 && (
               <Card style={styles.chartCard} tone="pressure">
                 <View style={styles.chartHeader}>
@@ -479,9 +673,123 @@ export default function VitalsScreen() {
           </Text>
         </Card>
 
+        {/* Remédios de uso diário e horários de lembrete */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Histórico ({entries.length})</Text>
+            <View style={styles.titleRow}>
+              <ToneIcon name="medkit" tone="pressure" />
+              <Text style={styles.sectionTitle}>Remédios e horários</Text>
+            </View>
+            <Button variant="outline" size="small" onPress={openNewMed}>
+              <Ionicons name="add-outline" size={16} color="#0284c7" />
+              <Text> Adicionar</Text>
+            </Button>
+          </View>
+          <Text style={[styles.medHint, { color: colors.textBody }]}>
+            Cadastre os remédios que você toma para pressão ou glicemia e os horários. No celular, o Shotsy
+            envia um lembrete diário em cada horário, como o da injeção. No navegador o alerta do sistema não dispara.
+          </Text>
+          <View style={styles.reminderStateRow}>
+            <Ionicons
+              name={notificationsSupported ? 'notifications-outline' : 'information-circle-outline'}
+              size={15}
+              color={colors.textBody}
+            />
+            <Text style={[styles.reminderStateText, { color: colors.textBody }]}>{vitalReminderStatus}</Text>
+          </View>
+
+          {vitalMeds.length === 0 ? (
+            <Card padding={18} tone="pressure" style={styles.medEmptyCard}>
+              <ToneIcon name="alarm" tone="pressure" boxSize={42} size={21} />
+              <Text style={[styles.medEmptyTitle, { color: colors.text }]}>Nenhum remédio cadastrado</Text>
+              <Text style={[styles.medEmptyText, { color: colors.textBody }]}>
+                Adicione um remédio e escolha os horários para receber o lembrete diário no celular.
+              </Text>
+              <Button variant="primary" size="small" onPress={openNewMed}>
+                Adicionar remédio
+              </Button>
+            </Card>
+          ) : (
+            <View style={styles.medList}>
+              {vitalMeds.map((med) => {
+                const info = vitalMedicationKindInfo(med.kind);
+                const times = parseMedTimes(med.times);
+                const enabled = med.enabled !== false;
+                const next = enabled ? nextReminderAt(times) : null;
+                return (
+                  <Card key={med.id} tone={info.tone} style={styles.medCard}>
+                    <View style={styles.medRow}>
+                      <ToneIcon name={info.icon} tone={info.tone} boxSize={38} size={19} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.medName, { color: colors.text }]} numberOfLines={1}>
+                          {med.name}
+                        </Text>
+                        <Text style={[styles.medMeta, { color: colors.textBody }]}>
+                          {[med.dose, info.label].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                      <Switch value={enabled} onValueChange={(value) => handleToggleMed(med, value)} />
+                    </View>
+                    <View style={styles.medTimesRow}>
+                      {times.map((time) => (
+                        <View
+                          key={time}
+                          style={[
+                            styles.medTimeChip,
+                            { backgroundColor: colors.surface },
+                            !enabled && styles.medPaused,
+                          ]}
+                        >
+                          <Ionicons name="alarm-outline" size={13} color={categoryInk[info.tone]} />
+                          <Text style={[styles.medTimeText, { color: categoryInk[info.tone] }]}>{time}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    <View style={styles.medFooter}>
+                      <Text style={[styles.medNextText, { color: enabled ? categoryInk[info.tone] : colors.textMuted }]}>
+                        {!enabled
+                          ? 'Lembretes pausados'
+                          : next
+                          ? `Próximo lembrete: ${next.tomorrow ? 'amanhã' : 'hoje'} às ${next.time}`
+                          : 'Escolha um horário'}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TouchableOpacity
+                          style={[styles.medIconButton, { backgroundColor: colors.surface }]}
+                          onPress={() => openEditMed(med)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Editar ${med.name}`}
+                        >
+                          <Ionicons name="create-outline" size={17} color="#0284c7" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.medIconButton, { backgroundColor: colors.surface }]}
+                          onPress={() => handleDeleteMed(med)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Excluir ${med.name}`}
+                        >
+                          <Ionicons name="trash-outline" size={17} color="#ef4444" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.titleRow}>
+              <ToneIcon name="analytics" tone="calendar" />
+              <Text style={styles.sectionTitle}>Histórico ({historyEntries.length})</Text>
+            </View>
+            {historyEntries.length !== entries.length ? (
+              <Text style={[styles.historyTotalText, { color: colors.textBody }]}>
+                {entries.length} no total
+              </Text>
+            ) : null}
           </View>
 
           {entries.length === 0 ? (
@@ -494,66 +802,153 @@ export default function VitalsScreen() {
               tone="pressure"
             />
           ) : (
-            <View style={styles.list}>
-              {entries.map((entry) => {
-                const isPressure = entry.kind === 'pressure';
-                const extra = [
-                  isPressure && entry.pulse != null ? `${entry.pulse} bpm` : '',
-                  isPressure && armLabel(entry.arm) ? armLabel(entry.arm) : '',
-                  !isPressure && contextLabel(entry.context) ? contextLabel(entry.context) : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <Card key={entry.id} style={styles.entryCard} tone={isPressure ? 'pressure' : 'glucose'}>
-                    <View style={styles.entryRow}>
-                      <View
+            <>
+              <View style={styles.historyFilterRow}>
+                {(
+                  [
+                    ['all', 'Tudo'],
+                    ['pressure', 'Pressão'],
+                    ['glucose', 'Glicemia'],
+                  ] as const
+                ).map(([id, label]) => {
+                  const active = historyKind === id;
+                  return (
+                    <TouchableOpacity
+                      key={id}
+                      style={[
+                        styles.historyFilterChip,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                        active && { backgroundColor: colors.primarySoft, borderColor: colors.primaryBright },
+                      ]}
+                      onPress={() => setHistoryKind(id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Filtrar histórico: ${label}`}
+                    >
+                      <Text
                         style={[
-                          styles.entryIcon,
-                          { backgroundColor: isPressure ? categoryInk.pressure : categoryInk.glucose },
+                          styles.historyFilterText,
+                          { color: active ? colors.primaryDark : colors.textBody },
+                          active && { fontWeight: '700' },
                         ]}
                       >
-                        <AppIcon
-                          name={isPressure ? 'pulse' : 'water'}
-                          size={18}
-                          color="#ffffff"
-                        />
+                        {label} {historyCounts[id]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <Text style={[styles.historyOrderText, { color: colors.textMuted }]}>
+                  Mais recentes primeiro
+                </Text>
+              </View>
+
+              {historyEntries.length === 0 ? (
+                <Card style={styles.historyEmptyCard} tone="calendar">
+                  <Text style={[styles.historyEmptyText, { color: colors.textBody }]}>
+                    Nenhuma medição neste filtro de período ou tipo.
+                  </Text>
+                  <Button
+                    variant="outline"
+                    size="small"
+                    onPress={() => {
+                      setHistoryKind('all');
+                      setPeriod(0);
+                    }}
+                  >
+                    Ver todo o histórico
+                  </Button>
+                </Card>
+              ) : (
+                <>
+                  {groupedHistory.map((group) => (
+                    <View key={group.key} style={styles.historyGroup}>
+                      <HistoryMonthHeader
+                        label={group.label}
+                        count={group.items.length}
+                        tone="calendar"
+                      />
+                      <View style={styles.list}>
+                        {group.items.map((entry) => {
+                          const isPressure = entry.kind === 'pressure';
+                          const extra = [
+                            isPressure && entry.pulse != null ? `${entry.pulse} bpm` : '',
+                            isPressure && armLabel(entry.arm) ? armLabel(entry.arm) : '',
+                            !isPressure && contextLabel(entry.context) ? contextLabel(entry.context) : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ');
+                          return (
+                            <Card
+                              key={entry.id}
+                              style={styles.entryCard}
+                              tone={isPressure ? 'pressure' : 'glucose'}
+                            >
+                              <View style={styles.entryRow}>
+                                <View
+                                  style={[
+                                    styles.entryIcon,
+                                    {
+                                      backgroundColor: isPressure
+                                        ? categoryInk.pressure
+                                        : categoryInk.glucose,
+                                    },
+                                  ]}
+                                >
+                                  <AppIcon
+                                    name={isPressure ? 'pulse' : 'water'}
+                                    size={18}
+                                    color="#ffffff"
+                                  />
+                                </View>
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                  <Text style={[styles.entryValue, { color: colors.text }]}>
+                                    {describe(entry)}
+                                  </Text>
+                                  <Text style={[styles.entryMeta, { color: colors.textBody }]}>
+                                    {isPressure ? 'Pressão' : 'Glicemia'} · {formatDate(entry.measuredAt)}
+                                    {extra ? ` · ${extra}` : ''}
+                                  </Text>
+                                  {entry.notes ? (
+                                    <Text style={styles.entryNotes} numberOfLines={2}>
+                                      {entry.notes}
+                                    </Text>
+                                  ) : null}
+                                </View>
+                                <TouchableOpacity
+                                  onPress={() => openEdit(entry)}
+                                  hitSlop={6}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Editar medição"
+                                  style={styles.deleteButton}
+                                >
+                                  <Ionicons name="create-outline" size={18} color="#0284c7" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  onPress={() => handleDelete(entry.id)}
+                                  hitSlop={6}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Excluir medição"
+                                  style={styles.deleteButton}
+                                >
+                                  <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                                </TouchableOpacity>
+                              </View>
+                            </Card>
+                          );
+                        })}
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.entryValue, { color: colors.text }]}>{describe(entry)}</Text>
-                        <Text style={[styles.entryMeta, { color: colors.textBody }]}>
-                          {isPressure ? 'Pressão' : 'Glicemia'} · {formatDate(entry.measuredAt)}
-                          {extra ? ` · ${extra}` : ''}
-                        </Text>
-                        {entry.notes ? (
-                          <Text style={styles.entryNotes} numberOfLines={2}>
-                            {entry.notes}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => openEdit(entry)}
-                        hitSlop={6}
-                        accessibilityRole="button"
-                        accessibilityLabel="Editar medição"
-                        style={styles.deleteButton}
-                      >
-                        <Ionicons name="create-outline" size={18} color="#0284c7" />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDelete(entry.id)}
-                        hitSlop={6}
-                        accessibilityRole="button"
-                        accessibilityLabel="Excluir medição"
-                        style={styles.deleteButton}
-                      >
-                        <Ionicons name="trash-outline" size={18} color="#ef4444" />
-                      </TouchableOpacity>
                     </View>
-                  </Card>
-                );
-              })}
-            </View>
+                  ))}
+                  <HistoryFooter
+                    shown={historyPage.shownCount}
+                    total={historyEntries.length}
+                    onShowMore={historyPage.showMore}
+                    onCollapse={historyPage.collapse}
+                    pageSize={6}
+                  />
+                </>
+              )}
+            </>
           )}
         </View>
       </ScrollView>
@@ -758,6 +1153,134 @@ export default function VitalsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Modal de remédio diário */}
+      <Modal
+        visible={medModalVisible}
+        animationType="slide"
+        transparent
+        statusBarTranslucent
+        onRequestClose={() => setMedModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setMedModalVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{editingMedId ? 'Editar remédio' : 'Novo remédio'}</Text>
+              <TouchableOpacity
+                onPress={() => setMedModalVisible(false)}
+                accessibilityLabel="Fechar"
+                hitSlop={10}
+              >
+                <Ionicons name="close-outline" size={24} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalBody}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Input
+                label="Nome do remédio *"
+                value={medName}
+                onChangeText={setMedName}
+                placeholder="Ex.: Losartana"
+                autoCapitalize="words"
+              />
+              <Input
+                label="Dose / observação (opcional)"
+                value={medDose}
+                onChangeText={setMedDose}
+                placeholder="Ex.: 50 mg"
+              />
+
+              <Text style={styles.modalSectionTitle}>Tipo</Text>
+              <View style={styles.optionRow}>
+                {VITAL_MEDICATION_KINDS.map((kind) => {
+                  const active = medKind === kind.id;
+                  return (
+                    <TouchableOpacity
+                      key={kind.id}
+                      style={[styles.optionChip, active && styles.optionChipActive]}
+                      onPress={() => setMedKind(kind.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.optionChipText, active && styles.optionChipTextActive]}>
+                        {kind.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.modalSectionTitle}>Horários do lembrete</Text>
+              <TimeField
+                label="Escolher horário"
+                value={timeDraft}
+                onChange={setTimeDraft}
+                step={15}
+              />
+              <Button variant="outline" size="small" onPress={addTimeDraft}>
+                <Ionicons name="add-outline" size={16} color="#0284c7" />
+                <Text> Adicionar horário</Text>
+              </Button>
+              {medTimes.length > 0 ? (
+                <View style={styles.medTimesRow}>
+                  {medTimes.map((time) => (
+                    <TouchableOpacity
+                      key={time}
+                      style={styles.medEditTimeChip}
+                      onPress={() => removeMedTime(time)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remover horário ${time}`}
+                    >
+                      <Ionicons name="alarm-outline" size={14} color="#0369a1" />
+                      <Text style={styles.medEditTimeText}>{time}</Text>
+                      <Ionicons name="close" size={14} color="#0369a1" />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.medTimesHint}>
+                  O horário escolhido acima será usado no lembrete. Adicione mais horários se tomar o mesmo
+                  remédio mais de uma vez ao dia.
+                </Text>
+              )}
+
+              <View style={styles.medSwitchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.medSwitchLabel}>Ativar lembretes no celular</Text>
+                  <Text style={styles.medSwitchHint}>Um aviso diário em cada horário, como o da injeção.</Text>
+                </View>
+                <Switch value={medEnabled} onValueChange={setMedEnabled} />
+              </View>
+              <Text style={styles.medSwitchHint}>
+                No navegador o alerta do sistema não dispara. No app instalado no celular, o lembrete é
+                agendado localmente e funciona offline.
+              </Text>
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setMedModalVisible(false)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                onPress={handleSaveMed}
+                loading={saveVitalMed.isPending}
+              >
+                Salvar
+              </Button>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -784,13 +1307,45 @@ const styles = themed({
   chartTitle: { fontSize: 14, fontWeight: '700', color: '#171717' },
   chartAvg: { fontSize: 12.5, fontWeight: '700', color: '#0369a1' },
   chartHint: { fontSize: 11.5, color: '#737373', textAlign: 'center' },
-  tipCard: { padding: 16, gap: 8, backgroundColor: '#eef2f7' },
+  tipCard: { padding: 16, gap: 8 },
   tipHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tipTitle: { fontSize: 13, fontWeight: '700', color: '#3f3f46' },
   tipText: { fontSize: 12.5, lineHeight: 18, color: '#52525b' },
+  medHint: { fontSize: 12.5, lineHeight: 18, color: '#52525b' },
+  reminderStateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reminderStateText: { fontSize: 12, fontWeight: '600', color: '#52525b', flex: 1 },
+  medEmptyCard: { padding: 18, alignItems: 'center', gap: 8 },
+  medEmptyTitle: { fontSize: 15, fontWeight: '700', color: '#171717' },
+  medEmptyText: { fontSize: 12.5, lineHeight: 18, color: '#525252', textAlign: 'center', maxWidth: 380 },
+  medList: { gap: 10 },
+  medCard: { padding: 14, gap: 10 },
+  medRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  medName: { fontSize: 15.5, fontWeight: '700', color: '#171717' },
+  medMeta: { fontSize: 12, color: '#52525b', marginTop: 2 },
+  medTimesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  medTimeChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  medPaused: { opacity: 0.55 },
+  medTimeText: { fontSize: 13, fontWeight: '700' },
+  medFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  medNextText: { fontSize: 12, fontWeight: '600', flex: 1, minWidth: 150 },
+  medIconButton: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  medEditTimeChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, backgroundColor: '#e0f2fe' },
+  medEditTimeText: { fontSize: 13, fontWeight: '700', color: '#0369a1' },
+  medTimesHint: { fontSize: 12, lineHeight: 17, color: '#737373' },
+  medSwitchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
+  medSwitchLabel: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  medSwitchHint: { fontSize: 12, lineHeight: 17, color: '#737373', marginTop: 2 },
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  historyTotalText: { fontSize: 11.5, fontWeight: '600' },
+  historyFilterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  historyFilterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
+  historyFilterText: { fontSize: 12.5, fontWeight: '600' },
+  historyOrderText: { fontSize: 11.5, marginLeft: 'auto' },
+  historyEmptyCard: { padding: 16, alignItems: 'center', gap: 10 },
+  historyEmptyText: { fontSize: 13, textAlign: 'center' },
+  historyGroup: { gap: 8 },
   list: { gap: 10 },
   entryCard: { padding: 14 },
   entryRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

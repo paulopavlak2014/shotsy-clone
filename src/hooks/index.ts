@@ -6,6 +6,7 @@ export * from './useSettings';
 export * from './useDailyLogs';
 export * from './useInventory';
 export * from './useVitalSigns';
+export * from './useVitalMedications';
 export * from './useBodyMeasurements';
 export * from './useFood';
 export * from './useProgressPhotos';

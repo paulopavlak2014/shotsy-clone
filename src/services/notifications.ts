@@ -11,6 +11,8 @@ import * as Notifications from 'expo-notifications';
 export const notificationsSupported = Platform.OS !== 'web';
 
 const CHANNEL_ID = 'lembretes-injecao';
+const VITAL_CHANNEL_ID = 'lembretes-remedio';
+const VITAL_TITLE_PREFIX = 'Hora do remédio';
 const REMINDER_ID_KEY = 'shotsy.injectionReminderId';
 const GLOBAL_KEY = '__shotsyReminderId';
 
@@ -163,6 +165,102 @@ export async function describeReminderState(): Promise<string> {
     return mine.length ? 'Lembrete ativo' : 'Nenhum lembrete agendado';
   } catch {
     return 'Não foi possível verificar';
+  }
+}
+
+export interface VitalMedicationReminder {
+  id: string;
+  name: string;
+  dose?: string | null;
+  kindLabel?: string | null;
+  times: string[];
+  enabled?: boolean;
+}
+
+function isVitalReminder(item: Notifications.NotificationRequest): boolean {
+  const content = item.content as any;
+  const title = String(content?.title ?? '');
+  return title.startsWith(VITAL_TITLE_PREFIX) || content?.data?.kind === 'vital-medication';
+}
+
+async function cancelVitalScheduled(): Promise<void> {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of all) {
+      if (isVitalReminder(item)) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {
+    // lista indisponível: nada a cancelar
+  }
+}
+
+/**
+ * Reagenda todos os lembretes diários dos remédios cadastrados em
+ * Pressão e glicemia. Cancela os agendamentos antigos do app e cria um
+ * gatilho diário repetido para cada horário ativo.
+ */
+export async function syncVitalMedicationReminders(
+  entries: VitalMedicationReminder[]
+): Promise<{ scheduled: number; permissionDenied: boolean }> {
+  if (!notificationsSupported) return { scheduled: 0, permissionDenied: false };
+  try {
+    configureHandler();
+    await cancelVitalScheduled();
+
+    const active = entries.filter((entry) => entry.enabled !== false && entry.times.length > 0);
+    if (active.length === 0) return { scheduled: 0, permissionDenied: false };
+
+    const granted = await ensurePermission();
+    if (!granted) return { scheduled: 0, permissionDenied: true };
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(VITAL_CHANNEL_ID, {
+        name: 'Lembretes de medicamentos',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#8b5cf6',
+      });
+    }
+
+    let scheduled = 0;
+    for (const entry of active) {
+      const details = [entry.kindLabel, entry.dose ? `Dose: ${entry.dose}` : ''].filter(Boolean).join(' · ');
+      for (const time of entry.times) {
+        const [hour, minute] = String(time)
+          .split(':')
+          .map((value) => Number.parseInt(value, 10));
+        if (!Number.isFinite(hour) || !Number.isFinite(minute)) continue;
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: `${VITAL_TITLE_PREFIX} — ${entry.name}`,
+            body: `${details ? `${details}. ` : ''}Toque para abrir o Shotsy.`,
+            ...(Platform.OS === 'android' ? { channelId: VITAL_CHANNEL_ID } : {}),
+            data: { kind: 'vital-medication', medicationId: entry.id },
+          },
+          trigger: { hour, minute, repeats: true } as any,
+        });
+        scheduled++;
+      }
+    }
+    return { scheduled, permissionDenied: false };
+  } catch (error) {
+    console.warn('[Shotsy] falha ao agendar lembretes de remédios:', error);
+    return { scheduled: 0, permissionDenied: false };
+  }
+}
+
+export async function describeVitalReminderState(): Promise<string> {
+  if (!notificationsSupported) return 'No navegador os lembretes não disparam; instale o app no celular.';
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return 'Permissão de notificações não concedida';
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    const mine = all.filter((item) => isVitalReminder(item));
+    return mine.length ? `${mine.length} lembrete(s) diário(s) ativo(s) no celular` : 'Nenhum lembrete agendado';
+  } catch {
+    return 'Não foi possível verificar os lembretes';
   }
 }
 

@@ -26,6 +26,7 @@ import {
   WaterTracker,
   AppAlert,
   Reveal,
+  ToneIcon,
 } from '@/components/ui';
 import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns, useGenerateInjectionSchedule } from '@/hooks';
 import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
@@ -410,6 +411,8 @@ export default function Dashboard() {
       : status === 'low'
       ? { color: '#1d4ed8', background: '#dbeafe' }
       : { color: '#b91c1c', background: '#fee2e2' };
+  const pHigh = pStatus === 'high';
+  const gHigh = gStatus === 'high';
 
   const quickActions: { icon: AppIconName; title: string; to: string; tone: CategoryTone }[] = [
     { icon: 'water', title: 'Nova dose', to: '/injections', tone: 'dose' },
@@ -689,6 +692,58 @@ export default function Dashboard() {
           </Reveal>
         )}
 
+        {/* Alertas de pressão/glicemia acima da faixa pessoal configurada */}
+        {(pHigh || gHigh) && (
+          <Reveal delay={145} style={styles.vitalAlertsWrap}>
+            {pHigh && (
+              <Card
+                padding={14}
+                tone="alert"
+                onPress={() => router.push('/vitals')}
+                accessibilityLabel="Pressão acima da faixa configurada. Toque para ver Pressão e glicemia."
+              >
+                <View style={styles.vitalAlertRow}>
+                  <ToneIcon name="warning" tone="alert" boxSize={36} size={19} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.vitalAlertTitle, { color: categoryInk.alert }]}>Pressão acima da sua faixa</Text>
+                    <Text style={[styles.vitalAlertText, { color: colors.textBody }]}>
+                      Última medição: {pressureText}
+                      {latestVitals?.pressure ? ` · ${formatTimeAgo(latestVitals.pressure.measuredAt)}` : ''}. Limite
+                      configurado: até {vitalRanges.pressureSystolicMax}/{vitalRanges.pressureDiastolicMax} mmHg.
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={categoryInk.alert} />
+                </View>
+              </Card>
+            )}
+            {gHigh && (
+              <Card
+                padding={14}
+                tone="alert"
+                onPress={() => router.push('/vitals')}
+                accessibilityLabel="Glicemia acima da faixa configurada. Toque para ver Pressão e glicemia."
+              >
+                <View style={styles.vitalAlertRow}>
+                  <ToneIcon name="warning" tone="alert" boxSize={36} size={19} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.vitalAlertTitle, { color: categoryInk.alert }]}>Glicemia acima da sua faixa</Text>
+                    <Text style={[styles.vitalAlertText, { color: colors.textBody }]}>
+                      Última medição: {glucoseText}
+                      {latestVitals?.glucose ? ` · ${formatTimeAgo(latestVitals.glucose.measuredAt)}` : ''}. Limite
+                      configurado: até {vitalRanges.glucoseMax} mg/dL.
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={categoryInk.alert} />
+                </View>
+              </Card>
+            )}
+            <Text style={[styles.vitalAlertNote, { color: colors.textMuted }]}>
+              Alerta baseado apenas na faixa pessoal que você definiu em Ajustes. Não é diagnóstico nem orientação
+              médica.
+            </Text>
+          </Reveal>
+        )}
+
         {/* Grid masonry: duas colunas com alturas variadas */}
         <View style={styles.masonry}>
           {/* Coluna esquerda */}
@@ -926,29 +981,49 @@ export default function Dashboard() {
 
             <MetricCard
               title="Pressão"
-              icon="pulse"
-              tone="pressure"
+              icon={pHigh ? 'warning' : 'pulse'}
+              tone={pHigh ? 'alert' : 'pressure'}
               value={pressureValue}
               unit={pressureMatch ? pressureUnit : undefined}
               pill={vitalStatusLabel(pStatus)}
               pillColor={vitalStatusColors(pStatus).color}
               pillBackground={vitalStatusColors(pStatus).background}
-              subtitle={latestVitals?.pressure ? formatTimeAgo(latestVitals.pressure.measuredAt) : 'toque para medir'}
+              subtitle={
+                latestVitals?.pressure
+                  ? `${formatTimeAgo(latestVitals.pressure.measuredAt)}${pHigh ? ' · acima da sua faixa' : ''}`
+                  : 'toque para medir'
+              }
               onPress={() => router.push('/vitals')}
-            />
+            >
+              {!rangesActive && latestVitals?.pressure ? (
+                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
+                  Ative sua faixa em Ajustes para ver alertas de pressão alta.
+                </Text>
+              ) : null}
+            </MetricCard>
 
             <MetricCard
               title="Glicemia"
-              icon="water"
-              tone="glucose"
+              icon={gHigh ? 'warning' : 'water'}
+              tone={gHigh ? 'alert' : 'glucose'}
               value={glucoseValue}
               unit={glucoseMatch ? glucoseUnit : undefined}
               pill={vitalStatusLabel(gStatus)}
               pillColor={vitalStatusColors(gStatus).color}
               pillBackground={vitalStatusColors(gStatus).background}
-              subtitle={latestVitals?.glucose ? formatTimeAgo(latestVitals.glucose.measuredAt) : 'toque para medir'}
+              subtitle={
+                latestVitals?.glucose
+                  ? `${formatTimeAgo(latestVitals.glucose.measuredAt)}${gHigh ? ' · acima da sua faixa' : ''}`
+                  : 'toque para medir'
+              }
               onPress={() => router.push('/vitals')}
-            />
+            >
+              {!rangesActive && latestVitals?.glucose ? (
+                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
+                  Ative sua faixa em Ajustes para ver alertas de glicemia alta.
+                </Text>
+              ) : null}
+            </MetricCard>
 
             {spent > 0 && (
               <MetricCard
@@ -1217,6 +1292,12 @@ const styles = themed({
   emptyTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
   emptyDesc: { fontSize: 13, color: '#737373', textAlign: 'center', maxWidth: 280 },
 
+  vitalAlertsWrap: { gap: 8 },
+  vitalAlertRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  vitalAlertTitle: { fontSize: 14.5, fontWeight: '700' },
+  vitalAlertText: { fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  vitalAlertNote: { fontSize: 11.5, lineHeight: 16, paddingHorizontal: 4 },
+  rangeInactiveHint: { fontSize: 11.5, lineHeight: 16 },
   masonry: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   col: { flex: 1, gap: 12 },
   goalWrap: { gap: 4 },

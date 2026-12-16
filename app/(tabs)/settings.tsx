@@ -10,7 +10,8 @@ import { useUserMedications, useMedications, useCreateUserMedication, useUpdateU
 import { PHASE_DOSE_NOTICE, TREATMENT_PHASES, normalizePhase, phaseLabel, type TreatmentPhase } from '@/utils/treatmentPhase';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos, treatmentPhaseHistory } from '@/db/schema';
+import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos, treatmentPhaseHistory, vitalMedications } from '@/db/schema';
+import { normalizeMedKind, parseMedTimes, vitalMedicationKindInfo } from '@/utils/vitalMedications';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
@@ -18,6 +19,7 @@ import {
   cancelInjectionReminder,
   describeReminderState,
   notificationsSupported,
+  syncVitalMedicationReminders,
 } from '@/services/notifications';
 import { themed, useTheme } from '@/theme';
 import { hashPin, isValidPin } from '@/utils/pin';
@@ -657,11 +659,13 @@ export default function SettingsScreen() {
         // justamente o histórico que o usuário quer preservar.
         const photoRows = includePhotos ? db.select().from(progressPhotos).all() : [];
         const phaseRows = db.select().from(treatmentPhaseHistory).all();
+        const vitalMedRows = db.select().from(vitalMedications).all();
         content = JSON.stringify(
           {
             ...base,
             photos: photoRows,
             phaseHistory: phaseRows,
+            vitalMedications: vitalMedRows,
             medications: allMeds,
             treatments: userMeds,
             weights: weightEntries,
@@ -769,8 +773,9 @@ export default function SettingsScreen() {
     const importedBodyMeasurements = Array.isArray(data?.bodyMeasurements) ? data.bodyMeasurements : [];
     const importedPhotos = Array.isArray(data?.photos) ? data.photos : [];
     const importedPhases = Array.isArray(data?.phaseHistory) ? data.phaseHistory : [];
+    const importedVitalMeds = Array.isArray(data?.vitalMedications) ? data.vitalMedications : [];
 
-    if (!meds.length && !treatments.length && !weights.length) {
+    if (!meds.length && !treatments.length && !weights.length && !importedVitalMeds.length) {
       AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
       return;
     }
@@ -974,6 +979,38 @@ export default function SettingsScreen() {
         }).onConflictDoNothing().run();
         created++;
       }
+      const existingVitalMedIds = new Set(db.select().from(vitalMedications).all().map((row) => row.id));
+      for (const vm of importedVitalMeds) {
+        if (!vm?.id || !vm?.name) continue;
+        if (existingVitalMedIds.has(String(vm.id))) { skipped++; continue; }
+        const times = parseMedTimes(vm.times);
+        if (times.length === 0) continue;
+        db.insert(vitalMedications).values({
+          id: String(vm.id),
+          name: String(vm.name),
+          dose: vm.dose ?? null,
+          kind: normalizeMedKind(vm.kind),
+          times: JSON.stringify(times),
+          enabled: vm.enabled !== false,
+          notes: vm.notes ?? null,
+          createdAt: Number(vm.createdAt ?? Date.now()),
+          updatedAt: Number(vm.updatedAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
+      if (importedVitalMeds.length > 0) {
+        queryClient.invalidateQueries({ queryKey: ['vitalMedications'] });
+        await syncVitalMedicationReminders(
+          db.select().from(vitalMedications).all().map((row) => ({
+            id: row.id,
+            name: row.name,
+            dose: row.dose,
+            kindLabel: vitalMedicationKindInfo(row.kind).label,
+            times: parseMedTimes(row.times),
+            enabled: row.enabled !== false,
+          }))
+        );
+      }
       setImportVisible(false);
       setImportText('');
       setImportPassword('');
@@ -1015,6 +1052,7 @@ export default function SettingsScreen() {
           weights: weightEntries,
           injections: allInjections,
           sideEffects: allSideEffects,
+          vitalMedications: db.select().from(vitalMedications).all(),
         },
         null,
         2
@@ -1030,6 +1068,8 @@ export default function SettingsScreen() {
     }
     try {
       await resetApp.mutateAsync();
+      await syncVitalMedicationReminders([]);
+      await cancelInjectionReminder();
       setResetVisible(false);
       AppAlert.alert('Concluído', 'Backup baixado e dados apagados.');
     } catch {

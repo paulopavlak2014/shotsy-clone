@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon, ToneIcon } from '@/components/ui';
+import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon, ToneIcon, HistoryFooter, useProgressiveList } from '@/components/ui';
 import { formatCurrency, formatDateOnly } from '@/utils/format';
 import {
   costPerAppliedDose,
@@ -42,6 +42,7 @@ export default function InventoryScreen() {
   const isOffPhase = normalizePhase(activeMed?.phase) === 'off';
   const activeItems = items.filter((item) => item.archivedAt == null);
   const archivedItems = items.filter((item) => item.archivedAt != null);
+  const archivedPage = useProgressiveList(archivedItems, { pageSize: 6 });
   const saveItem = useSaveInventoryItem();
   const deleteItem = useDeleteInventoryItem();
 
@@ -389,7 +390,7 @@ export default function InventoryScreen() {
             <Text style={styles.sectionCount}>{archivedItems.length}</Text>
           </View>
           <Card padding={0} tone="calendar">
-            {archivedItems.map((item, index) => (
+            {archivedPage.visibleItems.map((item, index) => (
               <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.historyDoseCompact}>
@@ -405,6 +406,13 @@ export default function InventoryScreen() {
               </View>
             ))}
           </Card>
+          <HistoryFooter
+            shown={archivedPage.shownCount}
+            total={archivedPage.total}
+            onShowMore={archivedPage.showMore}
+            onCollapse={archivedPage.collapse}
+            pageSize={6}
+          />
         </View>
       )}
 

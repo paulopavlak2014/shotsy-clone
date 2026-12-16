@@ -337,6 +337,7 @@ export function resetDatabase(): Promise<void> {
   sqliteDb.exec('BEGIN');
   try {
     for (const table of [
+      'vital_medications',
       'reminders',
       'side_effects',
       'injections',

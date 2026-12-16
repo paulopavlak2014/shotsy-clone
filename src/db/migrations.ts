@@ -302,4 +302,17 @@ export const migrations: string[] = [
    SELECT 'phase_init_' || id, id, COALESCE(phase, 'titration'), COALESCE(phase_started_at, start_date), 'Migração automática', created_at
    FROM user_medications
    WHERE NOT EXISTS (SELECT 1 FROM treatment_phase_history h WHERE h.user_medication_id = user_medications.id);`,
+  // Migration 012: remédios de uso diário (pressão/glicemia) com horários e lembretes locais.
+  `CREATE TABLE IF NOT EXISTS vital_medications (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    dose TEXT,
+    kind TEXT NOT NULL DEFAULT 'pressure',
+    times TEXT NOT NULL,
+    enabled INTEGER DEFAULT 1,
+    notes TEXT,
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_vital_medications_enabled ON vital_medications(enabled);`,
 ];

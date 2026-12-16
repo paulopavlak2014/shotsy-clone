@@ -23,7 +23,13 @@ usuário, não em um servidor.
 - **Diário**: registro por dia (apetite, ruído alimentar, energia, humor, água, proteína e
   observações) com histórico em calendário.
 - **Pressão e glicemia** (opcional): pressão arterial e glicemia quando quiser medir, com
-  mg/dL ou mmol/L, histórico e última medida no Início.
+  mg/dL ou mmol/L, histórico e última medida no Início. Permite cadastrar **remédios de uso
+  diário** (pressão, glicemia ou outros) com um ou mais horários; no celular o app agenda
+  **lembretes locais diários** (como o da injeção) e no Início destaca pressão/glicemia
+  acima da faixa pessoal configurada em Ajustes (sem diagnóstico).
+- **Históricos profissionais**: listas longas (vitais, peso, medidas, composição, fotos,
+  injeções, efeitos resolvidos e lotes arquivados) são agrupadas por mês, com filtros,
+  contagem e paginação progressiva ("Mostrar mais"/"Recolher") em vez de uma lista infinita.
 - **Insights**: correlações descritivas entre dose, efeitos, peso e diário, com a base de
   cálculo e sem linguagem de causa.
 - **Estoque e custo**: doses restantes, validade, preço, desconto automático na aplicação,
