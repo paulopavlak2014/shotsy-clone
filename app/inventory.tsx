@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon } from '@/components/ui';
+import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon, ToneIcon } from '@/components/ui';
 import { formatCurrency, formatDateOnly } from '@/utils/format';
 import {
   costPerAppliedDose,
@@ -16,6 +16,7 @@ import {
 import { useActiveMedication, useDeleteInventoryItem, useInjections, useInventory, useSaveInventoryItem, useSetInventoryArchived, useSettings } from '@/hooks';
 import { normalizePhase } from '@/utils/treatmentPhase';
 import { themed, useTheme } from '@/theme';
+import { categoryInk, type CategoryTone } from '@/theme/tokens';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,7 +32,8 @@ const emptyForm = {
 };
 
 export default function InventoryScreen() {
-  useTheme();
+  const { colors, isDark } = useTheme();
+  const softTrack = isDark ? colors.cardPressed : '#ffffff';
   const { data: activeMed } = useActiveMedication();
   const { data: items = [] } = useInventory(activeMed?.id);
   const { data: injections = [] } = useInjections(activeMed?.id);
@@ -189,52 +191,52 @@ export default function InventoryScreen() {
       />
 
       <View style={styles.grid}>
-        <Card style={styles.statCard}>
-          <View style={[styles.statIcon, { backgroundColor: '#dcfce7' }]}>
-            <AppIcon name="cube" size={18} color="#0284c7" />
+        <Card style={styles.statCard} tone="stock">
+          <View style={[styles.statIcon, { width: 38, height: 38, backgroundColor: categoryInk.stock }]}>
+            <AppIcon name="cube" size={19} color="#ffffff" />
           </View>
-          <Text style={styles.statValue}>{doses}</Text>
-          <Text style={styles.statLabel}>Doses restantes</Text>
-          {coverageDate ? <Text style={styles.statHint}>dura até ~{coverageDate}</Text> : null}
+          <Text style={[styles.statValue, { color: colors.text }]}>{doses}</Text>
+          <Text style={[styles.statLabel, { color: categoryInk.stock }]}>Doses restantes</Text>
+          {coverageDate ? <Text style={[styles.statHint, { color: colors.textBody }]}>dura até ~{coverageDate}</Text> : null}
         </Card>
-        <Card style={styles.statCard}>
-          <View style={[styles.statIcon, { backgroundColor: '#dbeafe' }]}>
-            <AppIcon name="card" size={18} color="#3b82f6" />
+        <Card style={styles.statCard} tone="money">
+          <View style={[styles.statIcon, { width: 38, height: 38, backgroundColor: categoryInk.money }]}>
+            <AppIcon name="card" size={19} color="#ffffff" />
           </View>
-          <Text style={styles.statValue}>{formatCurrency(monthSpent)}</Text>
-          <Text style={styles.statLabel}>Gasto no mês</Text>
-          <Text style={styles.statHint}>total: {formatCurrency(spent)}</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>{formatCurrency(monthSpent)}</Text>
+          <Text style={[styles.statLabel, { color: categoryInk.money }]}>Gasto no mês</Text>
+          <Text style={[styles.statHint, { color: colors.textBody }]}>total: {formatCurrency(spent)}</Text>
         </Card>
-        <Card style={styles.statCard}>
-          <View style={[styles.statIcon, { backgroundColor: '#ede9fe' }]}>
-            <AppIcon name="wallet" size={18} color="#8b5cf6" />
+        <Card style={styles.statCard} tone="pressure">
+          <View style={[styles.statIcon, { width: 38, height: 38, backgroundColor: categoryInk.pressure }]}>
+            <AppIcon name="wallet" size={19} color="#ffffff" />
           </View>
-          <Text style={styles.statValue}>{appliedCost != null ? formatCurrency(appliedCost) : '—'}</Text>
-          <Text style={styles.statLabel}>Custo por dose aplicada</Text>
-          <Text style={styles.statHint}>{appliedCount} aplicada(s)</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>{appliedCost != null ? formatCurrency(appliedCost) : '—'}</Text>
+          <Text style={[styles.statLabel, { color: categoryInk.pressure }]}>Custo por dose aplicada</Text>
+          <Text style={[styles.statHint, { color: colors.textBody }]}>{appliedCount} aplicada(s)</Text>
         </Card>
-        <Card style={styles.statCard}>
-          <View style={[styles.statIcon, { backgroundColor: '#fef3c7' }]}>
-            <AppIcon name="pricetag" size={18} color="#d97706" />
+        <Card style={styles.statCard} tone="glucose">
+          <View style={[styles.statIcon, { width: 38, height: 38, backgroundColor: categoryInk.glucose }]}>
+            <AppIcon name="pricetag" size={19} color="#ffffff" />
           </View>
-          <Text style={styles.statValue}>{averageCost != null ? formatCurrency(averageCost) : '—'}</Text>
-          <Text style={styles.statLabel}>Custo médio/dose do lote</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>{averageCost != null ? formatCurrency(averageCost) : '—'}</Text>
+          <Text style={[styles.statLabel, { color: categoryInk.glucose }]}>Custo médio/dose do lote</Text>
         </Card>
       </View>
 
       {warnings.length > 0 && (
-        <Card style={styles.warningCard}>
+        <Card style={styles.warningCard} tone="effect">
           <View style={styles.warningHeader}>
-            <AppIcon name="alert-circle" size={18} color="#f97316" />
-            <Text style={styles.warningTitle}>Avisos de reposição</Text>
+            <ToneIcon name="alert-circle" tone="effect" size={16} boxSize={30} />
+            <Text style={[styles.warningTitle, { color: categoryInk.effect }]}>Avisos de reposição</Text>
           </View>
           {warnings.map((warning, index) => (
             <View key={`${warning.itemId}-${warning.kind}-${index}`} style={styles.warningRow}>
               <Text style={styles.warningTag}>{warningLabel(warning)}</Text>
-              <Text style={styles.warningText}>{warning.message}</Text>
+              <Text style={[styles.warningText, { color: colors.textBody }]}>{warning.message}</Text>
             </View>
           ))}
-          <Text style={styles.warningHint}>
+          <Text style={[styles.warningHint, { color: colors.textBody }]}>
             Cada aplicação registrada desconta 1 dose do lote com validade mais próxima.
           </Text>
         </Card>
@@ -242,13 +244,16 @@ export default function InventoryScreen() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Itens</Text>
+          <View style={styles.sectionTitleRow}>
+            <ToneIcon name="cube" tone="stock" />
+            <Text style={styles.sectionTitle}>Itens</Text>
+          </View>
           <Text style={styles.sectionCount}>{items.length}</Text>
         </View>
         {items.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <View style={styles.emptyIconBox}>
-              <AppIcon name="cube" size={26} color="#0284c7" />
+          <Card style={styles.emptyCard} tone="stock">
+            <View style={[styles.emptyIconBox, { backgroundColor: categoryInk.stock }]}>
+              <AppIcon name="cube" size={26} color="#ffffff" />
             </View>
             <Text style={styles.emptyText}>Nenhum item de estoque</Text>
             <Text style={styles.emptyDesc}>
@@ -272,12 +277,17 @@ export default function InventoryScreen() {
               const total = item.dosesTotal ?? Math.max(item.dosesRemaining, 1);
               const ratio = total > 0 ? Math.min(1, item.dosesRemaining / total) : 0;
               const accent = expired ? '#ef4444' : isLow ? '#f97316' : '#16a34a';
+              const itemTone: CategoryTone = expired ? 'alert' : isLow ? 'glucose' : 'stock';
 
               return (
-                <Card key={item.id} style={[styles.itemCard, { borderLeftWidth: 3, borderLeftColor: accent }]}>
+                <Card
+                  key={item.id}
+                  tone={itemTone}
+                  style={[styles.itemCard, { borderLeftWidth: 4, borderLeftColor: accent }]}
+                >
                   <View style={styles.itemHeader}>
                     <View style={styles.itemTitleWrap}>
-                      <Text style={styles.itemTitle}>
+                      <Text style={[styles.itemTitle, { color: colors.text }]}>
                         {item.dosesRemaining}
                         {item.dosesTotal != null ? ` de ${item.dosesTotal}` : ''}{' '}
                         {item.dosesRemaining === 1 ? 'dose' : 'doses'}
@@ -327,10 +337,10 @@ export default function InventoryScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.progressTrack}>
+                  <View style={[styles.progressTrack, { backgroundColor: softTrack }]}>
                     <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%`, backgroundColor: accent }]} />
                   </View>
-                  <Text style={styles.progressLabel}>
+                  <Text style={[styles.progressLabel, { color: colors.textBody }]}>
                     {item.dosesTotal != null
                       ? `${Math.round(ratio * 100)}% do lote disponível`
                       : `${item.dosesRemaining} dose(s) em estoque`}
@@ -372,10 +382,13 @@ export default function InventoryScreen() {
       {archivedItems.length > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Lotes arquivados</Text>
+            <View style={styles.sectionTitleRow}>
+              <ToneIcon name="archive" tone="calendar" />
+              <Text style={styles.sectionTitle}>Lotes arquivados</Text>
+            </View>
             <Text style={styles.sectionCount}>{archivedItems.length}</Text>
           </View>
-          <Card padding={0}>
+          <Card padding={0} tone="calendar">
             {archivedItems.map((item, index) => (
               <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
                 <View style={{ flex: 1 }}>
@@ -476,6 +489,7 @@ const styles = themed({
   scroll: { flex: 1, backgroundColor: '#f2f5f9' },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   statCard: { flexBasis: '30%', flexGrow: 1, minWidth: 140, padding: 14, gap: 4 },
   statIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   statValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },

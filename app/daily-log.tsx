@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { AppAlert, BarChart, Button, Card, Input, ProgressBar, ScreenHeader } from '@/components/ui';
+import { AppAlert, BarChart, Button, Card, Input, ProgressBar, ScreenHeader, ToneIcon, toneFromCategoryColor } from '@/components/ui';
 import { useActiveMedication, useDailyLog, useDailyLogs, useDeleteDailyLog, useFoodEntries, useInjections, useSaveDailyLog, useSettings, useUpdateSetting } from '@/hooks';
 import { sumFoodEntries } from '@/utils/food';
 import {
@@ -20,6 +20,7 @@ import {
   type DailyScaleField,
 } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
+import { categoryInk } from '@/theme/tokens';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
@@ -429,9 +430,10 @@ export default function DailyLogScreen() {
   const hasChartData =
     weeklyMode === 'week' ? weekSeries.some((point) => point.value != null) : afterSeries.some((point) => point.count > 0);
   const weeklyMeta = WEEKLY_FIELDS.find((item) => item.key === weeklyField) ?? WEEKLY_FIELDS[0];
+  const weeklyTone = toneFromCategoryColor(weeklyMeta.color) ?? 'diary';
 
   const calendar = (
-    <Card style={styles.calendarCard}>
+    <Card style={styles.calendarCard} tone="calendar">
       <View style={styles.calendarHeader}>
         <TouchableOpacity
           onPress={() => changeMonth(-1)}
@@ -514,7 +516,7 @@ export default function DailyLogScreen() {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       <ScreenHeader title="Diário" subtitle="Registro rápido do dia — só no seu dispositivo" />
 
-      <Card style={styles.dateCard}>
+      <Card style={styles.dateCard} tone="dose">
         <TouchableOpacity
           onPress={() => moveSelected(-1)}
           style={styles.arrow}
@@ -545,10 +547,13 @@ export default function DailyLogScreen() {
       </Card>
 
       <View style={[styles.columns, wide && styles.columnsWide]}>
-        <Card style={[styles.formCard, wide && styles.formCardWide]}>
+        <Card style={[styles.formCard, wide && styles.formCardWide]} tone="goal">
           <View style={styles.formHeader}>
-            <View>
-              <Text style={styles.formTitle}>Como você está</Text>
+            <View style={{ flex: 1 }}>
+              <View style={styles.titleRow}>
+                <ToneIcon name="happy" tone="goal" />
+                <Text style={[styles.formTitle, { color: categoryInk.goal }]}>Como você está</Text>
+              </View>
               <Text style={styles.formSubtitle}>1 = pouco · 5 = muito</Text>
             </View>
             {log ? <Text style={styles.savedBadge}>Registrado</Text> : null}
@@ -628,7 +633,10 @@ export default function DailyLogScreen() {
           <View style={styles.goalRow}>
             <View style={styles.goalBox}>
               <View style={styles.goalTop}>
-                <Text style={styles.goalLabel}>Água</Text>
+                <View style={styles.titleRow}>
+                  <ToneIcon name="water" tone="diary" size={14} boxSize={26} />
+                  <Text style={styles.goalLabel}>Água</Text>
+                </View>
                 <Text style={styles.goalValue}>
                   {waterValue}/{waterGoal} ml
                 </Text>
@@ -645,7 +653,10 @@ export default function DailyLogScreen() {
             </View>
             <View style={styles.goalBox}>
               <View style={styles.goalTop}>
-                <Text style={styles.goalLabel}>Proteína</Text>
+                <View style={styles.titleRow}>
+                  <ToneIcon name="nutrition" tone="stock" size={14} boxSize={26} />
+                  <Text style={styles.goalLabel}>Proteína</Text>
+                </View>
                 <Text style={styles.goalValue}>
                   {proteinValue} g{proteinGoal > 0 ? ` / ${proteinGoal} g` : ''}
                 </Text>
@@ -688,8 +699,11 @@ export default function DailyLogScreen() {
 
         <View style={[styles.side, wide && styles.sideWide]}>{calendar}</View>
       </View>
-      <Card style={styles.weeklyCard}>
-        <Text style={styles.weeklyTitle}>Resumo descritivo</Text>
+      <Card style={styles.weeklyCard} tone={weeklyTone}>
+        <View style={styles.titleRow}>
+          <ToneIcon name="bar-chart" tone={weeklyTone} />
+          <Text style={[styles.weeklyTitle, { color: categoryInk[weeklyTone] }]}>Resumo descritivo</Text>
+        </View>
         <View style={styles.weeklyChips}>
           {WEEKLY_FIELDS.map((item) => {
             const active = weeklyField === item.key;
@@ -776,6 +790,7 @@ const styles = themed({
   todayChipText: { fontSize: 12, fontWeight: '700', color: '#166534' },
   columns: { gap: 16 },
   columnsWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   formCard: { padding: 16, gap: 14 },
   formCardWide: { flex: 1.25 },
   side: { gap: 12 },
@@ -820,7 +835,7 @@ const styles = themed({
   draftBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e0f2fe', borderRadius: 14, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
   draftBannerText: { flex: 1, fontSize: 12.5, color: '#075985', fontWeight: '600' },
   goalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  goalBox: { flexBasis: '46%', flexGrow: 1, minWidth: 160, gap: 8, backgroundColor: '#f5f5f5', borderRadius: 16, padding: 12 },
+  goalBox: { flexBasis: '46%', flexGrow: 1, minWidth: 160, gap: 8, backgroundColor: '#ffffff', borderRadius: 16, padding: 12 },
   goalTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
   goalLabel: { fontSize: 13, fontWeight: '700', color: '#171717' },
   goalValue: { fontSize: 12, color: '#737373', fontWeight: '600' },

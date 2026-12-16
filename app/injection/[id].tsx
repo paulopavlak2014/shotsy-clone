@@ -236,7 +236,7 @@ export default function InjectionDetailScreen() {
       </View>
 
       {/* Info Principal */}
-      <Card style={styles.infoCard}>
+      <Card style={styles.infoCard} tone="dose">
         <View style={styles.infoRow}>
           <View style={styles.infoItem}>
             <Text style={styles.infoLabel}>Dose Programada</Text>
@@ -289,7 +289,7 @@ export default function InjectionDetailScreen() {
       {injection.status === 'pending' && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Dose programada</Text>
-          <Card style={styles.doseCard}>
+          <Card style={styles.doseCard} tone="dose">
             <Input
               label="Dose desta aplicação"
               value={formData.dose}
@@ -364,7 +364,7 @@ export default function InjectionDetailScreen() {
         </View>
 
         {sideEffects.length === 0 ? (
-          <Card style={styles.emptyCard}>
+          <Card style={styles.emptyCard} tone="calendar">
             <Text style={styles.emptyText}>Nenhum efeito colateral registrado</Text>
             {injection.status === 'administered' && (
               <Button variant="outline" size="small" onPress={() => setShowSEModal(true)} style={{ marginTop: 8 }}>
@@ -382,7 +382,7 @@ export default function InjectionDetailScreen() {
               }[se.severity];
               
               return (
-                <Card key={se.id} style={styles.seCard}>
+                <Card key={se.id} style={styles.seCard} tone="effect">
                   <View style={styles.seHeader}>
                     <View style={styles.seInfo}>
                       <Text style={styles.seName}>{se.name}</Text>

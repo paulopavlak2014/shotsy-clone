@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, ToneIcon } from '@/components/ui';
 import { formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
 import { dateKey, monthLabel, monthMatrix } from '@/utils/dailyLog';
@@ -12,6 +12,7 @@ import { isAppliedLate, normalizeToleranceDays } from '@/utils/adherence';
 import { inventoryWarnings } from '@/utils/inventory';
 import { useActiveMedication, useInjections, useUpcomingInjections, useInjectionStats, useAdministerInjection, useGenerateInjectionSchedule, useInventory, useUpdateInjection, useDeleteInjection, useSettings } from '@/hooks';
 import { themed, useTheme } from '@/theme';
+import { categoryInk } from '@/theme/tokens';
 
 const INJECTION_SITES = [
   { id: 'abdomen_left', label: 'Abdômen Esquerdo' },
@@ -40,7 +41,7 @@ function dayTitle(key: string): string {
 }
 
 export default function InjectionsScreen() {
-  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+  const { colors } = useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
@@ -279,25 +280,34 @@ export default function InjectionsScreen() {
 
       {/* Resumo rápido */}
       <View style={styles.summaryRow}>
-        <Card style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{upcoming.length}</Text>
-          <Text style={styles.summaryLabel}>Próximas</Text>
+        <Card style={styles.summaryCard} tone="dose">
+          <View style={styles.summaryTop}>
+            <ToneIcon name="calendar" tone="dose" size={13} boxSize={24} />
+            <Text style={[styles.summaryValue, { color: categoryInk.dose }]}>{upcoming.length}</Text>
+          </View>
+          <Text style={[styles.summaryLabel, { color: colors.textBody }]}>Próximas</Text>
         </Card>
-        <Card style={styles.summaryCard}>
-          <Text style={styles.summaryValue}>{stats?.administered ?? 0}</Text>
-          <Text style={styles.summaryLabel}>Realizadas</Text>
+        <Card style={styles.summaryCard} tone="stock">
+          <View style={styles.summaryTop}>
+            <ToneIcon name="checkmark-circle" tone="stock" size={13} boxSize={24} />
+            <Text style={[styles.summaryValue, { color: categoryInk.stock }]}>{stats?.administered ?? 0}</Text>
+          </View>
+          <Text style={[styles.summaryLabel, { color: colors.textBody }]}>Realizadas</Text>
         </Card>
-        <Card style={styles.summaryCard}>
-          <Text style={[styles.summaryValue, { color: '#0284c7' }]}>
-            {stats ? `${stats.adherence}%` : '—'}
-          </Text>
-          <Text style={styles.summaryLabel}>Aderência</Text>
+        <Card style={styles.summaryCard} tone="goal">
+          <View style={styles.summaryTop}>
+            <ToneIcon name="pie-chart" tone="goal" size={13} boxSize={24} />
+            <Text style={[styles.summaryValue, { color: categoryInk.goal }]}>
+              {stats ? `${stats.adherence}%` : '—'}
+            </Text>
+          </View>
+          <Text style={[styles.summaryLabel, { color: colors.textBody }]}>Aderência</Text>
         </Card>
       </View>
 
       {/* Aviso de estoque */}
       {activeMed?.phase !== 'off' && inventoryWarnings(inventory).length > 0 && (
-        <Card style={styles.stockWarning}>
+        <Card style={styles.stockWarning} tone="effect">
           <Text style={styles.stockWarningTitle}>Estoque</Text>
           {inventoryWarnings(inventory).map((warning, index) => (
             <Text key={`${warning.itemId}-${warning.kind}-${index}`} style={styles.stockWarningText}>
@@ -313,7 +323,10 @@ export default function InjectionsScreen() {
       {/* Próximas Injeções — Calendário */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Próximas ({pendingInjections.length})</Text>
+          <View style={styles.rowTitle}>
+            <ToneIcon name="calendar" tone="calendar" />
+            <Text style={styles.sectionTitle}>Próximas ({pendingInjections.length})</Text>
+          </View>
           <TouchableOpacity onPress={() => router.push('/dose-planner')} accessibilityRole="button">
             <Text style={styles.linkText}>Planejar</Text>
           </TouchableOpacity>
@@ -342,7 +355,7 @@ export default function InjectionsScreen() {
         </View>
 
         {pendingInjections.length === 0 ? (
-          <Card style={styles.emptyCard}>
+          <Card style={styles.emptyCard} tone="calendar">
             <AppIcon name="calendar" size={28} color="#a1a1aa" />
             <Text style={styles.emptyText}>Nenhuma injeção agendada</Text>
             <Text style={styles.emptyDesc}>{'Use "Agendar" ou a aba Planejar.'}</Text>
@@ -354,7 +367,7 @@ export default function InjectionsScreen() {
           <>
             {viewMode === 'calendar' ? (
               <>
-              <Card style={styles.calendarCard}>
+              <Card style={styles.calendarCard} tone="calendar">
               <View style={styles.calendarHeader}>
                 <TouchableOpacity
                   onPress={() => changeMonth(-1)}
@@ -419,7 +432,7 @@ export default function InjectionsScreen() {
               ))}
             </Card>
 
-            <Card style={styles.dayCard}>
+            <Card style={styles.dayCard} tone="dose">
               <View style={styles.cardHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle}>{dayTitle(selectedDay)}</Text>
@@ -508,7 +521,7 @@ export default function InjectionsScreen() {
               </Card>
               </>
             ) : (
-              <Card padding={0}>
+              <Card padding={0} tone="dose">
                 {pendingInjections.map((inj, index) => {
                   const at = new Date(inj.scheduledAt);
                   const isOverdue = inj.scheduledAt < Date.now();
@@ -583,15 +596,18 @@ export default function InjectionsScreen() {
       {/* Histórico */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Histórico ({pastInjections.length})</Text>
+          <View style={styles.rowTitle}>
+            <ToneIcon name="time" tone="dose" />
+            <Text style={styles.sectionTitle}>Histórico ({pastInjections.length})</Text>
+          </View>
         </View>
         {pastInjections.length === 0 ? (
-          <Card style={styles.emptyCard}>
+          <Card style={styles.emptyCard} tone="calendar">
             <Text style={styles.emptyText}>Nenhuma injeção realizada ainda</Text>
           </Card>
         ) : (
           <>
-            <Card padding={0}>
+            <Card padding={0} tone="calendar">
               {pastInjections.slice(0, showAllHistory ? 50 : 8).map((item, index) => {
                 const at = item.administeredAt || item.scheduledAt;
                 const late = item.status === 'administered' && isAppliedLate(item, toleranceDays);
@@ -853,6 +869,8 @@ const styles = themed({
   pageSubtitle: { fontSize: 14, color: '#71717a', marginTop: 2 },
   section: { gap: 12 },
   summaryRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
+  summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   summaryCard: { flex: 1, minWidth: 100, paddingVertical: 10, alignItems: 'center', gap: 1 },
   summaryValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },
   summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },

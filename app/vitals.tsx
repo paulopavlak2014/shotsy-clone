@@ -25,6 +25,7 @@ import {
   ScreenHeader,
   TimeField,
   VitalsChart,
+  ToneIcon,
 } from '@/components/ui';
 import { formatDate, formatTimeAgo, generateId } from '@/utils/format';
 import {
@@ -48,6 +49,7 @@ import {
   useVitalSigns,
 } from '@/hooks';
 import { themed, useTheme } from '@/theme';
+import { categoryInk } from '@/theme/tokens';
 
 type Kind = 'pressure' | 'glucose';
 type Period = 7 | 30 | 90;
@@ -94,7 +96,7 @@ function withTime(dateMs: number, time: string): number {
 }
 
 export default function VitalsScreen() {
-  useTheme();
+  const { colors } = useTheme();
   const { data: entries = [] } = useVitalSigns();
   const { data: latest } = useLatestVitalSigns();
   const createVital = useCreateVitalSign();
@@ -349,34 +351,38 @@ export default function VitalsScreen() {
         />
 
         <View style={styles.grid}>
-          <Card style={styles.summaryCard} onPress={() => openForm('pressure')}>
+          <Card style={styles.summaryCard} onPress={() => openForm('pressure')} tone="pressure">
             <View style={styles.summaryHeader}>
-              <AppIcon name="pulse" size={18} color="#3b82f6" />
-              <Text style={styles.summaryLabel}>Última pressão</Text>
+              <View style={[styles.summaryIconBox, { backgroundColor: categoryInk.pressure }]}>
+                <AppIcon name="pulse" size={18} color="#ffffff" />
+              </View>
+              <Text style={[styles.summaryLabel, { color: categoryInk.pressure }]}>Última pressão</Text>
             </View>
-            <Text style={styles.summaryValue}>{pressureText ?? '—'}</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{pressureText ?? '—'}</Text>
             {statusMeta(latestPressureStatus) && (
               <Badge variant={statusMeta(latestPressureStatus)!.variant} size="small">
                 {statusMeta(latestPressureStatus)!.label}
               </Badge>
             )}
-            <Text style={styles.summaryHint}>
+            <Text style={[styles.summaryHint, { color: colors.textBody }]}>
               {latest?.pressure ? formatTimeAgo(latest.pressure.measuredAt) : 'Toque para registrar'}
             </Text>
           </Card>
 
-          <Card style={styles.summaryCard} onPress={() => openForm('glucose')}>
+          <Card style={styles.summaryCard} onPress={() => openForm('glucose')} tone="glucose">
             <View style={styles.summaryHeader}>
-              <AppIcon name="water" size={18} color="#f97316" />
-              <Text style={styles.summaryLabel}>Última glicemia</Text>
+              <View style={[styles.summaryIconBox, { backgroundColor: categoryInk.glucose }]}>
+                <AppIcon name="water" size={18} color="#ffffff" />
+              </View>
+              <Text style={[styles.summaryLabel, { color: categoryInk.glucose }]}>Última glicemia</Text>
             </View>
-            <Text style={styles.summaryValue}>{glucoseText ?? '—'}</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{glucoseText ?? '—'}</Text>
             {statusMeta(latestGlucoseStatus) && (
               <Badge variant={statusMeta(latestGlucoseStatus)!.variant} size="small">
                 {statusMeta(latestGlucoseStatus)!.label}
               </Badge>
             )}
-            <Text style={styles.summaryHint}>
+            <Text style={[styles.summaryHint, { color: colors.textBody }]}>
               {latest?.glucose ? formatTimeAgo(latest.glucose.measuredAt) : 'Toque para registrar'}
             </Text>
           </Card>
@@ -404,10 +410,13 @@ export default function VitalsScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Tendência ({period} dias)</Text>
             {pressureSeries.length > 0 && (
-              <Card style={styles.chartCard}>
+              <Card style={styles.chartCard} tone="pressure">
                 <View style={styles.chartHeader}>
-                  <Text style={styles.chartTitle}>Pressão arterial (mmHg)</Text>
-                  {pressureAvg && <Text style={styles.chartAvg}>Média: {pressureAvg}</Text>}
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="pulse" tone="pressure" />
+                    <Text style={[styles.chartTitle, { color: categoryInk.pressure }]}>Pressão arterial (mmHg)</Text>
+                  </View>
+                  {pressureAvg && <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {pressureAvg}</Text>}
                 </View>
                 <VitalsChart
                   series={pressureChart}
@@ -415,7 +424,7 @@ export default function VitalsScreen() {
                   unit=""
                   height={170}
                 />
-                <Text style={styles.chartHint}>
+                <Text style={[styles.chartHint, { color: colors.textBody }]}>
                   {rangesEnabled
                     ? `Faixa configurada da sistólica: ${ranges.pressureSystolicMin}–${ranges.pressureSystolicMax} mmHg (pessoal, não é diagnóstico).`
                     : 'Faixas de referência desligadas. Ative em Ajustes se quiser destacar uma faixa pessoal.'}
@@ -423,10 +432,13 @@ export default function VitalsScreen() {
               </Card>
             )}
             {glucoseSeries.length > 0 && (
-              <Card style={styles.chartCard}>
+              <Card style={styles.chartCard} tone="glucose">
                 <View style={styles.chartHeader}>
-                  <Text style={styles.chartTitle}>Glicemia ({preferredUnit})</Text>
-                  {glucoseAvg && <Text style={styles.chartAvg}>Média: {glucoseAvg}</Text>}
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="water" tone="glucose" />
+                    <Text style={[styles.chartTitle, { color: categoryInk.glucose }]}>Glicemia ({preferredUnit})</Text>
+                  </View>
+                  {glucoseAvg && <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {glucoseAvg}</Text>}
                 </View>
                 <VitalsChart
                   series={glucoseChart}
@@ -446,7 +458,7 @@ export default function VitalsScreen() {
                   }
                   height={160}
                 />
-                <Text style={styles.chartHint}>
+                <Text style={[styles.chartHint, { color: colors.textBody }]}>
                   {rangesEnabled
                     ? 'Faixa configurada em Ajustes; não é diagnóstico.'
                     : 'Faixas de referência desligadas. Unidade preferida definida em Ajustes.'}
@@ -456,12 +468,12 @@ export default function VitalsScreen() {
           </View>
         )}
 
-        <Card style={styles.tipCard}>
+        <Card style={styles.tipCard} tone="diary">
           <View style={styles.tipHeader}>
-            <AppIcon name="information-circle" size={18} color="#71717a" />
-            <Text style={styles.tipTitle}>Como usar</Text>
+            <ToneIcon name="information-circle" tone="diary" size={16} boxSize={30} />
+            <Text style={[styles.tipTitle, { color: categoryInk.diary }]}>Como usar</Text>
           </View>
-          <Text style={styles.tipText}>
+          <Text style={[styles.tipText, { color: colors.textBody }]}>
             Estes números são só o seu registro pessoal. O app não interpreta os valores nem
             substitui orientação médica — leve o histórico nas consultas.
           </Text>
@@ -493,23 +505,23 @@ export default function VitalsScreen() {
                   .filter(Boolean)
                   .join(' · ');
                 return (
-                  <Card key={entry.id} style={styles.entryCard}>
+                  <Card key={entry.id} style={styles.entryCard} tone={isPressure ? 'pressure' : 'glucose'}>
                     <View style={styles.entryRow}>
                       <View
                         style={[
                           styles.entryIcon,
-                          { backgroundColor: isPressure ? '#dbeafe' : '#ffedd5' },
+                          { backgroundColor: isPressure ? categoryInk.pressure : categoryInk.glucose },
                         ]}
                       >
                         <AppIcon
                           name={isPressure ? 'pulse' : 'water'}
                           size={18}
-                          color={isPressure ? '#3b82f6' : '#f97316'}
+                          color="#ffffff"
                         />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={styles.entryValue}>{describe(entry)}</Text>
-                        <Text style={styles.entryMeta}>
+                        <Text style={[styles.entryValue, { color: colors.text }]}>{describe(entry)}</Text>
+                        <Text style={[styles.entryMeta, { color: colors.textBody }]}>
                           {isPressure ? 'Pressão' : 'Glicemia'} · {formatDate(entry.measuredAt)}
                           {extra ? ` · ${extra}` : ''}
                         </Text>
@@ -755,8 +767,10 @@ const styles = themed({
   scroll: { flex: 1 },
   content: { padding: 20, paddingBottom: 40, gap: 20 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
   summaryCard: { flexBasis: '47%', flexGrow: 1, minWidth: 160, padding: 16, gap: 6 },
   summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  summaryIconBox: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   summaryLabel: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   summaryValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
   summaryHint: { fontSize: 12, color: '#71717a' },

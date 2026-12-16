@@ -43,6 +43,9 @@ interface Props {
   sites?: BodySite[];
   /** Destaque para locais com reações repetidas. */
   alertIds?: string[];
+  /** Cores opcionais da silhueta para manter contraste sobre cards coloridos. */
+  bodyColor?: string;
+  detailColor?: string;
 }
 
 /**
@@ -60,12 +63,14 @@ export function BodySiteMap({
   onSelect,
   sites = BODY_SITES,
   alertIds = [],
+  bodyColor,
+  detailColor,
 }: Props) {
   const { colors, isDark } = useTheme();
   const width = Math.round(height * 0.56);
 
-  const body = isDark ? '#2a3441' : '#dfe6ef';
-  const detail = isDark ? '#415064' : '#c2ccda';
+  const body = bodyColor ?? (isDark ? '#2a3441' : '#dfe6ef');
+  const detail = detailColor ?? (isDark ? '#415064' : '#c2ccda');
 
   return (
     <View style={{ alignSelf: 'center' }}>

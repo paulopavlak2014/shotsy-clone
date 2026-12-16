@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Badge, ScreenHeader, BodySiteMap, BODY_SITES, BODY_SITES_BACK, AppIcon } from '@/components/ui';
+import { Card, Button, Badge, ScreenHeader, BodySiteMap, BODY_SITES, BODY_SITES_BACK, AppIcon, ToneIcon } from '@/components/ui';
 import { formatDate, formatDateOnly, formatTimeAgo, parseJson } from '@/utils/format';
 import {
   ALL_FRONT_SITE_IDS,
@@ -18,7 +18,8 @@ import {
   toggleInCycle,
 } from '@/utils/rotation';
 import { useActiveMedication, useInjections, useSettings, useSideEffects, useUpdateSetting } from '@/hooks';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
+import { categoryInk, type CategoryTone } from '@/theme/tokens';
 
 const AREA_COLORS: Record<string, string> = {
   abdomen: '#0284c7',
@@ -37,7 +38,9 @@ const AREA_LABELS: Record<string, string> = {
 const ALL_SITES = [...BODY_SITES, ...BODY_SITES_BACK];
 
 export default function InjectionSitesScreen() {
+  const { colors, isDark } = useTheme();
   const router = useRouter();
+  const areaTones: Record<string, CategoryTone> = { abdomen: 'dose', thigh: 'weight', arm: 'effect', back: 'diary' };
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
@@ -155,15 +158,15 @@ export default function InjectionSitesScreen() {
       />
 
       {/* Recomendação */}
-      <Card style={styles.recommendCard}>
+      <Card style={styles.recommendCard} tone="dose">
         <View style={styles.recommendHeader}>
-          <View style={styles.recommendIcon}>
-            <Ionicons name="checkmark-circle" size={24} color="#0284c7" />
+          <View style={[styles.recommendIcon, { backgroundColor: categoryInk.dose }]}>
+            <Ionicons name="checkmark-circle" size={24} color="#ffffff" />
           </View>
           <View style={styles.recommendInfo}>
-            <Text style={styles.recommendTitle}>Local recomendado</Text>
-            <Text style={styles.recommendSite}>{recommendedSite.label}</Text>
-            <Text style={styles.recommendReason}>
+            <Text style={[styles.recommendTitle, { color: categoryInk.dose }]}>Local recomendado</Text>
+            <Text style={[styles.recommendSite, { color: colors.text }]}>{recommendedSite.label}</Text>
+            <Text style={[styles.recommendReason, { color: colors.textBody }]}>
               {queue.length <= 1
                 ? 'Ative mais locais no ciclo abaixo para alternar.'
                 : !recommendedStats || recommendedStats.count === 0
@@ -193,7 +196,10 @@ export default function InjectionSitesScreen() {
       {/* Mapa corporal */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Mapa corporal</Text>
+          <View style={styles.rowTitle}>
+            <ToneIcon name="map" tone="calendar" />
+            <Text style={styles.sectionTitle}>Mapa corporal</Text>
+          </View>
           {allowedBack.length > 0 && (
             <View style={styles.viewToggle}>
               {([
@@ -216,7 +222,7 @@ export default function InjectionSitesScreen() {
             </View>
           )}
         </View>
-        <Card style={styles.bodyMapCard}>
+        <Card style={styles.bodyMapCard} tone="calendar">
           <View style={styles.bodyMap}>
             <BodySiteMap
               height={420}
@@ -225,6 +231,8 @@ export default function InjectionSitesScreen() {
               recommendedId={recommendedId}
               lastUsedId={lastUsedSite?.id}
               alertIds={repeatedReactionIds}
+              bodyColor={isDark ? '#5b6da8' : '#818cf8'}
+              detailColor={isDark ? '#c7d2fe' : '#4338ca'}
               onSelect={(site) => setSelectedId(site.id)}
             />
           </View>
@@ -258,12 +266,15 @@ export default function InjectionSitesScreen() {
       {selectedSite && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Histórico: {selectedSite.label}</Text>
+            <View style={styles.rowTitle}>
+              <ToneIcon name="location" tone="pressure" />
+              <Text style={styles.sectionTitle}>Histórico: {selectedSite.label}</Text>
+            </View>
             <Button variant="ghost" size="small" onPress={() => setSelectedId(null)}>
               Fechar
             </Button>
           </View>
-          <Card padding={12}>
+          <Card padding={12} tone="pressure">
             {(selectedStats?.injections.length ?? 0) === 0 ? (
               <Text style={styles.noHistory}>Nenhuma injeção registrada neste local ainda.</Text>
             ) : (
@@ -312,7 +323,10 @@ export default function InjectionSitesScreen() {
 
       {/* Estatísticas por local */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Estatísticas por local</Text>
+        <View style={styles.rowTitle}>
+          <ToneIcon name="stats-chart" tone="dose" />
+          <Text style={styles.sectionTitle}>Estatísticas por local</Text>
+        </View>
         <View style={styles.grid}>
           {siteStats
             .filter((site) => allowedIds.includes(site.id))
@@ -320,9 +334,11 @@ export default function InjectionSitesScreen() {
               const reactions = reactionCounts[site.id] ?? 0;
               const repeated = reactions >= 2;
               const active = cycle.includes(site.id);
+              const siteTone: CategoryTone = repeated ? 'alert' : areaTones[site.area] ?? 'calendar';
               return (
                 <Card
                   key={site.id}
+                  tone={siteTone}
                   style={[
                     styles.siteStatCard,
                     selectedId === site.id && styles.siteStatCardSelected,
@@ -332,11 +348,11 @@ export default function InjectionSitesScreen() {
                   onPress={() => setSelectedId(site.id)}
                 >
                   <View style={styles.siteStatHeader}>
-                    <View style={[styles.siteStatIcon, { backgroundColor: `${AREA_COLORS[site.area]}1f` }]}>
-                      <AppIcon name="location" size={18} color={AREA_COLORS[site.area]} />
+                    <View style={[styles.siteStatIcon, { backgroundColor: categoryInk[siteTone] }]}>
+                      <AppIcon name="location" size={18} color="#ffffff" />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.siteStatName} numberOfLines={2}>{site.label}</Text>
+                      <Text style={[styles.siteStatName, { color: colors.text }]} numberOfLines={2}>{site.label}</Text>
                       <Text style={styles.siteStatArea}>
                         {AREA_LABELS[site.area]}
                         {!active ? ' · fora do ciclo' : ''}
@@ -372,8 +388,11 @@ export default function InjectionSitesScreen() {
 
       {/* Próxima rotação sugerida */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Próxima rotação sugerida</Text>
-        <Card style={styles.rotationCard}>
+        <View style={styles.rowTitle}>
+          <ToneIcon name="sync" tone="goal" />
+          <Text style={styles.sectionTitle}>Próxima rotação sugerida</Text>
+        </View>
+        <Card style={styles.rotationCard} tone="goal">
           {queue.length === 0 ? (
             <Text style={styles.rotationNote}>Nenhum local ativo. Ative ao menos um local abaixo.</Text>
           ) : (
@@ -469,6 +488,7 @@ const styles = themed({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
   recommendCard: { padding: 16, gap: 14, backgroundColor: '#e0f2fe' },
   recommendHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
   recommendIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#ffffff', justifyContent: 'center', alignItems: 'center' },
   recommendInfo: { flex: 1 },
   recommendTitle: { fontSize: 12.5, color: '#075985', fontWeight: '600' },

@@ -4,12 +4,12 @@ import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, AppIcon, EmptyState, BarChart } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, AppIcon, EmptyState, BarChart, ToneIcon } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 import { averageEffectDuration, daysAfterLastDose, effectDurationHours, effectsByDaysAfterDose, filterEffectsByPeriod, formatEffectDuration } from '@/utils/sideEffects';
-import { category } from '@/theme/tokens';
+import { category, categoryInk, type CategoryTone } from '@/theme/tokens';
 import { isInjectionSiteReaction } from '@/utils/rotation';
 
 const SEVERITY_COLORS = {
@@ -19,7 +19,7 @@ const SEVERITY_COLORS = {
 };
 
 export default function SideEffectsScreen() {
-  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+  const { colors } = useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
@@ -166,41 +166,44 @@ export default function SideEffectsScreen() {
 
       {/* Resumo */}
       <View style={styles.summaryRow}>
-        <Card style={styles.summaryCard}>
-          <View style={styles.summaryIcon}>
-            <AppIcon name="alert-circle" size={16} color="#f97316" />
+        <Card style={styles.summaryCard} tone="effect">
+          <View style={[styles.summaryIcon, { backgroundColor: categoryInk.effect }]}>
+            <AppIcon name="alert-circle" size={17} color="#ffffff" />
           </View>
           <View>
-            <Text style={styles.summaryValue}>{activeList.length}</Text>
-            <Text style={styles.summaryLabel}>Ativos</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{activeList.length}</Text>
+            <Text style={[styles.summaryLabel, { color: categoryInk.effect }]}>Ativos</Text>
           </View>
         </Card>
-        <Card style={styles.summaryCard}>
-          <View style={[styles.summaryIcon, { backgroundColor: '#dcfce7' }]}>
-            <AppIcon name="checkmark-circle" size={16} color="#16a34a" />
+        <Card style={styles.summaryCard} tone="stock">
+          <View style={[styles.summaryIcon, { backgroundColor: categoryInk.stock }]}>
+            <AppIcon name="checkmark-circle" size={17} color="#ffffff" />
           </View>
           <View>
-            <Text style={styles.summaryValue}>{resolvedEffects.length}</Text>
-            <Text style={styles.summaryLabel}>Resolvidos</Text>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>{resolvedEffects.length}</Text>
+            <Text style={[styles.summaryLabel, { color: categoryInk.stock }]}>Resolvidos</Text>
           </View>
         </Card>
-        <Card style={styles.summaryCard}>
-          <View style={[styles.summaryIcon, { backgroundColor: '#dbeafe' }]}>
-            <AppIcon name="time" size={16} color="#3b82f6" />
+        <Card style={styles.summaryCard} tone="dose">
+          <View style={[styles.summaryIcon, { backgroundColor: categoryInk.dose }]}>
+            <AppIcon name="time" size={17} color="#ffffff" />
           </View>
           <View>
-            <Text style={styles.summaryValue}>
+            <Text style={[styles.summaryValue, { color: colors.text }]}>
               {formatEffectDuration(averageDuration)}</Text>
-            <Text style={styles.summaryLabel}>Duração média</Text>
+            <Text style={[styles.summaryLabel, { color: categoryInk.dose }]}>Duração média</Text>
           </View>
         </Card>
       </View>
 
       {linkedEffects > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quando aparecem</Text>
-          <Card style={styles.chartCard}>
-            <Text style={styles.chartHint}>Efeitos registrados por dias após a última injeção aplicada</Text>
+          <View style={styles.sectionTitleRow}>
+            <ToneIcon name="calendar" tone="effect" />
+            <Text style={styles.sectionTitle}>Quando aparecem</Text>
+          </View>
+          <Card style={styles.chartCard} tone="effect">
+            <Text style={[styles.chartHint, { color: colors.textBody }]}>Efeitos registrados por dias após a última injeção aplicada</Text>
             <BarChart data={timingBuckets} height={84} color={category.effect} accessibilityLabel="Distribuição dos efeitos por dias após a injeção" />
           </Card>
         </View>
@@ -231,7 +234,10 @@ export default function SideEffectsScreen() {
       {filter !== 'resolved' && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Ativos</Text>
+            <View style={styles.sectionTitleRow}>
+              <ToneIcon name="alert-circle" tone="effect" />
+              <Text style={styles.sectionTitle}>Ativos</Text>
+            </View>
             <Text style={styles.sectionHint}>Toque em resolver quando melhorar</Text>
           </View>
           {activeList.length === 0 ? (
@@ -247,15 +253,23 @@ export default function SideEffectsScreen() {
             <View style={styles.list}>
               {activeList.map(se => {
                 const severity = SEVERITY_COLORS[se.severity];
+                const seTone: CategoryTone =
+                  se.severity === 'severe' ? 'alert' : se.severity === 'moderate' ? 'effect' : 'stock';
                 return (
                   <Card
                     key={se.id}
-                    style={[styles.seCard, { borderLeftWidth: 3, borderLeftColor: severity.border }]}
+                    tone={seTone}
+                    style={[styles.seCard, { borderLeftWidth: 4, borderLeftColor: severity.border }]}
                   >
                     <View style={styles.seHeader}>
+                      <ToneIcon
+                        name={se.severity === 'severe' ? 'warning' : se.severity === 'moderate' ? 'alert-circle' : 'information-circle'}
+                        tone={seTone}
+                        boxSize={34}
+                      />
                       <View style={styles.seInfo}>
                         <View style={styles.seTitleRow}>
-                          <Text style={styles.seName}>{se.name}</Text>
+                          <Text style={[styles.seName, { color: colors.text }]}>{se.name}</Text>
                           <Badge
                             variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
                             size="small"
@@ -263,7 +277,7 @@ export default function SideEffectsScreen() {
                             {severity.label}
                           </Badge>
                         </View>
-                        <Text style={styles.seDate}>
+                        <Text style={[styles.seDate, { color: colors.textBody }]}>
                           Iniciado em {formatDate(se.startedAt)} · {formatDate(se.startedAt, true)}
                         </Text>
                       </View>
@@ -313,7 +327,10 @@ export default function SideEffectsScreen() {
       {(filter === 'resolved' || resolvedEffects.length > 0) && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Resolvidos</Text>
+            <View style={styles.sectionTitleRow}>
+              <ToneIcon name="checkmark-circle" tone="stock" />
+              <Text style={styles.sectionTitle}>Resolvidos</Text>
+            </View>
             <Text style={styles.sectionHint}>{resolvedEffects.length} no histórico</Text>
           </View>
           {resolvedEffects.length === 0 ? (
@@ -324,7 +341,7 @@ export default function SideEffectsScreen() {
               <Text style={styles.emptyText}>Nenhum efeito resolvido ainda</Text>
             </Card>
           ) : (
-            <Card style={styles.resolvedCard}>
+            <Card style={styles.resolvedCard} tone="stock">
               {resolvedEffects.slice(0, resolvedLimit).map((se, index) => (
                 <View
                   key={se.id}
@@ -382,7 +399,10 @@ export default function SideEffectsScreen() {
       {(commonEffects?.length ?? 0) > 0 && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Efeitos comuns</Text>
+            <View style={styles.sectionTitleRow}>
+              <ToneIcon name="add-circle" tone="goal" />
+              <Text style={styles.sectionTitle}>Efeitos comuns</Text>
+            </View>
             <Text style={styles.sectionHint}>Toque para registrar</Text>
           </View>
           <View style={styles.commonGrid}>
@@ -506,6 +526,7 @@ const styles = themed({
   summaryLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.4 },
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: '#18181b' },
   sectionHint: { fontSize: 11.5, color: '#71717a' },
   filterRow: { flexDirection: 'row', gap: 6, backgroundColor: '#eef2f7', padding: 4, borderRadius: 12 },
@@ -518,7 +539,7 @@ const styles = themed({
   emptyText: { fontSize: 15, fontWeight: '600', color: '#3f3f46' },
   list: { gap: 8 },
   seCard: { padding: 14 },
-  seHeader: { marginBottom: 6 },
+  seHeader: { marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
   seInfo: { flex: 1 },
   seTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   seName: { fontSize: 15.5, fontWeight: '700', color: '#18181b' },

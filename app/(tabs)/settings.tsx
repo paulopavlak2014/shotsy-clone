@@ -1164,7 +1164,7 @@ export default function SettingsScreen() {
           />
         )}
 
-        <Card style={styles.catalogCard}>
+        <Card style={styles.catalogCard} tone="calendar">
           {catalogList.length === 0 ? (
             <Text style={styles.emptyCatalog}>
               {catalogOpen ? 'Nenhum medicamento encontrado.' : 'Nenhum medicamento personalizado ainda.'}
@@ -1229,7 +1229,7 @@ export default function SettingsScreen() {
       {/* Adesão, faixas e meia-vida */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Adesão e referências</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="dose">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Tolerância de adesão (dias)</Text>
@@ -1251,7 +1251,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="pressure">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Meia-vida do tratamento (horas)</Text>
@@ -1263,27 +1263,29 @@ export default function SettingsScreen() {
             </View>
           </View>
           {primaryTreatment && (
-            <Input
-              value={String(
-                Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
-                  ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
-                  : ''
-              )}
-              onChangeText={(text) => {
-                const parsed = parseFloat(text.replace(',', '.'));
-                updateSetting.mutate({
-                  key: `halfLifeOverride:${primaryTreatment.id}`,
-                  value: Number.isFinite(parsed) && parsed > 0 && parsed <= 2000 ? parsed : 0,
-                });
-              }}
-              placeholder="Ex.: 168"
-              keyboardType="decimal-pad"
-              helperText="Estimativa matemática; não é medição nem orientação médica."
-            />
+            <View style={styles.cardFieldPadded}>
+              <Input
+                value={String(
+                  Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
+                    ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
+                    : ''
+                )}
+                onChangeText={(text) => {
+                  const parsed = parseFloat(text.replace(',', '.'));
+                  updateSetting.mutate({
+                    key: `halfLifeOverride:${primaryTreatment.id}`,
+                    value: Number.isFinite(parsed) && parsed > 0 && parsed <= 2000 ? parsed : 0,
+                  });
+                }}
+                placeholder="Ex.: 168"
+                keyboardType="decimal-pad"
+                helperText="Estimativa matemática; não é medição nem orientação médica."
+              />
+            </View>
           )}
         </Card>
 
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="effect">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Alertas de estoque</Text>
@@ -1312,7 +1314,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="weight">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Medidas e composição</Text>
@@ -1371,7 +1373,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="stock">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Metas diárias</Text>
@@ -1411,7 +1413,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="glucose">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
@@ -1472,7 +1474,7 @@ export default function SettingsScreen() {
       {/* Lembretes */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Lembretes</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="diary">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Injeções</Text>
@@ -1533,7 +1535,7 @@ export default function SettingsScreen() {
       {/* Backup & Dados */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Backup & Dados</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="stock">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <Button variant="outline" fullWidth onPress={() => setExportVisible(true)}>
               <Ionicons name="download-outline" size={18} color="#0284c7" />
@@ -1552,7 +1554,7 @@ export default function SettingsScreen() {
       {/* Backup automático e armazenamento */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Backup automático</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="goal">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Backup periódico</Text>
@@ -1628,7 +1630,7 @@ export default function SettingsScreen() {
       {/* Aparência */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Aparência</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="calendar">
           <View style={styles.settingRow}>
             <Text style={styles.settingLabel}>Tema</Text>
             <View style={styles.themeOptions}>
@@ -1659,7 +1661,7 @@ export default function SettingsScreen() {
       {/* Segurança */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Segurança</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="alert">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Bloqueio por PIN</Text>
@@ -1702,7 +1704,7 @@ export default function SettingsScreen() {
       {/* Privacidade */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Privacidade</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="stock">
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <Ionicons name="lock-closed-outline" size={18} color="#0284c7" />
             <Text style={[styles.settingDesc, { flex: 1 }]}>
@@ -1715,7 +1717,7 @@ export default function SettingsScreen() {
       {/* Sobre */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Sobre</Text>
-        <Card style={styles.settingsCard}>
+        <Card style={styles.settingsCard} tone="calendar">
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Versão</Text>
             <Text style={styles.infoValue}>{appVersion}</Text>
@@ -2420,12 +2422,12 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
             />
 
             <Input
-              label="Intervalo m\u00ednimo entre aplica\u00e7\u00f5es (dias)"
+              label="Intervalo mínimo entre aplicações (dias)"
               value={String(form.minIntervalDays ?? '')}
               onChangeText={(v) => setForm({ ...form, minIntervalDays: v })}
-              placeholder="Opcional \u2014 ex.: 7"
+              placeholder="Opcional — ex.: 7"
               keyboardType="number-pad"
-              helperText="Usado no Planejador para avisar quando o intervalo escolhido for menor que o m\u00ednimo cadastrado."
+              helperText="Usado no Planejador para avisar quando o intervalo escolhido for menor que o mínimo cadastrado."
             />
 
             <Text style={styles.modalSectionTitle}>Frequência</Text>
@@ -2565,6 +2567,7 @@ const styles = themed({
 
   // Configurações genéricas
   settingsCard: { padding: 0 },
+  cardFieldPadded: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
   pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {
@@ -2578,7 +2581,7 @@ const styles = themed({
   },
   settingRowLast: { borderBottomWidth: 0 },
   settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  settingDesc: { fontSize: 12, color: '#71717a', marginTop: 2, lineHeight: 17 },
+  settingDesc: { fontSize: 12, color: '#525252', marginTop: 2, lineHeight: 17 },
   rangesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
   rangeField: { flexBasis: '46%', flexGrow: 1, minWidth: 130, gap: 4 },
   rangeLabel: { fontSize: 12, fontWeight: '600', color: '#525252' },

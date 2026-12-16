@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
+import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState, ToneIcon } from '@/components/ui';
 import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
 import { formatGlucose, formatPressure, type GlucoseUnit } from '@/utils/vitals';
 import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements, useVitalSigns, useTreatmentPhaseHistory } from '@/hooks';
@@ -15,11 +15,13 @@ import { filterWeightsByPeriod, pickReferenceWeight, previousWeightChange } from
 import { buildTreatmentTimeline, normalizePhase, phaseLabel, postTreatmentWeightChange } from '@/utils/treatmentPhase';
 import { forecastGoalDate, goalProgress, validateWeightGoal, weeklyTrend } from '@/utils/weightGoal';
 import { themed, useTheme } from '@/theme';
+import { category, categoryInk } from '@/theme/tokens';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export default function ProgressScreen() {
-  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+  const { colors, isDark } = useTheme(); // assina mudanças de tema — as cores vêm de themed()
+  const softTrack = isDark ? colors.cardPressed : '#ffffff';
 
   const router = useRouter();
   const { data: entries = [] } = useWeightEntries();
@@ -490,7 +492,10 @@ export default function ProgressScreen() {
       {/* Evolução do peso */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Evolução do peso</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="trending-up" tone="weight" />
+            <Text style={styles.sectionTitle}>Evolução do peso</Text>
+          </View>
           <View style={styles.levelPeriods}>
             {([7, 30, 90, 0] as const).map((days) => (
               <TouchableOpacity
@@ -513,10 +518,11 @@ export default function ProgressScreen() {
         </View>
         </View>
 
-        <Card style={styles.referenceCard}>
+        <Card style={styles.referenceCard} tone="weight">
+          <ToneIcon name="scale" tone="weight" boxSize={34} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.referenceLabel}>Peso de referência</Text>
-            <Text style={styles.referenceValue}>
+            <Text style={[styles.referenceLabel, { color: categoryInk.weight }]}>Peso de referência</Text>
+            <Text style={[styles.referenceValue, { color: colors.text }]}>
               {referenceEntry ? `${formatDose(referenceEntry.weight, 'kg')} · ${formatDateOnly(referenceEntry.measuredAt)}` : 'Sem registros'}
             </Text>
             <Text style={styles.referenceHint}>
@@ -535,8 +541,11 @@ export default function ProgressScreen() {
         </Card>
 
         {timeline.length > 0 && (
-          <Card style={styles.timelineCard}>
-            <Text style={styles.timelineTitle}>Linha do tempo do tratamento</Text>
+          <Card style={styles.timelineCard} tone="pressure">
+            <View style={styles.titleRow}>
+              <ToneIcon name="git-branch" tone="pressure" size={15} boxSize={28} />
+              <Text style={[styles.timelineTitle, { color: categoryInk.pressure }]}>Linha do tempo do tratamento</Text>
+            </View>
             {timeline.slice(-8).map((item, index) => (
               <View key={`${item.at}-${item.kind}-${index}`} style={styles.timelineRow}>
                 <View style={[styles.timelineDot, item.kind === 'phase' && styles.timelineDotPhase, item.kind === 'lastDose' && styles.timelineDotLast]} />
@@ -551,8 +560,11 @@ export default function ProgressScreen() {
         )}
 
         {treatmentPhase === 'off' && (
-          <Card style={styles.postCard}>
-            <Text style={styles.timelineTitle}>P\u00f3s-tratamento (descritivo)</Text>
+          <Card style={styles.postCard} tone="diary">
+            <View style={styles.titleRow}>
+              <ToneIcon name="flag" tone="diary" size={15} boxSize={28} />
+              <Text style={[styles.timelineTitle, { color: categoryInk.diary }]}>Pós-tratamento (descritivo)</Text>
+            </View>
             <Text style={styles.referenceHint}>
               {lastDoseAt
                 ? `\u00daltima dose: ${formatDateOnly(lastDoseAt)}. Varia\u00e7\u00e3o de peso desde a \u00faltima dose, sem interpreta\u00e7\u00e3o cl\u00ednica.`
@@ -572,7 +584,7 @@ export default function ProgressScreen() {
           </Card>
         )}
 
-        <Card style={styles.chartCard}>
+        <Card style={styles.chartCard} tone="weight">
           {entries.length === 0 ? (
             <EmptyState
               icon="scale-outline"
@@ -616,7 +628,10 @@ export default function ProgressScreen() {
       {/* Jornada: peso + doses */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Peso + doses</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="analytics" tone="dose" />
+            <Text style={styles.sectionTitle}>Peso + doses</Text>
+          </View>
           <View style={styles.levelPeriods}>
             {([30, 90, 180, 0] as const).map((days) => (
               <TouchableOpacity
@@ -634,7 +649,7 @@ export default function ProgressScreen() {
             ))}
           </View>
         </View>
-        <Card style={styles.chartCard}>
+        <Card style={styles.chartCard} tone="dose">
           {journey.weights.length > 1 ? (
             <WeightJourneyChart
               weights={journey.weights}
@@ -663,14 +678,17 @@ export default function ProgressScreen() {
       {/* Meta de peso */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Meta de peso</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="trophy" tone="goal" />
+            <Text style={styles.sectionTitle}>Meta de peso</Text>
+          </View>
           {savedGoalKg != null && (
             <Button variant="ghost" size="small" onPress={openGoalModal}>
               Editar
             </Button>
           )}
         </View>
-        <Card style={styles.goalCard}>
+        <Card style={styles.goalCard} tone="goal">
           {savedGoalKg == null ? (
             <View style={styles.goalEmpty}>
               <Text style={styles.goalEmptyText}>Nenhuma meta definida.</Text>
@@ -691,7 +709,8 @@ export default function ProgressScreen() {
                   progress={(goalPct ?? 0) / 100}
                   size={104}
                   strokeWidth={11}
-                  color="#a855f7"
+                  color={category.goal}
+                  trackColor={softTrack}
                   value={goalPct != null ? `${goalPct}%` : '?'}
                   caption="da meta"
                   accessibilityLabel="Progresso da meta de peso"
@@ -717,7 +736,10 @@ export default function ProgressScreen() {
       {/* Nível estimado do medicamento */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Nível estimado</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="water" tone="pressure" />
+            <Text style={styles.sectionTitle}>Nível estimado</Text>
+          </View>
           <View style={styles.levelPeriods}>
             {([30, 90] as const).map((days) => (
               <TouchableOpacity
@@ -735,7 +757,7 @@ export default function ProgressScreen() {
             ))}
           </View>
         </View>
-        <Card style={styles.chartCard}>
+        <Card style={styles.chartCard} tone="pressure">
           {!isValidHalfLife(levelData.halfLife) ? (
             <View style={styles.emptyChart}>
               <AppIcon name="water" size={32} color="#3b82f6" />
@@ -760,7 +782,10 @@ export default function ProgressScreen() {
       {/* Composição Corporal */}
       {(latestWeight?.bodyFat || latestWeight?.muscleMass) && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Composição Corporal</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="body" tone="mood" />
+            <Text style={styles.sectionTitle}>Composição Corporal</Text>
+          </View>
           <View style={styles.grid}>
             {latestWeight?.bodyFat && (
               <StatCard
@@ -785,11 +810,14 @@ export default function ProgressScreen() {
       {/* Histórico */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Histórico ({entries.length})</Text>
+          <View style={styles.titleRow}>
+            <ToneIcon name="time" tone="calendar" />
+            <Text style={styles.sectionTitle}>Histórico ({entries.length})</Text>
+          </View>
         </View>
         {entries.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <AppIcon name="scale" size={44} color="#3b82f6" />
+          <Card style={styles.emptyCard} tone="weight">
+            <AppIcon name="scale" size={44} color={categoryInk.weight} />
             <Text style={styles.emptyText}>Nenhum registro de peso</Text>
             <Text style={styles.emptyDesc}>Toque em “Registrar” para começar</Text>
           </Card>
@@ -840,28 +868,31 @@ export default function ProgressScreen() {
 
       {/* Export / PDF */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Relatórios</Text>
+        <View style={styles.titleRow}>
+          <ToneIcon name="document-text" tone="effect" />
+          <Text style={styles.sectionTitle}>Relatórios</Text>
+        </View>
         <View style={styles.grid}>
-          <Card onPress={handleExportPdf} style={styles.actionCard}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#fef2f2' }]}>
-              <AppIcon name="document-text" size={22} color="#ef4444" />
+          <Card onPress={handleExportPdf} style={styles.actionCard} tone="alert">
+            <View style={[styles.actionIconBox, { backgroundColor: categoryInk.alert }]}>
+              <AppIcon name="document-text" size={22} color="#ffffff" />
             </View>
-            <Text style={styles.actionTitle}>Exportar PDF</Text>
-            <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para levar ao médico'}</Text>
+            <Text style={[styles.actionTitle, { color: categoryInk.alert }]}>Exportar PDF</Text>
+            <Text style={[styles.actionDesc, { color: colors.textBody }]}>{exporting ? 'Gerando…' : 'Para levar ao médico'}</Text>
           </Card>
-          <Card onPress={handleExportCsv} style={styles.actionCard}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#dbeafe' }]}>
-              <AppIcon name="stats-chart" size={22} color="#3b82f6" />
+          <Card onPress={handleExportCsv} style={styles.actionCard} tone="dose">
+            <View style={[styles.actionIconBox, { backgroundColor: categoryInk.dose }]}>
+              <AppIcon name="stats-chart" size={22} color="#ffffff" />
             </View>
-            <Text style={styles.actionTitle}>Exportar CSV</Text>
-            <Text style={styles.actionDesc}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
+            <Text style={[styles.actionTitle, { color: categoryInk.dose }]}>Exportar CSV</Text>
+            <Text style={[styles.actionDesc, { color: colors.textBody }]}>{exporting ? 'Gerando…' : 'Para planilhas'}</Text>
           </Card>
-          <Card onPress={handleConsultationReport} style={styles.actionCard}>
-            <View style={[styles.actionIconBox, { backgroundColor: '#ede9fe' }]}>
-              <AppIcon name="clipboard" size={22} color="#8b5cf6" />
+          <Card onPress={handleConsultationReport} style={styles.actionCard} tone="pressure">
+            <View style={[styles.actionIconBox, { backgroundColor: categoryInk.pressure }]}>
+              <AppIcon name="clipboard" size={22} color="#ffffff" />
             </View>
-            <Text style={styles.actionTitle}>Relatório de consulta</Text>
-            <Text style={styles.actionDesc}>
+            <Text style={[styles.actionTitle, { color: categoryInk.pressure }]}>Relatório de consulta</Text>
+            <Text style={[styles.actionDesc, { color: colors.textBody }]}>
               {exporting ? 'Gerando…' : '1 página em PDF (90 dias)'}
             </Text>
           </Card>
@@ -1057,6 +1088,7 @@ const styles = themed({
   levelPeriodActive: { backgroundColor: '#fff' },
   levelPeriodText: { fontSize: 12, fontWeight: '600', color: '#71717a' },
   levelPeriodTextActive: { color: '#16a34a', fontWeight: '700' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   chartCard: { padding: 20, gap: 8 },

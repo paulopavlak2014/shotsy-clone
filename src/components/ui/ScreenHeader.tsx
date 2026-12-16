@@ -2,6 +2,7 @@ import { View, Text, TouchableOpacity, StyleProp, ViewStyle } from 'react-native
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, themed } from '@/theme';
+import { Reveal } from './Reveal';
 
 interface ScreenHeaderProps {
   title: React.ReactNode;
@@ -31,8 +32,9 @@ export function ScreenHeader({ title, subtitle, showBack = true, onBack, action,
   };
 
   return (
-    <View style={[styles.container, style]}>
-      {showBack && (
+    <Reveal offset={6} duration={380}>
+      <View style={[styles.container, style]}>
+        {showBack && (
         <TouchableOpacity
           onPress={handleBack}
           style={[styles.backButton, { backgroundColor: isDark ? colors.surface : '#fff', borderColor: colors.border }]}
@@ -53,8 +55,9 @@ export function ScreenHeader({ title, subtitle, showBack = true, onBack, action,
           </Text>
         ) : null}
       </View>
-      {action ? <View style={styles.action}>{action}</View> : null}
-    </View>
+        {action ? <View style={styles.action}>{action}</View> : null}
+      </View>
+    </Reveal>
   );
 }
 

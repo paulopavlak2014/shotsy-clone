@@ -35,7 +35,10 @@ export const palette = {
 
 /**
  * Cores semânticas por categoria de dado.
- * Aplicadas apenas no ícone/visualização; o card permanece neutro.
+ *
+ * `category` é o tom vivo usado em gráficos, barras e preenchimentos.
+ * `categoryInk` é o tom escuro (contraste AA) para ícones, pílulas e textos
+ * coloridos. `categoryTint`/`categoryTintDark` são os fundos pastéis dos cards.
  */
 export const category = {
   dose: '#0284c7',
@@ -52,11 +55,63 @@ export const category = {
   alert: '#ef4444',
 } as const;
 
+export const categoryInk = {
+  dose: '#0369a1',
+  weight: '#1d4ed8',
+  effect: '#c2410c',
+  mood: '#a21caf',
+  pressure: '#6d28d9',
+  glucose: '#b45309',
+  goal: '#7e22ce',
+  diary: '#0e7490',
+  stock: '#047857',
+  money: '#047857',
+  calendar: '#4338ca',
+  alert: '#b91c1c',
+} as const;
+
+/** Fundos pastéis (tema claro) para cards coloridos por categoria. */
+export const categoryTint = {
+  dose: '#e0f2fe',
+  weight: '#dbeafe',
+  effect: '#ffedd5',
+  mood: '#fae8ff',
+  pressure: '#ede9fe',
+  glucose: '#fef3c7',
+  goal: '#f3e8ff',
+  diary: '#cffafe',
+  stock: '#d1fae5',
+  money: '#dcfce7',
+  calendar: '#e0e7ff',
+  alert: '#fee2e2',
+} as const;
+
+/** Fundos pastéis (tema escuro) para cards coloridos por categoria. */
+export const categoryTintDark = {
+  dose: '#0c2a3d',
+  weight: '#10233f',
+  effect: '#3a1f0b',
+  mood: '#33163a',
+  pressure: '#241c44',
+  glucose: '#3a2a07',
+  goal: '#2c1845',
+  diary: '#0b2c36',
+  stock: '#0b2e22',
+  money: '#0c2f1f',
+  calendar: '#1c2147',
+  alert: '#3a1416',
+} as const;
+
 export type CategoryTone = keyof typeof category;
 
 /** Cor de fundo suave (12%) para o ícone de uma categoria. */
 export function categorySoft(tone: CategoryTone): string {
   return `${category[tone]}1f`;
+}
+
+/** Fundo pastel do card conforme categoria e tema. */
+export function categoryTintFor(tone: CategoryTone, isDark: boolean): string {
+  return (isDark ? categoryTintDark : categoryTint)[tone];
 }
 
 /** Escala de espaçamento (múltiplos de 4). */

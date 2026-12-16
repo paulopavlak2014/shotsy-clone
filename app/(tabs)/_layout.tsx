@@ -4,18 +4,34 @@ import { Ionicons } from '@expo/vector-icons';
 import { View, useWindowDimensions } from 'react-native';
 import { AppSidebar } from '@/components/ui';
 import { useTheme } from '@/theme';
+import { categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
 export default function TabsLayout() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   // Em telas grandes a navegação vira sidebar e a barra inferior some.
   const showSidebar = width >= 960;
 
-  const iconFor = (focused: boolean, active: IonName, inactive: IonName) => (
-    <Ionicons name={focused ? active : inactive} size={23} color={focused ? colors.text : colors.textFaint} />
-  );
+  /** Cada aba tem um tom próprio (um de cada cor), ativo ou não. */
+  const iconFor = (focused: boolean, active: IonName, inactive: IonName, tone: CategoryTone) => {
+    const ink = categoryInk[tone];
+    return (
+      <View
+        style={{
+          width: 40,
+          height: 28,
+          borderRadius: 10,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: focused ? ink : categoryTintFor(tone, isDark),
+        }}
+      >
+        <Ionicons name={focused ? active : inactive} size={19} color={focused ? '#ffffff' : ink} />
+      </View>
+    );
+  };
 
   const tabs = (
     <Tabs
@@ -26,13 +42,13 @@ export default function TabsLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 64,
+          height: 68,
           paddingTop: 8,
           paddingBottom: 8,
           elevation: 0,
           ...(showSidebar ? { display: 'none' as const } : null),
         },
-        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1 },
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.1 },
         tabBarItemStyle: { paddingVertical: 2 },
         headerShown: false,
       }}
@@ -41,35 +57,40 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Início',
-          tabBarIcon: ({ focused }) => iconFor(focused, 'home', 'home-outline'),
+          tabBarActiveTintColor: categoryInk.dose,
+          tabBarIcon: ({ focused }) => iconFor(focused, 'home', 'home-outline', 'dose'),
         }}
       />
       <Tabs.Screen
         name="injections"
         options={{
           title: 'Injeções',
-          tabBarIcon: ({ focused }) => iconFor(focused, 'medkit', 'medkit-outline'),
+          tabBarActiveTintColor: categoryInk.mood,
+          tabBarIcon: ({ focused }) => iconFor(focused, 'medkit', 'medkit-outline', 'mood'),
         }}
       />
       <Tabs.Screen
         name="side-effects"
         options={{
           title: 'Efeitos',
-          tabBarIcon: ({ focused }) => iconFor(focused, 'warning', 'warning-outline'),
+          tabBarActiveTintColor: categoryInk.effect,
+          tabBarIcon: ({ focused }) => iconFor(focused, 'warning', 'warning-outline', 'effect'),
         }}
       />
       <Tabs.Screen
         name="progress"
         options={{
           title: 'Progresso',
-          tabBarIcon: ({ focused }) => iconFor(focused, 'trending-up', 'trending-up-outline'),
+          tabBarActiveTintColor: categoryInk.stock,
+          tabBarIcon: ({ focused }) => iconFor(focused, 'trending-up', 'trending-up-outline', 'stock'),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarIcon: ({ focused }) => iconFor(focused, 'settings', 'settings-outline'),
+          tabBarActiveTintColor: categoryInk.pressure,
+          tabBarIcon: ({ focused }) => iconFor(focused, 'settings', 'settings-outline', 'pressure'),
         }}
       />
     </Tabs>

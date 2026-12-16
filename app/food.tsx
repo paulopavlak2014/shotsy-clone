@@ -12,6 +12,8 @@ import {
   Input,
   ProgressBar,
   ScreenHeader,
+  ToneIcon,
+  type AppIconName,
 } from '@/components/ui';
 import {
   useAddFoodEntry,
@@ -49,7 +51,7 @@ import {
 import { dateKey, parseDateKey, shiftDateKey } from '@/utils/dailyLog';
 import { formatDose, generateId, parseJson } from '@/utils/format';
 import { themed, useTheme } from '@/theme';
-import { category } from '@/theme/tokens';
+import { category, categoryInk, type CategoryTone } from '@/theme/tokens';
 
 interface TacoFile {
   items: FoodItem[];
@@ -77,7 +79,22 @@ function prettyDate(key: string): string {
 }
 
 export default function FoodScreen() {
-  useTheme();
+  const { colors, isDark } = useTheme();
+  const softTrack = isDark ? colors.cardPressed : '#ffffff';
+  const mealTones: Record<string, CategoryTone> = {
+    breakfast: 'glucose',
+    lunch: 'effect',
+    snack: 'mood',
+    dinner: 'pressure',
+    other: 'calendar',
+  };
+  const mealIcons: Record<string, AppIconName> = {
+    breakfast: 'cafe',
+    lunch: 'restaurant',
+    snack: 'nutrition',
+    dinner: 'moon',
+    other: 'fast-food',
+  };
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
@@ -437,7 +454,7 @@ export default function FoodScreen() {
         />
 
         {/* Navegação de data */}
-        <Card style={styles.dateCard} padding={10}>
+        <Card style={styles.dateCard} padding={10} tone="calendar">
           <TouchableOpacity style={styles.arrow} onPress={() => setSelected(shiftDateKey(selected, -1))} accessibilityRole="button" accessibilityLabel="Dia anterior">
             <Ionicons name="chevron-back" size={20} color="#3f3f46" />
           </TouchableOpacity>
@@ -465,11 +482,14 @@ export default function FoodScreen() {
         )}
 
         {/* Resumo do dia */}
-        <Card style={styles.summaryCard} padding={16}>
+        <Card style={styles.summaryCard} padding={16} tone="stock">
           <View style={styles.summaryHeader}>
-            <View>
-              <Text style={styles.summaryTitle}>Resumo do dia</Text>
-              <Text style={styles.summarySub}>
+            <View style={{ flex: 1 }}>
+              <View style={styles.titleRow}>
+                <ToneIcon name="nutrition" tone="stock" />
+                <Text style={[styles.summaryTitle, { color: categoryInk.stock }]}>Resumo do dia</Text>
+              </View>
+              <Text style={[styles.summarySub, { color: colors.textBody }]}>
                 Refeições: {dayTotals.kcal.toLocaleString('pt-BR')} kcal · {dayTotals.protein.toLocaleString('pt-BR')} g de proteína
               </Text>
             </View>
@@ -487,7 +507,7 @@ export default function FoodScreen() {
                 {proteinShown.toLocaleString('pt-BR')} g{proteinGoal > 0 ? ` / ${proteinGoal} g` : ''}
               </Text>
             </View>
-            <ProgressBar value={proteinGoal > 0 ? proteinShown / proteinGoal : 0} color={category.stock} accessibilityLabel="Progresso da meta de proteína" />
+            <ProgressBar value={proteinGoal > 0 ? proteinShown / proteinGoal : 0} color={category.stock} trackColor={softTrack} accessibilityLabel="Progresso da meta de proteína" />
           </View>
           {calorieGoal > 0 && (
             <View style={styles.progressBlock}>
@@ -497,7 +517,7 @@ export default function FoodScreen() {
                   {dayTotals.kcal.toLocaleString('pt-BR')} / {calorieGoal.toLocaleString('pt-BR')} kcal
                 </Text>
               </View>
-              <ProgressBar value={dayTotals.kcal / calorieGoal} color={category.glucose} accessibilityLabel="Progresso da meta de calorias" />
+              <ProgressBar value={dayTotals.kcal / calorieGoal} color={category.glucose} trackColor={softTrack} accessibilityLabel="Progresso da meta de calorias" />
             </View>
           )}
           {proteinGoal === 0 && (
@@ -511,12 +531,21 @@ export default function FoodScreen() {
             {MEALS.map((meal) => {
               const mealEntries = dayEntries.filter((entry) => entry.meal === meal.id);
               const totals = meals[meal.id];
+              const mealTone = mealTones[meal.id] ?? 'calendar';
               return (
-                <Card key={meal.id} style={styles.mealCard} padding={14}>
+                <Card
+                  key={meal.id}
+                  style={styles.mealCard}
+                  padding={14}
+                  tone={mealTone}
+                >
                   <View style={styles.mealHeader}>
+                    <ToneIcon name={mealIcons[meal.id] ?? 'restaurant'} tone={mealTone} boxSize={34} />
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.mealTitle}>{meal.label}</Text>
-                      <Text style={styles.mealTotals}>
+                      <Text style={[styles.mealTitle, { color: categoryInk[mealTone] }]}>
+                        {meal.label}
+                      </Text>
+                      <Text style={[styles.mealTotals, { color: colors.textBody }]}>
                         {totals.protein.toLocaleString('pt-BR')} g proteína · {totals.kcal.toLocaleString('pt-BR')} kcal
                       </Text>
                     </View>
@@ -573,8 +602,11 @@ export default function FoodScreen() {
 
           {/* Semana */}
           <View style={[styles.column, wide && styles.columnSide]}>
-            <Card style={styles.weekCard} padding={16}>
-              <Text style={styles.summaryTitle}>Proteína na semana</Text>
+            <Card style={styles.weekCard} padding={16} tone="stock">
+              <View style={styles.titleRow}>
+                <ToneIcon name="bar-chart" tone="stock" />
+                <Text style={[styles.summaryTitle, { color: categoryInk.stock }]}>Proteína na semana</Text>
+              </View>
               <View style={styles.modeRow}>
                 {([
                   ['week', 'Últimos 7 dias'],
@@ -625,8 +657,11 @@ export default function FoodScreen() {
             </Card>
 
             {savedMeals.length > 0 && (
-              <Card style={styles.weekCard} padding={16}>
-                <Text style={styles.summaryTitle}>Refeições salvas</Text>
+              <Card style={styles.weekCard} padding={16} tone="effect">
+                <View style={styles.titleRow}>
+                  <ToneIcon name="bookmark" tone="effect" />
+                  <Text style={[styles.summaryTitle, { color: categoryInk.effect }]}>Refeições salvas</Text>
+                </View>
                 {savedMeals.map((saved) => (
                   <View key={saved.id} style={styles.savedRow}>
                     <Text style={styles.savedName} numberOfLines={1}>{saved.name}</Text>
@@ -931,6 +966,7 @@ const styles = themed({
   undoCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e0f2fe' },
   undoText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#075985' },
   summaryCard: { gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   summaryTitle: { fontSize: 16, fontWeight: '700', color: '#171717' },
   summarySub: { fontSize: 12.5, color: '#6b6b6b', marginTop: 2, lineHeight: 17 },

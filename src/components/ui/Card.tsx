@@ -1,10 +1,30 @@
-import { View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
+import { useRef } from 'react';
+import { Animated, View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { themed, useTheme } from '@/theme';
-import { category } from '@/theme/tokens';
+import { category, categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
+import { useReduceMotion } from './motion';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 function categorySoftFrom(color: string): string {
   return /^#[0-9a-f]{6}$/i.test(color) ? `${color}1f` : '#16a34a1f';
+}
+
+/** Converte a cor viva da categoria em tom de card (quando conhecida). */
+export function toneFromCategoryColor(color?: string | null): CategoryTone | undefined {
+  if (!color) return undefined;
+  const normalized = color.trim().toLowerCase();
+  const direct = (Object.keys(category) as CategoryTone[]).find((tone) => category[tone] === normalized);
+  if (direct) return direct;
+  if (normalized === '#15803d' || normalized === '#16a34a' || normalized === '#22c55e') return 'stock';
+  if (normalized === '#2563eb') return 'weight';
+  if (normalized === '#dc2626') return 'alert';
+  if (normalized === '#0369a1') return 'dose';
+  if (normalized === '#7c3aed') return 'pressure';
+  if (normalized === '#14b8a6' || normalized === '#0d9488') return 'diary';
+  if (normalized === '#ec4899' || normalized === '#db2777') return 'mood';
+  return undefined;
 }
 
 interface CardProps {
@@ -16,6 +36,8 @@ interface CardProps {
   bordered?: boolean;
   /** Sombra opcional: o padrão é sem sombra. */
   shadow?: boolean;
+  /** Fundo pastel colorido da categoria (sem `tone`, mantém o neutro). */
+  tone?: CategoryTone;
   accessibilityLabel?: string;
 }
 
@@ -30,13 +52,28 @@ export function Card({
   padding = 16,
   bordered = false,
   shadow = false,
+  tone,
   accessibilityLabel,
 }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const scale = useRef(new Animated.Value(1)).current;
+  const springTo = (value: number) => {
+    if (reduceMotion) {
+      scale.setValue(value);
+      return;
+    }
+    Animated.spring(scale, {
+      toValue: value,
+      speed: 42,
+      bounciness: 0,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const baseStyle: any[] = [
     styles.card,
-    { backgroundColor: colors.card, padding },
+    { backgroundColor: tone ? categoryTintFor(tone, isDark) : colors.card, padding },
     bordered && { borderWidth: 1, borderColor: colors.border },
     shadow && styles.shadow,
     style,
@@ -44,15 +81,17 @@ export function Card({
 
   if (onPress) {
     return (
-      <Pressable
+      <AnimatedPressable
         onPress={onPress}
-        style={({ pressed }) => [baseStyle, pressed && styles.pressed]}
+        onPressIn={() => springTo(0.985)}
+        onPressOut={() => springTo(1)}
+        style={[...baseStyle, { transform: [{ scale }] }]}
         android_ripple={{ color: '#0000000a' }}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
       >
         {children}
-      </Pressable>
+      </AnimatedPressable>
     );
   }
 
@@ -72,6 +111,7 @@ export function StatCard({
   icon,
   color = category.dose,
   trend = 'neutral',
+  tone,
 }: {
   title: string;
   value: string | number;
@@ -81,19 +121,30 @@ export function StatCard({
   icon: React.ReactNode;
   color?: string;
   trend?: 'up' | 'down' | 'neutral';
+  tone?: CategoryTone;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const resolvedTone = tone ?? toneFromCategoryColor(color);
   const trendColor =
     deltaColor ?? (trend === 'up' ? category.dose : trend === 'down' ? category.alert : colors.textMuted);
   const trendIcon = trend === 'up' ? 'trending-up' : trend === 'down' ? 'trending-down' : 'remove';
 
   return (
-    <Card style={styles.statCard}>
+    <Card style={styles.statCard} tone={resolvedTone}>
       <View style={styles.statHeader}>
-        <View style={[styles.statIconBox, { backgroundColor: categorySoftFrom(color) }]}>{icon}</View>
+        <View
+          style={[
+            styles.statIconBox,
+            { backgroundColor: resolvedTone ? (isDark ? colors.cardAlt : '#ffffff') : categorySoftFrom(color) },
+          ]}
+        >
+          {icon}
+        </View>
       </View>
-      <Text style={styles.statTitle}>{title}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={[styles.statTitle, { color: resolvedTone ? categoryInk[resolvedTone] : colors.textMuted }]}>
+        {title}
+      </Text>
+      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
       {delta !== undefined && deltaLabel && (
         <View style={styles.statDelta}>
           <Ionicons name={trendIcon} size={14} color={trendColor} />
@@ -101,7 +152,7 @@ export function StatCard({
             {delta >= 0 ? '+' : ''}
             {Number(delta).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}
           </Text>
-          <Text style={styles.statDeltaLabel}>{deltaLabel}</Text>
+          <Text style={[styles.statDeltaLabel, { color: colors.textBody }]}>{deltaLabel}</Text>
         </View>
       )}
     </Card>

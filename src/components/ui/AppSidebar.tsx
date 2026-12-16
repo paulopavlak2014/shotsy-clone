@@ -3,24 +3,33 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from './AppIcon';
 import { usePathname, useRouter } from 'expo-router';
 import { themed, useTheme } from '@/theme';
+import { categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 
-const MAIN = [
-  { href: '/', label: 'Início', icon: 'home-outline' },
-  { href: '/injections', label: 'Injeções', icon: 'medkit-outline' },
-  { href: '/side-effects', label: 'Efeitos', icon: 'warning-outline' },
-  { href: '/progress', label: 'Progresso', icon: 'trending-up-outline' },
-  { href: '/settings', label: 'Ajustes', icon: 'settings-outline' },
-] as const;
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  tone: CategoryTone;
+}
 
-const TOOLS = [
-  { href: '/food', label: 'Alimentação', icon: 'restaurant-outline' },
-  { href: '/measurements', label: 'Medidas', icon: 'body-outline' },
-  { href: '/inventory', label: 'Estoque', icon: 'cube-outline' },
-  { href: '/daily-log', label: 'Diário', icon: 'book-outline' },
-  { href: '/vitals', label: 'Pressão e glicemia', icon: 'pulse-outline' },
-  { href: '/dose-planner', label: 'Planejador', icon: 'calendar-outline' },
-  { href: '/injection-sites', label: 'Rotação', icon: 'sync-outline' },
-] as const;
+/** Cada item do menu tem um tom próprio (um de cada cor). */
+const MAIN: NavItem[] = [
+  { href: '/', label: 'Início', icon: 'home-outline', tone: 'dose' },
+  { href: '/injections', label: 'Injeções', icon: 'medkit-outline', tone: 'mood' },
+  { href: '/side-effects', label: 'Efeitos', icon: 'warning-outline', tone: 'effect' },
+  { href: '/progress', label: 'Progresso', icon: 'trending-up-outline', tone: 'stock' },
+  { href: '/settings', label: 'Ajustes', icon: 'settings-outline', tone: 'pressure' },
+];
+
+const TOOLS: NavItem[] = [
+  { href: '/food', label: 'Alimentação', icon: 'restaurant-outline', tone: 'glucose' },
+  { href: '/measurements', label: 'Medidas', icon: 'body-outline', tone: 'weight' },
+  { href: '/inventory', label: 'Estoque', icon: 'cube-outline', tone: 'money' },
+  { href: '/daily-log', label: 'Diário', icon: 'book-outline', tone: 'diary' },
+  { href: '/vitals', label: 'Pressão e glicemia', icon: 'pulse-outline', tone: 'alert' },
+  { href: '/dose-planner', label: 'Planejador', icon: 'calendar-outline', tone: 'calendar' },
+  { href: '/injection-sites', label: 'Rotação', icon: 'sync-outline', tone: 'goal' },
+];
 
 /**
  * Navegação lateral para telas grandes.
@@ -51,17 +60,37 @@ export function AppSidebar() {
       <View style={styles.nav}>
         {MAIN.map((item) => {
           const active = isActive(item.href);
+          const ink = categoryInk[item.tone];
           return (
             <Pressable
               key={item.href}
               onPress={() => go(item.href)}
-              style={({ pressed }) => [styles.item, active && styles.itemActive, pressed && styles.itemPressed]}
+              style={({ pressed }) => [
+                styles.item,
+                active && { backgroundColor: categoryTintFor(item.tone, isDark) },
+                pressed && styles.itemPressed,
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={item.label}
             >
-              <Ionicons name={item.icon} size={19} color={active ? colors.primary : colors.textMuted} />
-              <Text style={[styles.itemLabel, active && { color: colors.primary, fontWeight: '700' }]}>{item.label}</Text>
+              <View
+                style={[
+                  styles.iconBubble,
+                  { backgroundColor: active ? ink : categoryTintFor(item.tone, isDark) },
+                ]}
+              >
+                <Ionicons name={item.icon} size={17} color={active ? '#ffffff' : ink} />
+              </View>
+              <Text
+                style={[
+                  styles.itemLabel,
+                  { color: active ? ink : colors.textSecondary },
+                  active && styles.itemLabelActive,
+                ]}
+              >
+                {item.label}
+              </Text>
             </Pressable>
           );
         })}
@@ -71,17 +100,37 @@ export function AppSidebar() {
       <View style={styles.nav}>
         {TOOLS.map((item) => {
           const active = isActive(item.href);
+          const ink = categoryInk[item.tone];
           return (
             <Pressable
               key={item.href}
               onPress={() => go(item.href)}
-              style={({ pressed }) => [styles.item, active && styles.itemActive, pressed && styles.itemPressed]}
+              style={({ pressed }) => [
+                styles.item,
+                active && { backgroundColor: categoryTintFor(item.tone, isDark) },
+                pressed && styles.itemPressed,
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={item.label}
             >
-              <Ionicons name={item.icon} size={18} color={active ? colors.primary : colors.textMuted} />
-              <Text style={[styles.itemLabel, active && { color: colors.primary, fontWeight: '700' }]}>{item.label}</Text>
+              <View
+                style={[
+                  styles.iconBubble,
+                  { backgroundColor: active ? ink : categoryTintFor(item.tone, isDark) },
+                ]}
+              >
+                <Ionicons name={item.icon} size={17} color={active ? '#ffffff' : ink} />
+              </View>
+              <Text
+                style={[
+                  styles.itemLabel,
+                  { color: active ? ink : colors.textSecondary },
+                  active && styles.itemLabelActive,
+                ]}
+              >
+                {item.label}
+              </Text>
             </Pressable>
           );
         })}
@@ -114,13 +163,21 @@ const styles = themed({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 12,
+    minHeight: 44,
   },
-  itemActive: { backgroundColor: '#f0fdf4' },
+  iconBubble: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   itemPressed: { opacity: 0.75 },
   itemLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
+  itemLabelActive: { fontWeight: '700' },
   sectionLabel: {
     fontSize: 10.5,
     fontWeight: '700',

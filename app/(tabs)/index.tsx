@@ -25,6 +25,7 @@ import {
   Badge,
   WaterTracker,
   AppAlert,
+  Reveal,
 } from '@/components/ui';
 import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns, useGenerateInjectionSchedule } from '@/hooks';
 import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
@@ -36,7 +37,7 @@ import { costPerAppliedDose, restockAlerts, spendingInMonth, totalSpent } from '
 import { buildInsights } from '@/utils/insights';
 import { dateKey, shiftDateKey } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
-import { category } from '@/theme/tokens';
+import { category, categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -55,7 +56,8 @@ const SEVERITY_LABEL: Record<string, string> = {
 };
 
 export default function Dashboard() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const softTrack = isDark ? colors.cardPressed : '#ffffff';
   const { width } = useWindowDimensions();
   const showFAB = width < 960;
 
@@ -409,15 +411,15 @@ export default function Dashboard() {
       ? { color: '#1d4ed8', background: '#dbeafe' }
       : { color: '#b91c1c', background: '#fee2e2' };
 
-  const quickActions: { icon: AppIconName; title: string; to: string; color: string }[] = [
-    { icon: 'water', title: 'Nova dose', to: '/injections', color: category.dose },
-    { icon: 'scale', title: 'Novo peso', to: '/progress', color: category.weight },
-    { icon: 'alert-circle', title: 'Sintomas', to: '/side-effects', color: category.effect },
-    { icon: 'book', title: 'Diário', to: '/daily-log', color: category.diary },
-    { icon: 'cube', title: 'Estoque', to: '/inventory', color: category.stock },
-    { icon: 'sync', title: 'Rotação', to: '/injection-sites', color: category.calendar },
-    { icon: 'body', title: 'Medidas', to: '/measurements', color: category.weight },
-    { icon: 'restaurant', title: 'Alimentação', to: '/food', color: category.dose },
+  const quickActions: { icon: AppIconName; title: string; to: string; tone: CategoryTone }[] = [
+    { icon: 'water', title: 'Nova dose', to: '/injections', tone: 'dose' },
+    { icon: 'scale', title: 'Novo peso', to: '/progress', tone: 'weight' },
+    { icon: 'alert-circle', title: 'Sintomas', to: '/side-effects', tone: 'alert' },
+    { icon: 'book', title: 'Diário', to: '/daily-log', tone: 'diary' },
+    { icon: 'cube', title: 'Estoque', to: '/inventory', tone: 'stock' },
+    { icon: 'sync', title: 'Rotação', to: '/injection-sites', tone: 'calendar' },
+    { icon: 'body', title: 'Medidas', to: '/measurements', tone: 'pressure' },
+    { icon: 'restaurant', title: 'Alimentação', to: '/food', tone: 'effect' },
   ];
 
   const rawDateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
@@ -484,6 +486,7 @@ export default function Dashboard() {
         contentContainerStyle={styles.content}
       >
         {/* Cabeçalho: data + sequência */}
+        <Reveal delay={0}>
         <View style={styles.topRow}>
           <View style={styles.topInfo}>
             <Text style={styles.pageTitle}>Visão geral</Text>
@@ -494,40 +497,44 @@ export default function Dashboard() {
             </Text>
           </View>
           <View style={styles.headerRight}>
-            <View style={styles.datePill}>
-              <Ionicons name="calendar" size={14} color={colors.textMuted} />
-              <Text style={styles.datePillText}>{dateLabel}</Text>
+            <View style={[styles.datePill, { backgroundColor: categoryTintFor('calendar', isDark) }]}>
+              <Ionicons name="calendar" size={14} color={categoryInk.calendar} />
+              <Text style={[styles.datePillText, { color: categoryInk.calendar }]}>{dateLabel}</Text>
             </View>
             {streak > 0 && (
-              <View style={[styles.streakPill, { backgroundColor: colors.primarySoft }]}>
+              <View style={[styles.streakPill, { backgroundColor: categoryTintFor('effect', isDark) }]}>
                 <Ionicons name="flame" size={15} color={category.effect} />
-                <Text style={styles.streakText}>{streak}</Text>
+                <Text style={[styles.streakText, { color: categoryInk.effect }]}>{streak}</Text>
               </View>
             )}
           </View>
         </View>
+        </Reveal>
 
-        <Card padding={14} style={{ gap: 10 }}>
-          <WeekStrip days={weekDays} color={colors.primaryBright} />
+        <Reveal delay={45}>
+        <Card padding={14} tone="calendar" style={{ gap: 10 }}>
+          <WeekStrip days={weekDays} color={category.calendar} />
           <View style={styles.weekLegend}>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDotDone, { backgroundColor: colors.primaryBright }]}>
+              <View style={[styles.legendDotDone, { backgroundColor: category.calendar }]}>
                 <Ionicons name="checkmark" size={10} color="#ffffff" />
               </View>
               <Text style={styles.legendText}>Registrado</Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={styles.legendDotPending} />
+              <View style={[styles.legendDotPending, { borderColor: colors.textMuted }]} />
               <Text style={styles.legendText}>Pendente</Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.legendDotToday, { borderColor: colors.primaryBright }]} />
+              <View style={[styles.legendDotToday, { borderColor: category.calendar }]} />
               <Text style={styles.legendText}>Hoje</Text>
             </View>
           </View>
         </Card>
+        </Reveal>
 
         {!activeMed && (
+          <Reveal delay={45}>
           <Card padding={20}>
             <View style={styles.emptyContent}>
               <View style={styles.emptyIconBox}>
@@ -540,22 +547,24 @@ export default function Dashboard() {
               </Button>
             </View>
           </Card>
+          </Reveal>
         )}
 
         {/* Próxima injeção — card principal */}
         {activeMed && (
-          <Card padding={18} style={styles.mainCard}>
+          <Reveal delay={90}>
+          <Card padding={18} tone="dose" style={styles.mainCard}>
             <View style={styles.mainCardHeader}>
               <View style={styles.medInfo}>
-                <View style={[styles.medIcon, { backgroundColor: `${category.dose}1f` }]}>
-                  <AppIcon name={medIconName(activeMed.icon)} size={22} color={category.dose} />
+                <View style={[styles.medIcon, { backgroundColor: categoryInk.dose }]}>
+                  <AppIcon name={medIconName(activeMed.icon)} size={22} color="#ffffff" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.medName} numberOfLines={1}>
+                  <Text style={[styles.medName, { color: colors.text }]} numberOfLines={1}>
                     {activeMed.name}
                     {activeMed.brandName && activeMed.brandName !== activeMed.name ? ` (${activeMed.brandName})` : ''}
                   </Text>
-                  <Text style={styles.medDose} numberOfLines={1}>
+                  <Text style={[styles.medDose, { color: colors.textBody }]} numberOfLines={1}>
                     {formatDose(activeMed.currentDose, activeMed.doseUnit)} ·{' '}
                     {activeMed.intervalDays
                       ? `a cada ${activeMed.intervalDays} dias`
@@ -565,17 +574,17 @@ export default function Dashboard() {
                 </View>
               </View>
               <TouchableOpacity
-                style={styles.historyLink}
+                style={[styles.historyLink, { backgroundColor: isDark ? colors.cardAlt : '#ffffff' }]}
                 onPress={() => router.push('/injections')}
                 accessibilityRole="button"
                 accessibilityLabel="Ver histórico de injeções"
               >
-                <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+                <Ionicons name="time-outline" size={18} color={categoryInk.dose} />
               </TouchableOpacity>
             </View>
 
             {isOffPhase && (
-              <View style={styles.postBox}>
+              <View style={[styles.postBox, { backgroundColor: isDark ? colors.card : '#ffffff' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Ionicons name="flag" size={18} color="#0369a1" />
                   <Text style={styles.postTitle}>Encerrado · pós-tratamento</Text>
@@ -592,15 +601,31 @@ export default function Dashboard() {
             )}
 
             {!isOffPhase && nextInjection && (
-              <View style={[styles.nextInjectionCard, { backgroundColor: isOverdue ? colors.dangerSoft : colors.primarySoft }]}>
+              <View
+                style={[
+                  styles.nextInjectionCard,
+                  {
+                    backgroundColor: isOverdue
+                      ? isDark
+                        ? colors.dangerSoft
+                        : '#fff5f5'
+                      : isDark
+                      ? colors.card
+                      : '#ffffff',
+                    borderColor: isOverdue ? colors.danger : colors.primaryBorder,
+                  },
+                ]}
+              >
                 <View style={styles.nextInjStatus}>
                   <View style={[styles.statusDot, { backgroundColor: isOverdue ? colors.danger : category.dose }]} />
-                  <Text style={[styles.nextInjLabel, { color: isOverdue ? colors.danger : colors.primary }]}>
+                  <Text style={[styles.nextInjLabel, { color: isOverdue ? colors.danger : categoryInk.dose }]}>
                     {isOverdue ? 'Injeção atrasada' : 'Próxima injeção'}
                   </Text>
                 </View>
-                <Text style={styles.nextInjDate}>{formatDate(nextInjection.scheduledAt)}</Text>
-                {!isOverdue && countdown && <Text style={styles.nextInjCountdown}>{countdown}</Text>}
+                <Text style={[styles.nextInjDate, { color: colors.text }]}>{formatDate(nextInjection.scheduledAt)}</Text>
+                {!isOverdue && countdown && (
+                  <Text style={[styles.nextInjCountdown, { color: isDark ? '#86efac' : '#15803d' }]}>{countdown}</Text>
+                )}
                 <View style={styles.nextInjActions}>
                   <Button
                     variant={isOverdue ? 'destructive' : 'primary'}
@@ -618,8 +643,8 @@ export default function Dashboard() {
             )}
 
             {!isOffPhase && !nextInjection && (
-              <View style={styles.noInjCard}>
-                <Text style={styles.noInjText}>Nenhuma injeção agendada</Text>
+              <View style={[styles.noInjCard, { backgroundColor: isDark ? colors.card : '#ffffff' }]}>
+                <Text style={[styles.noInjText, { color: colors.textBody }]}>Nenhuma injeção agendada</Text>
                 <Button variant="outline" size="small" onPress={() => router.push('/dose-planner')}>
                   Planejar doses
                 </Button>
@@ -643,28 +668,31 @@ export default function Dashboard() {
               </View>
             )}
           </Card>
+          </Reveal>
         )}
 
         {stockAlerts.length > 0 && (
-          <Card padding={14} onPress={() => router.push('/inventory')} accessibilityLabel="Ver avisos de estoque">
+          <Reveal delay={130}>
+          <Card padding={14} tone="effect" onPress={() => router.push('/inventory')} accessibilityLabel="Ver avisos de estoque">
             <View style={styles.cardTitleRow}>
-              <View style={[styles.iconBox, { backgroundColor: `${category.effect}1f` }]}>
-                <Ionicons name="alert-circle" size={16} color={category.effect} />
+              <View style={[styles.iconBox, { backgroundColor: categoryInk.effect }]}>
+                <Ionicons name="alert-circle" size={17} color="#ffffff" />
               </View>
-              <Text style={styles.cardTitle}>Estoque</Text>
+              <Text style={[styles.cardTitle, { color: categoryInk.effect }]}>Estoque</Text>
               <Badge variant="warning" size="small">{stockAlerts.length} aviso(s)</Badge>
             </View>
             {stockAlerts.slice(0, 3).map((alert, index) => (
-              <Text key={`${alert.kind}-${index}`} style={styles.alertText}>• {alert.message}</Text>
+              <Text key={`${alert.kind}-${index}`} style={[styles.alertText, { color: colors.textBody }]}>• {alert.message}</Text>
             ))}
-            <Text style={styles.alertLink}>Ver estoque</Text>
+            <Text style={[styles.alertLink, { color: categoryInk.effect }]}>Ver estoque</Text>
           </Card>
+          </Reveal>
         )}
 
         {/* Grid masonry: duas colunas com alturas variadas */}
         <View style={styles.masonry}>
           {/* Coluna esquerda */}
-          <View style={styles.col}>
+          <Reveal delay={150} style={styles.col}>
             <MetricCard
               title="Peso atual"
               icon="scale"
@@ -693,28 +721,37 @@ export default function Dashboard() {
               )}
               {goalFraction != null && (
                 <View style={styles.goalWrap}>
-                  <ProgressBar value={goalFraction} color={category.goal} accessibilityLabel="Progresso da meta de peso" />
-                  <Text style={styles.goalText}>{Math.round(goalFraction * 100)}% da meta</Text>
+                  <ProgressBar
+                    value={goalFraction}
+                    color={category.goal}
+                    trackColor={softTrack}
+                    accessibilityLabel="Progresso da meta de peso"
+                  />
+                  <Text style={[styles.goalText, { color: categoryInk.goal }]}>
+                    {Math.round(goalFraction * 100)}% da meta
+                  </Text>
                 </View>
               )}
             </MetricCard>
 
             {activeMed && (
-              <Card padding={16} style={styles.siteCard}>
+              <Card padding={16} tone="calendar" style={styles.siteCard}>
                 <View style={styles.cardTitleRow}>
-                  <View style={[styles.iconBox, { backgroundColor: `${category.calendar}1f` }]}>
-                    <Ionicons name="location" size={16} color={category.calendar} />
+                  <View style={[styles.iconBox, { backgroundColor: categoryInk.calendar }]}>
+                    <Ionicons name="location" size={17} color="#ffffff" />
                   </View>
-                  <Text style={styles.cardTitle}>Onde aplicar</Text>
+                  <Text style={[styles.cardTitle, { color: categoryInk.calendar }]}>Onde aplicar</Text>
                 </View>
                 <BodySiteMap
                   height={168}
                   recommendedId={recommendedSite.id}
                   lastUsedId={lastUsedSite?.id}
+                  bodyColor={isDark ? '#5b6da8' : '#818cf8'}
+                  detailColor={isDark ? '#c7d2fe' : '#4338ca'}
                   onSelect={() => router.push('/injection-sites')}
                 />
-                <Text style={styles.siteName}>{recommendedSite.label}</Text>
-                <Text style={styles.siteHint}>
+                <Text style={[styles.siteName, { color: colors.text }]}>{recommendedSite.label}</Text>
+                <Text style={[styles.siteHint, { color: colors.textBody }]}>
                   {recommendedSite.count === 0 ? 'Ainda não usado' : `Usado ${recommendedSite.count}x`} · alterne os
                   lados a cada aplicação
                 </Text>
@@ -734,16 +771,16 @@ export default function Dashboard() {
                 <BarChart data={moodBars} height={60} color={category.mood} accessibilityLabel="Humor nos últimos dias" />
               )}
             </MetricCard>
-          </View>
+          </Reveal>
 
           {/* Coluna direita */}
-          <View style={styles.col}>
-            <Card padding={16} style={styles.ringCard}>
-              <View style={styles.cardTitleRow}>
-                <View style={[styles.iconBox, { backgroundColor: `${category.dose}1f` }]}>
-                  <Ionicons name="checkmark-circle" size={16} color={category.dose} />
+          <Reveal delay={190} style={styles.col}>
+            <Card padding={16} tone="dose" style={styles.ringCard}>
+              <View style={[styles.cardTitleRow, { flexWrap: 'wrap' }]}>
+                <View style={[styles.iconBox, { backgroundColor: categoryInk.dose }]}>
+                  <Ionicons name="checkmark-circle" size={17} color="#ffffff" />
                 </View>
-                <Text style={styles.cardTitle}>Adesão</Text>
+                <Text style={[styles.cardTitle, { color: categoryInk.dose }]}>Adesão</Text>
                 {nextLabel ? (
                   <Badge variant={isOverdue ? 'danger' : 'brand'} size="small" style={styles.nextBadge}>
                     {nextLabel}
@@ -754,7 +791,7 @@ export default function Dashboard() {
                 {adherenceSummary.expected === 0 ? (
                   <View style={styles.adherenceEmpty}>
                     <Ionicons name="checkmark-circle-outline" size={28} color={colors.textMuted} />
-                    <Text style={styles.adherenceEmptyText}>
+                    <Text style={[styles.adherenceEmptyText, { color: colors.textBody }]}>
                       Registre sua primeira dose para ver sua adesão
                     </Text>
                   </View>
@@ -764,22 +801,27 @@ export default function Dashboard() {
                     size={128}
                     strokeWidth={12}
                     color={category.dose}
+                    trackColor={softTrack}
                     value={`${adherenceSummary.percent ?? 0}%`}
                     caption={`no prazo: ${adherenceSummary.onTime}/${adherenceSummary.expected}`}
                     accessibilityLabel={`Adesão ${adherenceSummary.percent ?? 0}%: ${adherenceSummary.onTime} de ${adherenceSummary.expected} doses no prazo`}
                   />
                 )}
               </View>
-              {treatmentLabel ? <Text style={styles.ringSubtitle}>{treatmentLabel}</Text> : null}
+              {treatmentLabel ? (
+                <Text style={[styles.ringSubtitle, { color: colors.textBody }]}>{treatmentLabel}</Text>
+              ) : null}
             </Card>
 
-            <Card padding={16} style={styles.waterCard}>
+            <Card padding={16} tone="diary" style={styles.waterCard}>
               <View style={styles.cardTitleRow}>
-                <View style={[styles.iconBox, { backgroundColor: `${category.diary}1f` }]}>
-                  <Ionicons name="water" size={16} color={category.diary} />
+                <View style={[styles.iconBox, { backgroundColor: categoryInk.diary }]}>
+                  <Ionicons name="water" size={17} color="#ffffff" />
                 </View>
-                <Text style={styles.cardTitle} numberOfLines={1}>Água</Text>
-                <Text style={styles.waterGoal}>meta {(waterGoal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L</Text>
+                <Text style={[styles.cardTitle, { color: categoryInk.diary }]} numberOfLines={1}>Água</Text>
+                <Text style={[styles.waterGoal, { color: colors.textBody }]}>
+                  meta {(waterGoal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L
+                </Text>
               </View>
               <WaterTracker
                 value={waterMl}
@@ -800,25 +842,38 @@ export default function Dashboard() {
               subtitle={proteinGoal > 0 ? `Meta diária: ${proteinGoal} g` : 'Defina uma meta em Ajustes'}
             >
               {proteinGoal > 0 && (
-                <ProgressBar value={proteinToday / proteinGoal} color={category.stock} accessibilityLabel="Progresso da meta de proteína" />
+                <ProgressBar
+                  value={proteinToday / proteinGoal}
+                  color={category.stock}
+                  trackColor={softTrack}
+                  accessibilityLabel="Progresso da meta de proteína"
+                />
               )}
               <View style={styles.macroRow}>
                 <Pressable
-                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  style={({ pressed }) => [
+                    styles.macroBtn,
+                    { backgroundColor: isDark ? colors.cardAlt : '#ffffff' },
+                    pressed && styles.quickCardPressed,
+                  ]}
                   onPress={() => updateProtein(Math.max(0, proteinToday - 10))}
                   accessibilityRole="button"
                   accessibilityLabel="Remover 10 g de proteína"
                 >
-                  <Ionicons name="remove" size={18} color={colors.text} />
+                  <Ionicons name="remove" size={19} color={categoryInk.stock} />
                 </Pressable>
-                <Text style={styles.macroStep}>10 g</Text>
+                <Text style={[styles.macroStep, { color: colors.textBody }]}>10 g</Text>
                 <Pressable
-                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  style={({ pressed }) => [
+                    styles.macroBtn,
+                    { backgroundColor: isDark ? colors.cardAlt : '#ffffff' },
+                    pressed && styles.quickCardPressed,
+                  ]}
                   onPress={() => updateProtein(proteinToday + 10)}
                   accessibilityRole="button"
                   accessibilityLabel="Adicionar 10 g de proteína"
                 >
-                  <Ionicons name="add" size={18} color={category.stock} />
+                  <Ionicons name="add" size={19} color={categoryInk.stock} />
                 </Pressable>
               </View>
             </MetricCard>
@@ -833,25 +888,38 @@ export default function Dashboard() {
               subtitle={calorieGoal > 0 ? `Meta diária: ${calorieGoal} kcal` : 'Defina uma meta em Ajustes'}
             >
               {calorieGoal > 0 && (
-                <ProgressBar value={caloriesToday / calorieGoal} color={category.glucose} accessibilityLabel="Progresso da meta de calorias" />
+                <ProgressBar
+                  value={caloriesToday / calorieGoal}
+                  color={category.glucose}
+                  trackColor={softTrack}
+                  accessibilityLabel="Progresso da meta de calorias"
+                />
               )}
               <View style={styles.macroRow}>
                 <Pressable
-                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  style={({ pressed }) => [
+                    styles.macroBtn,
+                    { backgroundColor: isDark ? colors.cardAlt : '#ffffff' },
+                    pressed && styles.quickCardPressed,
+                  ]}
                   onPress={() => updateCalories(Math.max(0, caloriesToday - 100))}
                   accessibilityRole="button"
                   accessibilityLabel="Remover 100 kcal"
                 >
-                  <Ionicons name="remove" size={18} color={colors.text} />
+                  <Ionicons name="remove" size={19} color={categoryInk.glucose} />
                 </Pressable>
-                <Text style={styles.macroStep}>100 kcal</Text>
+                <Text style={[styles.macroStep, { color: colors.textBody }]}>100 kcal</Text>
                 <Pressable
-                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  style={({ pressed }) => [
+                    styles.macroBtn,
+                    { backgroundColor: isDark ? colors.cardAlt : '#ffffff' },
+                    pressed && styles.quickCardPressed,
+                  ]}
                   onPress={() => updateCalories(caloriesToday + 100)}
                   accessibilityRole="button"
                   accessibilityLabel="Adicionar 100 kcal"
                 >
-                  <Ionicons name="add" size={18} color={category.glucose} />
+                  <Ionicons name="add" size={19} color={categoryInk.glucose} />
                 </Pressable>
               </View>
             </MetricCard>
@@ -897,28 +965,33 @@ export default function Dashboard() {
                 onPress={() => router.push('/inventory')}
               />
             )}
-          </View>
+          </Reveal>
         </View>
 
         {/* Registro rápido */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Registro rápido</Text>
           <View style={styles.quickGrid}>
-            {quickActions.map((action) => (
-              <Pressable
-                key={action.to}
-                onPress={() => router.push(action.to as never)}
-                style={({ pressed }) => [styles.quickCard, { backgroundColor: colors.card }, pressed && styles.quickCardPressed]}
-                accessibilityRole="button"
-                accessibilityLabel={action.title}
-              >
-                <View style={[styles.quickIconBox, { backgroundColor: `${action.color}1f` }]}>
-                  <Ionicons name={action.icon} size={18} color={action.color} />
-                </View>
-                <Text style={styles.quickTitle} numberOfLines={2}>
-                  {action.title}
-                </Text>
-              </Pressable>
+            {quickActions.map((action, index) => (
+              <Reveal key={action.to} delay={Math.min(index, 7) * 45} style={styles.quickCell}>
+                <Pressable
+                  onPress={() => router.push(action.to as never)}
+                  style={({ pressed }) => [
+                    styles.quickCard,
+                    { backgroundColor: categoryTintFor(action.tone, isDark) },
+                    pressed && styles.quickCardPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.title}
+                >
+                  <View style={[styles.quickIconBox, { backgroundColor: categoryInk[action.tone] }]}>
+                    <Ionicons name={action.icon} size={19} color="#ffffff" />
+                  </View>
+                  <Text style={[styles.quickTitle, { color: categoryInk[action.tone] }]} numberOfLines={2}>
+                    {action.title}
+                  </Text>
+                </Pressable>
+              </Reveal>
             ))}
           </View>
         </View>
@@ -927,15 +1000,17 @@ export default function Dashboard() {
         {activeSideEffects && activeSideEffects.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Efeitos ativos</Text>
-            <Card padding={0}>
+            <Card padding={0} tone="effect">
               {activeSideEffects.slice(0, 3).map((se, index) => (
                 <View key={se.id} style={[styles.listRow, index > 0 && styles.listRowBorder]}>
-                  <View style={[styles.dotIcon, { backgroundColor: `${category.effect}1f` }]}>
-                    <Ionicons name="alert-circle" size={16} color={category.effect} />
+                  <View style={[styles.dotIcon, { backgroundColor: categoryInk.effect }]}>
+                    <Ionicons name="alert-circle" size={17} color="#ffffff" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.listTitle}>{se.name}</Text>
-                    <Text style={styles.listSub}>Iniciado em {formatDate(se.startedAt, true)}</Text>
+                    <Text style={[styles.listTitle, { color: colors.text }]}>{se.name}</Text>
+                    <Text style={[styles.listSub, { color: colors.textBody }]}>
+                      Iniciado em {formatDate(se.startedAt, true)}
+                    </Text>
                   </View>
                   <Badge
                     variant={se.severity === 'severe' ? 'danger' : se.severity === 'moderate' ? 'warning' : 'success'}
@@ -975,14 +1050,14 @@ export default function Dashboard() {
               ))}
             </View>
           </View>
-          <Card padding={18} style={styles.chartCard}>
+          <Card padding={18} style={styles.chartCard} tone="weight">
             {periodData.weights.length > 0 ? (
               <>
                 <WeightChart
                   points={periodData.weights.map((p) => ({ date: p.measuredAt, weight: p.weight }))}
                   height={120}
                 />
-                <Text style={styles.chartDesc}>
+                <Text style={[styles.chartDesc, { color: colors.textBody }]}>
                   {periodData.weights.length === 1
                     ? 'Registre mais de uma medição para ver a variação.'
                     : periodData.change != null && periodData.change !== 0
@@ -1038,17 +1113,24 @@ export default function Dashboard() {
           ) : (
             <View style={styles.insightList}>
               {insights.map((insight) => {
+                const insightTone: CategoryTone =
+                  insight.tone === 'positive' ? 'stock' : insight.tone === 'attention' ? 'effect' : 'weight';
                 const tone =
-                  insight.tone === 'positive'
-                    ? category.dose
-                    : insight.tone === 'attention'
+                  insightTone === 'stock'
+                    ? category.stock
+                    : insightTone === 'effect'
                     ? category.effect
                     : category.weight;
                 return (
-                  <Card key={insight.id} padding={14} style={{ borderLeftWidth: 3, borderLeftColor: tone }}>
-                    <Text style={styles.insightTitle}>{insight.title}</Text>
-                    <Text style={styles.insightDetail}>{insight.detail}</Text>
-                    <Text style={styles.insightBasis}>Base: {insight.basis}</Text>
+                  <Card
+                    key={insight.id}
+                    padding={14}
+                    tone={insightTone}
+                    style={{ borderLeftWidth: 4, borderLeftColor: tone }}
+                  >
+                    <Text style={[styles.insightTitle, { color: colors.text }]}>{insight.title}</Text>
+                    <Text style={[styles.insightDetail, { color: colors.textBody }]}>{insight.detail}</Text>
+                    <Text style={[styles.insightBasis, { color: colors.textMuted }]}>Base: {insight.basis}</Text>
                   </Card>
                 );
               })}
@@ -1103,7 +1185,7 @@ const styles = themed({
   legendDotDone: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   legendDotPending: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#bdbdbd' },
   legendDotToday: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
-  legendText: { fontSize: 11.5, color: '#737373', fontWeight: '600' },
+  legendText: { fontSize: 11.5, color: '#404040', fontWeight: '600' },
   postBox: { backgroundColor: '#e0f2fe', borderRadius: 16, padding: 14, gap: 6 },
   postTitle: { fontSize: 14, fontWeight: '700', color: '#075985' },
   postText: { fontSize: 13, fontWeight: '600', color: '#0c4a6e' },
@@ -1119,7 +1201,7 @@ const styles = themed({
   medName: { fontSize: 17, fontWeight: '700', color: '#171717' },
   medDose: { fontSize: 13, color: '#737373', marginTop: 2 },
   historyLink: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#efefef' },
-  nextInjectionCard: { padding: 14, borderRadius: 16, gap: 2 },
+  nextInjectionCard: { padding: 14, borderRadius: 16, gap: 2, borderWidth: 1 },
   nextInjStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   nextInjLabel: { fontSize: 12.5, fontWeight: '700' },
@@ -1167,19 +1249,17 @@ const styles = themed({
   periodLabelActive: { color: '#171717', fontWeight: '700' },
 
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickCell: { flexBasis: '30%', flexGrow: 1, minWidth: 96 },
   quickCard: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    minWidth: 96,
     alignItems: 'center',
     gap: 8,
     paddingVertical: 14,
     paddingHorizontal: 8,
-    borderRadius: 18,
+    borderRadius: 20,
   },
   quickCardPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  quickIconBox: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  quickTitle: { fontSize: 12.5, fontWeight: '600', color: '#171717', textAlign: 'center' },
+  quickIconBox: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quickTitle: { fontSize: 12.5, fontWeight: '700', color: '#171717', textAlign: 'center' },
 
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   listRowBorder: { borderTopWidth: 1, borderTopColor: '#ececec' },

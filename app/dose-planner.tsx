@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch, AppIcon } from '@/components/ui';
+import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch, AppIcon, ToneIcon } from '@/components/ui';
 import { formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor, stepStartDays, titrationIndexAtTime, isIntervalBelowMinimum } from '@/utils/dosing';
 import { dosageAlerts, stockCoverage } from '@/utils/inventory';
@@ -506,8 +506,9 @@ export default function DosePlannerScreen() {
     : null;
 
   const configCard = (
-    <Card style={styles.configCard}>
+    <Card style={styles.configCard} tone="dose">
       <View style={styles.cardHeader}>
+        <ToneIcon name="add-circle" tone="dose" boxSize={34} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>Novo agendamento</Text>
           {selectedMed ? (
@@ -688,8 +689,9 @@ export default function DosePlannerScreen() {
   );
 
   const previewCard = (
-    <Card style={styles.previewCard}>
+    <Card style={styles.previewCard} tone="goal">
       <View style={styles.cardHeader}>
+        <ToneIcon name="eye" tone="goal" boxSize={34} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>Prévia</Text>
           <Text style={styles.cardHint}>
@@ -788,7 +790,7 @@ export default function DosePlannerScreen() {
       </Text>
 
       {!isOffPhase && needsRetroactive && selectedMed && (
-        <Card style={styles.retroCard}>
+        <Card style={styles.retroCard} tone="effect">
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.retroTitle}>Tratamento começou em {formatDateOnly(selectedMed.startDate)}</Text>
             <Text style={styles.retroText}>
@@ -802,7 +804,7 @@ export default function DosePlannerScreen() {
       )}
 
       {userMeds.length > 1 && (
-        <Card style={styles.medSelector}>
+        <Card style={styles.medSelector} tone="calendar">
           <Text style={styles.fieldLabel}>Medicamento</Text>
           <View style={styles.medOptions}>
             {userMeds.map(med => {
@@ -827,8 +829,9 @@ export default function DosePlannerScreen() {
       )}
 
       {titrationSteps.length > 0 && medPhase === 'titration' && (
-        <Card style={styles.titrationCard}>
+        <Card style={styles.titrationCard} tone="dose">
           <View style={styles.cardHeader}>
+            <ToneIcon name="git-branch" tone="dose" boxSize={34} />
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Titulação</Text>
               <Text style={styles.cardHint}>
@@ -870,7 +873,7 @@ export default function DosePlannerScreen() {
       )}
 
       {isOffPhase && (
-        <Card style={styles.retroCard}>
+        <Card style={styles.retroCard} tone="calendar">
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.retroTitle}>Tratamento encerrado / pós-tratamento</Text>
             <Text style={styles.retroText}>O agendamento de doses está pausado. Peso, medidas, composição, alimentação e diário continuam ativos. Para retomar, altere a fase em Ajustes.</Text>
@@ -878,8 +881,13 @@ export default function DosePlannerScreen() {
         </Card>
       )}
       {freePlan && (
-        <Card style={styles.titrationCard}>
-          <Text style={styles.cardTitle}>Plano livre · {medPhase === 'maintenance' ? 'Manutenção' : 'Redução'}</Text>
+        <Card style={styles.titrationCard} tone="goal">
+          <View style={styles.rowTitle}>
+            <ToneIcon name="options" tone="goal" boxSize={34} />
+            <Text style={[styles.cardTitle, { flex: 1 }]}>
+              Plano livre · {medPhase === 'maintenance' ? 'Manutenção' : 'Redução'}
+            </Text>
+          </View>
           <Text style={styles.retroText}>A agenda usa a dose e o intervalo escolhidos por você, sem titulação automática. {PHASE_DOSE_NOTICE}</Text>
         </Card>
       )}
@@ -891,14 +899,17 @@ export default function DosePlannerScreen() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Agendadas</Text>
+          <View style={styles.rowTitle}>
+            <ToneIcon name="calendar" tone="calendar" />
+            <Text style={styles.sectionTitle}>Agendadas</Text>
+          </View>
           <TouchableOpacity onPress={() => router.push('/injections')} accessibilityRole="button">
             <Text style={styles.linkText}>Ver todas</Text>
           </TouchableOpacity>
         </View>
 
         <View style={[styles.agendaRow, wide && styles.agendaRowWide]}>
-          <Card style={[styles.calendarCard, wide && styles.halfCard]}>
+          <Card style={[styles.calendarCard, wide && styles.halfCard]} tone="calendar">
             <View style={styles.calendarHeader}>
             <TouchableOpacity
               onPress={() => changeMonth(-1)}
@@ -967,8 +978,9 @@ export default function DosePlannerScreen() {
           ))}
         </Card>
 
-        <Card style={[styles.dayCard, wide && styles.halfCard]}>
+        <Card style={[styles.dayCard, wide && styles.halfCard]} tone="dose">
           <View style={styles.cardHeader}>
+            <ToneIcon name="time" tone="dose" boxSize={32} size={16} />
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{dayTitle(selectedDay)}</Text>
               <Text style={styles.cardHint}>
@@ -1087,6 +1099,7 @@ const styles = themed({
   medChipText: { fontSize: 12.5, fontWeight: '600', color: '#52525b' },
   medChipTextActive: { color: '#166534' },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#18181b' },
   cardHint: { fontSize: 11.5, color: '#71717a', marginTop: 2 },
   titrationCard: { padding: 14, gap: 10 },
@@ -1128,14 +1141,14 @@ const styles = themed({
   timelineLine: { width: 2, flex: 1, backgroundColor: '#bae6fd', marginTop: 2, marginBottom: -4 },
   timelineDose: { fontSize: 14, fontWeight: '700', color: '#171717' },
   timelineDates: { fontSize: 12, color: '#737373', marginBottom: 10 },
-  retroCard: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap', backgroundColor: '#e0f2fe' },
+  retroCard: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   retroTitle: { fontSize: 14, fontWeight: '700', color: '#075985' },
   retroText: { fontSize: 12.5, color: '#0c4a6e', lineHeight: 18 },
   holdHintOk: { fontSize: 11.5, color: '#166534', lineHeight: 16, fontWeight: '600' },
   invalidDate: { fontSize: 11.5, color: '#ef4444', fontWeight: '600' },
   formRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
   fieldLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  fieldLabel: { fontSize: 11, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.4 },
+  fieldLabel: { fontSize: 12.5, fontWeight: '700', color: '#525252', letterSpacing: 0 },
   segmented: { flexDirection: 'row', gap: 4, backgroundColor: '#eef2f7', padding: 4, borderRadius: 10 },
   segment: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8 },
   segmentActive: { backgroundColor: '#fff' },

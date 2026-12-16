@@ -14,6 +14,9 @@ import {
   ScreenHeader,
   TimeField,
   VitalsChart,
+  toneFromCategoryColor,
+  ToneIcon,
+  type AppIconName,
 } from '@/components/ui';
 import {
   useBodyMeasurements,
@@ -55,9 +58,20 @@ import {
   type CompositionEntryLike,
 } from '@/utils/composition';
 import { pickReferenceWeight } from '@/utils/weight';
-import { themed } from '@/theme';
+import { themed, useTheme } from '@/theme';
+import { categoryInk } from '@/theme/tokens';
 
 type Tab = 'medidas' | 'composicao' | 'fotos';
+
+const FIELD_ICONS: Record<string, AppIconName> = {
+  waist: 'resize',
+  hip: 'body',
+  abdomen: 'ellipse',
+  chest: 'body',
+  arm: 'barbell',
+  thigh: 'walk',
+  neck: 'person',
+};
 type Period = 30 | 90 | 180 | 0;
 
 const emptyMeasureForm = {
@@ -108,6 +122,7 @@ function timeOf(ms: number): string {
 }
 
 export default function MeasurementsScreen() {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ tab?: string }>();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -433,7 +448,7 @@ export default function MeasurementsScreen() {
             )}
 
             {entries.length === 0 ? (
-              <Card>
+              <Card tone="weight">
                 <EmptyState
                   icon="resize-outline"
                   title="Nenhuma medida registrada"
@@ -452,13 +467,23 @@ export default function MeasurementsScreen() {
                     const first = series[0]?.value;
                     const last = series[series.length - 1]?.value;
                     const delta = first != null && last != null && series.length > 1 ? last - first : null;
+                    const fieldTone = toneFromCategoryColor(item.color);
                     return (
-                      <Card key={item.key} padding={14} style={styles.latestCard}>
+                      <Card key={item.key} padding={14} style={styles.latestCard} tone={fieldTone}>
                         <View style={styles.latestHeader}>
-                          <View style={[styles.dot, { backgroundColor: item.color }]} />
-                          <Text style={styles.latestLabel}>{item.label}</Text>
+                          <ToneIcon
+                            name={FIELD_ICONS[item.key] ?? 'body'}
+                            tone={fieldTone ?? 'weight'}
+                            size={15}
+                            boxSize={28}
+                          />
+                          <Text style={[styles.latestLabel, fieldTone ? { color: categoryInk[fieldTone] } : null]}>
+                            {item.label}
+                          </Text>
                         </View>
-                        <Text style={styles.latestValue}>{value != null ? formatMeasure(value, unit) : '—'}</Text>
+                        <Text style={[styles.latestValue, { color: colors.text }]}>
+                          {value != null ? formatMeasure(value, unit) : '—'}
+                        </Text>
                         {delta != null ? (
                           <Text style={[styles.latestDelta, { color: delta <= 0 ? '#15803d' : '#dc2626' }]}>
                             {delta > 0 ? '+' : ''}{formatMeasure(Math.abs(delta), unit)} desde o 1º registro
@@ -472,22 +497,37 @@ export default function MeasurementsScreen() {
                 </View>
 
                 <View style={[styles.ratioRow, !wide && { flexDirection: 'column' }]}>
-                  <Card padding={14} style={styles.ratioCard}>
-                    <Text style={styles.ratioLabel}>Relação cintura/quadril</Text>
-                    <Text style={styles.ratioValue}>{whr != null ? whr.toFixed(2).replace('.', ',') : '—'}</Text>
-                    <Text style={styles.ratioHint}>Número neutro calculado (cintura ÷ quadril). Sem classificação de risco.</Text>
+                  <Card padding={14} style={styles.ratioCard} tone="goal">
+                    <View style={styles.titleRow}>
+                      <ToneIcon name="git-compare" tone="goal" size={15} boxSize={28} />
+                      <Text style={[styles.ratioLabel, { color: categoryInk.goal }]}>Relação cintura/quadril</Text>
+                    </View>
+                    <Text style={[styles.ratioValue, { color: colors.text }]}>
+                      {whr != null ? whr.toFixed(2).replace('.', ',') : '—'}
+                    </Text>
+                    <Text style={[styles.ratioHint, { color: colors.textBody }]}>
+                      Número neutro calculado (cintura ÷ quadril). Sem classificação de risco.
+                    </Text>
                   </Card>
-                  <Card padding={14} style={styles.ratioCard}>
-                    <Text style={styles.ratioLabel}>Relação cintura/altura</Text>
-                    <Text style={styles.ratioValue}>{whtr != null ? whtr.toFixed(2).replace('.', ',') : '—'}</Text>
-                    <Text style={styles.ratioHint}>
+                  <Card padding={14} style={styles.ratioCard} tone="diary">
+                    <View style={styles.titleRow}>
+                      <ToneIcon name="analytics" tone="diary" size={15} boxSize={28} />
+                      <Text style={[styles.ratioLabel, { color: categoryInk.diary }]}>Relação cintura/altura</Text>
+                    </View>
+                    <Text style={[styles.ratioValue, { color: colors.text }]}>
+                      {whtr != null ? whtr.toFixed(2).replace('.', ',') : '—'}
+                    </Text>
+                    <Text style={[styles.ratioHint, { color: colors.textBody }]}>
                       {whtr != null ? 'Número neutro calculado (cintura ÷ altura). Sem classificação de risco.' : 'Informe altura e cintura para calcular.'}
                     </Text>
                   </Card>
                 </View>
 
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Evolução</Text>
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="trending-up" tone={toneFromCategoryColor(selectedField.color) ?? 'weight'} />
+                    <Text style={styles.sectionTitle}>Evolução</Text>
+                  </View>
                   <View style={styles.chips}>
                     {fieldsToShow.map((item) => {
                       const active = selectedField.key === item.key;
@@ -504,7 +544,7 @@ export default function MeasurementsScreen() {
                       );
                     })}
                   </View>
-                  <Card padding={16}>
+                  <Card padding={16} tone={toneFromCategoryColor(selectedField.color) ?? 'weight'}>
                     {chartSeries.length === 0 ? (
                       <EmptyState
                         icon="analytics-outline"
@@ -525,8 +565,11 @@ export default function MeasurementsScreen() {
                 </View>
 
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Histórico ({filteredMeasures.length})</Text>
-                  <Card padding={0}>
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="time" tone="calendar" />
+                    <Text style={styles.sectionTitle}>Histórico ({filteredMeasures.length})</Text>
+                  </View>
+                  <Card padding={0} tone="calendar">
                     {[...filteredMeasures].reverse().map((entry, index) => (
                       <View key={entry.id} style={[styles.row, index > 0 && styles.rowBorder]}>
                         <View style={{ flex: 1, minWidth: 0 }}>
@@ -562,9 +605,9 @@ export default function MeasurementsScreen() {
               </Card>
             )}
 
-            <Card style={styles.warnBox} padding={12}>
-              <Ionicons name="information-circle" size={18} color="#0369a1" />
-              <Text style={styles.warnText}>
+            <Card style={styles.warnBox} padding={12} tone="diary">
+              <ToneIcon name="information-circle" tone="diary" size={16} boxSize={28} />
+              <Text style={[styles.warnText, { color: colors.textBody }]}>
                 Valores de bioimpedância variam entre aparelhos e condições (hidratação, horário). Compare apenas registros do mesmo aparelho/fonte. Massa gorda e magra sem valor informado são calculadas pelo peso × % de gordura e aparecem marcadas como “calculado”.
               </Text>
             </Card>
@@ -595,7 +638,7 @@ export default function MeasurementsScreen() {
             )}
 
             {weights.length === 0 ? (
-              <Card>
+              <Card tone="weight">
                 <EmptyState
                   icon="body-outline"
                   title="Nenhum registro de peso/composição"
@@ -607,8 +650,11 @@ export default function MeasurementsScreen() {
               </Card>
             ) : (
               <>
-                <Card padding={16} style={{ gap: 8 }}>
-                  <Text style={styles.chartTitle}>Peso, massa magra e massa gorda (kg)</Text>
+                <Card padding={16} style={{ gap: 8 }} tone="weight">
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="stats-chart" tone="weight" />
+                    <Text style={[styles.chartTitle, { color: categoryInk.weight }]}>Peso, massa magra e massa gorda (kg)</Text>
+                  </View>
                   {compSeries[0].points.length === 0 ? (
                     <Text style={styles.emptyText}>Nenhum registro de composição neste recorte.</Text>
                   ) : (
@@ -619,8 +665,11 @@ export default function MeasurementsScreen() {
                   </Text>
                 </Card>
 
-                <Card padding={16} style={{ gap: 10 }}>
-                  <Text style={styles.chartTitle}>Do que mudou</Text>
+                <Card padding={16} style={{ gap: 10 }} tone="goal">
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="swap-vertical" tone="goal" />
+                    <Text style={[styles.chartTitle, { color: categoryInk.goal }]}>Do que mudou</Text>
+                  </View>
                   {comparable.length < 2 ? (
                     <Text style={styles.emptyText}>
                       Informe o aparelho/fonte em pelo menos dois registros para comparar massa gorda e massa magra entre datas.
@@ -682,12 +731,15 @@ export default function MeasurementsScreen() {
 
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Registros ({compEntries.length})</Text>
+                    <View style={styles.titleRow}>
+                      <ToneIcon name="list" tone="weight" />
+                      <Text style={styles.sectionTitle}>Registros ({compEntries.length})</Text>
+                    </View>
                     <Text style={styles.ratioHint}>
                       {refWeight ? `Referência: ${formatDateOnly(refWeight.measuredAt)}` : ''}
                     </Text>
                   </View>
-                  <Card padding={0}>
+                  <Card padding={0} tone="calendar">
                     {[...compEntries].reverse().map((entry, index) => {
                       const raw = weights.find((w) => w.id === entry.id) as (typeof weights)[number] | undefined;
                       const fat = derivedFatMass(entry);
@@ -733,14 +785,14 @@ export default function MeasurementsScreen() {
           </>
         ) : (
           <>
-            <Card style={styles.warnBox} padding={12}>
-              <Ionicons name="information-circle" size={18} color="#0369a1" />
-              <Text style={styles.warnText}>
-                As fotos ficam armazenadas localmente no aparelho/navegador (recomprimidas em JPEG ~1280 px, sem EXIF/GPS). Elas s? entram no backup se você escolher incluí-las, o que aumenta o tamanho do arquivo. Excluir as fotos não apaga medidas nem peso.
+            <Card style={styles.warnBox} padding={12} tone="diary">
+              <ToneIcon name="information-circle" tone="diary" size={16} boxSize={28} />
+              <Text style={[styles.warnText, { color: colors.textBody }]}>
+                As fotos ficam armazenadas localmente no aparelho/navegador (recomprimidas em JPEG ~1280 px, sem EXIF/GPS). Elas só entram no backup se você escolher incluí-las, o que aumenta o tamanho do arquivo. Excluir as fotos não apaga medidas nem peso.
               </Text>
             </Card>
             {sortedPhotos.length === 0 ? (
-              <Card>
+              <Card tone="mood">
                 <EmptyState
                   icon="camera-outline"
                   title="Nenhuma foto de progresso"
@@ -752,8 +804,11 @@ export default function MeasurementsScreen() {
               </Card>
             ) : (
               <>
-                <Card padding={16} style={{ gap: 10 }}>
-                  <Text style={styles.chartTitle}>Comparar antes e depois</Text>
+                <Card padding={16} style={{ gap: 10 }} tone="mood">
+                  <View style={styles.titleRow}>
+                    <ToneIcon name="images" tone="mood" />
+                    <Text style={[styles.chartTitle, { color: categoryInk.mood }]}>Comparar antes e depois</Text>
+                  </View>
                   <Text style={styles.compareLabel}>Antes:</Text>
                   <View style={styles.chips}>
                     {sortedPhotos.map((photo) => {
@@ -794,7 +849,10 @@ export default function MeasurementsScreen() {
 
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Fotos ({sortedPhotos.length})</Text>
+                    <View style={styles.titleRow}>
+                      <ToneIcon name="camera" tone="mood" />
+                      <Text style={styles.sectionTitle}>Fotos ({sortedPhotos.length})</Text>
+                    </View>
                     <Button
                       variant="ghost"
                       size="small"
@@ -808,7 +866,7 @@ export default function MeasurementsScreen() {
                       Excluir só as fotos
                     </Button>
                   </View>
-                  <Card padding={0}>
+                  <Card padding={0} tone="calendar">
                     {[...sortedPhotos].reverse().map((photo, index) => (
                       <View key={photo.id} style={[styles.row, index > 0 && styles.rowBorder]}>
                         <Image source={{ uri: photo.thumbnail ?? photo.fileUri ?? undefined }} style={styles.photoThumbSmall} />
@@ -976,6 +1034,7 @@ const styles = themed({
   ratioHint: { fontSize: 11.5, color: '#6b6b6b', lineHeight: 16 },
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0', borderWidth: 1.5, borderColor: 'transparent' },

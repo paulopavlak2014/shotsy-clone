@@ -48,7 +48,7 @@ export function BarChart({
                   maxWidth: 16,
                   height: barHeight,
                   borderRadius: 8,
-                  backgroundColor: isActive ? color : colors.cardPressed,
+                  backgroundColor: isActive ? color : `${color}40`,
                 }}
               />
             </View>
