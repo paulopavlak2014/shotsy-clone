@@ -7,3 +7,4 @@ export * from './useDailyLogs';
 export * from './useInventory';
 export * from './useVitalSigns';
 export * from './useBodyMeasurements';
+export * from './useFood';

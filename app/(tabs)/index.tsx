@@ -406,6 +406,7 @@ export default function Dashboard() {
     { icon: 'cube', title: 'Estoque', to: '/inventory', color: category.stock },
     { icon: 'sync', title: 'Rotação', to: '/injection-sites', color: category.calendar },
     { icon: 'body', title: 'Medidas', to: '/body-measurements', color: category.weight },
+    { icon: 'restaurant', title: 'Alimentação', to: '/food', color: category.dose },
   ];
 
   const rawDateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
@@ -429,6 +430,7 @@ export default function Dashboard() {
       waterMl: patch.waterMl ?? (todayLog?.waterMl ?? 0),
       proteinG: patch.proteinG ?? (todayLog?.proteinG ?? null),
       calories: patch.calories ?? (todayLog?.calories ?? null),
+      proteinOverride: todayLog?.proteinOverride ?? false,
       notes: todayLog?.notes ?? null,
     });
   };

@@ -13,6 +13,7 @@ const MAIN = [
 ] as const;
 
 const TOOLS = [
+  { href: '/food', label: 'Alimentação', icon: 'restaurant-outline' },
   { href: '/body-measurements', label: 'Medidas', icon: 'body-outline' },
   { href: '/inventory', label: 'Estoque', icon: 'cube-outline' },
   { href: '/daily-log', label: 'Diário', icon: 'book-outline' },

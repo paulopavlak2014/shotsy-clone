@@ -79,6 +79,11 @@ export async function resetDatabase(): Promise<void> {
   handle.execSync('BEGIN');
   try {
     for (const table of [
+      'food_entries',
+      'custom_foods',
+      'saved_meals',
+      'food_favorites',
+      'food_portions',
       'reminders',
       'side_effects',
       'injections',

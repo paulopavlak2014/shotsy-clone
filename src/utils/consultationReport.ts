@@ -44,6 +44,9 @@ export interface ConsultationVital {
 export interface ConsultationNote {
   logDate: string;
   notes?: string | null;
+  proteinG?: number | null;
+  calories?: number | null;
+  waterMl?: number | null;
 }
 
 export interface ConsultationInput {
@@ -163,6 +166,14 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
             m.arm ?? '—',
             m.thigh ?? '—',
           ]),
+      },
+      {
+        title: 'Alimenta\u00e7\u00e3o (prote\u00edna e calorias)',
+        columns: ['Data', 'Prote\u00edna (g)', 'Calorias (kcal)'],
+        rows: (input.notes ?? [])
+          .filter((note) => (note.proteinG != null || note.calories != null) && new Date(note.logDate + 'T12:00:00').getTime() >= cutoff)
+          .sort((a, b) => (a.logDate < b.logDate ? -1 : 1))
+          .map((note) => [note.logDate.split('-').reverse().join('/'), note.proteinG ?? '\u2014', note.calories ?? '\u2014']),
       },
       {
         title: 'Press\u00e3o e glicemia',

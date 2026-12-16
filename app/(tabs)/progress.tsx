@@ -201,6 +201,14 @@ export default function ProgressScreen() {
           ]),
       },
       {
+        title: 'Alimenta\u00e7\u00e3o (prote\u00edna e calorias)',
+        columns: ['Data', 'Prote\u00edna (g)', 'Calorias (kcal)'],
+        rows: [...dailyLogs]
+          .filter((entry) => entry.proteinG != null || entry.calories != null)
+          .sort((a, b) => (a.logDate < b.logDate ? -1 : 1))
+          .map((entry) => [entry.logDate.split('-').reverse().join('/'), entry.proteinG ?? '\u2014', entry.calories ?? '\u2014']),
+      },
+      {
         title: 'Press\u00e3o e glicemia',
         columns: ['Data', 'Tipo', 'Valor', 'Observa\u00e7\u00f5es'],
         rows: [...vitalSigns]

@@ -6,7 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, UserMedicationWithInfo } from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, UserMedicationWithInfo } from '@/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { db } from '@/db';
+import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions } from '@/db/schema';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
@@ -127,6 +130,13 @@ export default function SettingsScreen() {
   const { data: allMeds = [] } = useMedications();
   const { data: settings } = useSettings();
   const { data: weightEntries = [] } = useWeightEntries();
+  const { data: dailyLogsData = [] } = useDailyLogs(5000);
+  const { data: foodEntriesData = [] } = useFoodEntries(5000);
+  const { data: customFoodsData = [] } = useCustomFoods();
+  const { data: savedMealsData = [] } = useSavedMeals();
+  const { data: foodFavoritesData = [] } = useFoodFavorites();
+  const { data: foodPortionsData } = useFoodPortions();
+  const queryClient = useQueryClient();
   const { data: allInjections = [] } = useAllInjections();
   const { data: allSideEffects = [] } = useAllSideEffects();
   const appVersion = appConfig.expo.version;
@@ -583,6 +593,12 @@ export default function SettingsScreen() {
             weights: weightEntries,
             injections: allInjections,
             sideEffects: allSideEffects,
+            dailyLogs: dailyLogsData,
+            foodEntries: foodEntriesData,
+            customFoods: customFoodsData,
+            savedMeals: savedMealsData,
+            foodFavorites: foodFavoritesData,
+            foodPortions: foodPortionsData ?? [],
           },
           null,
           2
@@ -654,6 +670,12 @@ export default function SettingsScreen() {
     const weights: any[] = Array.isArray(data?.weights) ? data.weights : [];
     const injections: any[] = Array.isArray(data?.injections) ? data.injections : [];
     const effects: any[] = Array.isArray(data?.sideEffects) ? data.sideEffects : [];
+    const importedDaily = Array.isArray(data?.dailyLogs) ? data.dailyLogs : [];
+    const importedFoodEntries = Array.isArray(data?.foodEntries) ? data.foodEntries : [];
+    const importedCustomFoods = Array.isArray(data?.customFoods) ? data.customFoods : [];
+    const importedSavedMeals = Array.isArray(data?.savedMeals) ? data.savedMeals : [];
+    const importedFavorites = Array.isArray(data?.foodFavorites) ? data.foodFavorites : [];
+    const importedPortions = Array.isArray(data?.foodPortions) ? data.foodPortions : [];
 
     if (!meds.length && !treatments.length && !weights.length) {
       AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
@@ -770,6 +792,59 @@ export default function SettingsScreen() {
         created++;
       }
 
+      for (const c of importedCustomFoods) {
+        if (!c?.id || !c?.name) continue;
+        db.insert(customFoods).values({
+          id: String(c.id), name: String(c.name),
+          kcal: Number(c.kcal) || 0, protein: Number(c.protein) || 0, carbs: Number(c.carbs) || 0,
+          fat: Number(c.fat) || 0, fiber: Number(c.fiber) || 0,
+          servingLabel: c.servingLabel ?? null, servingGrams: c.servingGrams != null ? Number(c.servingGrams) : null,
+          createdAt: Number(c.createdAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
+      for (const s of importedSavedMeals) {
+        if (!s?.id || !s?.name || typeof s.itemsJson !== 'string') continue;
+        db.insert(savedMeals).values({ id: String(s.id), name: String(s.name), itemsJson: s.itemsJson, createdAt: Number(s.createdAt ?? Date.now()) }).onConflictDoNothing().run();
+        created++;
+      }
+      for (const f of importedFavorites) {
+        const id = typeof f === 'string' ? f : f?.foodId;
+        if (!id) continue;
+        db.insert(foodFavorites).values({ foodId: String(id), createdAt: Date.now() }).onConflictDoNothing().run();
+      }
+      for (const pr of importedPortions) {
+        if (!pr?.id || !pr?.foodId || !pr?.label || !(Number(pr.grams) > 0)) continue;
+        db.insert(foodPortions).values({ id: String(pr.id), foodId: String(pr.foodId), label: String(pr.label), grams: Number(pr.grams), createdAt: Number(pr.createdAt ?? Date.now()) }).onConflictDoNothing().run();
+        created++;
+      }
+      const foodEntryIds = new Set(foodEntriesData.map((e) => e.id));
+      for (const fe of importedFoodEntries) {
+        if (!fe?.id || !fe?.logDate || !fe?.meal || !fe?.foodName) continue;
+        if (foodEntryIds.has(String(fe.id))) { skipped++; continue; }
+        db.insert(foodEntries).values({
+          id: String(fe.id), logDate: String(fe.logDate), meal: String(fe.meal), foodId: fe.foodId ?? null,
+          foodName: String(fe.foodName), portionLabel: fe.portionLabel ?? null,
+          grams: fe.grams != null ? Number(fe.grams) : null,
+          kcal: Number(fe.kcal) || 0, protein: Number(fe.protein) || 0, carbs: Number(fe.carbs) || 0,
+          fat: Number(fe.fat) || 0, fiber: Number(fe.fiber) || 0, source: fe.source ?? 'taco',
+          createdAt: Number(fe.createdAt ?? Date.now()), updatedAt: Number(fe.updatedAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
+      const logDates = new Set(dailyLogsData.map((l) => l.logDate));
+      for (const dl of importedDaily) {
+        if (!dl?.logDate || logDates.has(String(dl.logDate))) { if (dl?.logDate) skipped++; continue; }
+        db.insert(dailyLogs).values({
+          id: dl.id ? String(dl.id) : `daily_${dl.logDate}`, logDate: String(dl.logDate),
+          appetite: dl.appetite ?? null, foodNoise: dl.foodNoise ?? null, energy: dl.energy ?? null, mood: dl.mood ?? null,
+          waterMl: dl.waterMl ?? null, proteinG: dl.proteinG ?? null, calories: dl.calories ?? null,
+          proteinOverride: !!dl.proteinOverride, notes: dl.notes ?? null,
+          createdAt: Number(dl.createdAt ?? Date.now()), updatedAt: Number(dl.updatedAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
+      queryClient.invalidateQueries();
       setImportVisible(false);
       setImportText('');
       setImportPassword('');
@@ -1443,6 +1518,15 @@ export default function SettingsScreen() {
             <Text style={styles.infoLabel}>Dados salvos</Text>
             <Text style={styles.infoValue}>
               {userMeds.length} tratamento(s) • {weightEntries.length} peso(s)
+            </Text>
+          </View>
+          <View style={[styles.infoRow, { flexDirection: 'column', gap: 4 }]}>
+            <Text style={styles.infoLabel}>Dados nutricionais</Text>
+            <Text style={styles.settingDesc}>
+              Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada — NEPA/UNICAMP, 2011.
+              {'\n'}Citação: NEPA/UNICAMP. Tabela Brasileira de Composição de Alimentos (TACO). 4. ed. rev. e ampl. Campinas: NEPA-UNICAMP, 2011.
+              {'\n'}Licença: é permitida a reprodução parcial ou total desta obra, desde que citada a fonte. © 2011 NEPA/UNICAMP.
+              {'\n'}Os valores são médias por 100 g; o app não interpreta valores nem prescreve dieta.
             </Text>
           </View>
           <View style={{ padding: 16 }}>

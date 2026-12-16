@@ -11,6 +11,8 @@ export interface DailyLogInput {
   waterMl: number | null;
   proteinG: number | null;
   calories?: number | null;
+  /** true = usuário editou a proteína manualmente no Diário (não sobrescrever com refeições). */
+  proteinOverride?: boolean;
   notes: string | null;
 }
 
@@ -66,6 +68,7 @@ export function useSaveDailyLog() {
             waterMl: input.waterMl,
             proteinG: input.proteinG,
             calories: input.calories ?? null,
+            proteinOverride: input.proteinOverride ?? false,
             notes: input.notes,
             updatedAt: now,
           },

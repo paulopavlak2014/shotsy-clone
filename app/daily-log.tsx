@@ -3,7 +3,8 @@ import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { AppAlert, BarChart, Button, Card, Input, ProgressBar, ScreenHeader } from '@/components/ui';
-import { useActiveMedication, useDailyLog, useDailyLogs, useDeleteDailyLog, useInjections, useSaveDailyLog, useSettings, useUpdateSetting } from '@/hooks';
+import { useActiveMedication, useDailyLog, useDailyLogs, useDeleteDailyLog, useFoodEntries, useInjections, useSaveDailyLog, useSettings, useUpdateSetting } from '@/hooks';
+import { sumFoodEntries } from '@/utils/food';
 import {
   dateKey,
   monthLabel,
@@ -104,6 +105,8 @@ export default function DailyLogScreen() {
   const updateSetting = useUpdateSetting();
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
+  const { data: foodEntries = [] } = useFoodEntries();
+  const foodDayTotal = sumFoodEntries(foodEntries.filter((entry) => entry.logDate === selected)).protein;
   const navigation = useNavigation();
 
   const [appetite, setAppetite] = useState<number | null>(null);
@@ -117,6 +120,9 @@ export default function DailyLogScreen() {
   const [weeklyField, setWeeklyField] = useState<DailyScaleField>('appetite');
   const [weeklyMode, setWeeklyMode] = useState<'week' | 'after'>('week');
   const [draftRestored, setDraftRestored] = useState(false);
+  const [proteinTouched, setProteinTouched] = useState(false);
+  const [forceAutoProtein, setForceAutoProtein] = useState(false);
+  const [savedProteinOverride, setSavedProteinOverride] = useState(false);
   const draftCheckedRef = useRef<string>('');
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -136,6 +142,9 @@ export default function DailyLogScreen() {
     setCalories(log?.calories != null ? String(log.calories) : '');
     setNotes(log?.notes ?? '');
     setDraftRestored(false);
+    setProteinTouched(false);
+    setForceAutoProtein(false);
+    setSavedProteinOverride(!!log?.proteinOverride);
   }, [log, selected]);
 
   // Restaura rascunho não salvo uma vez por dia.
@@ -217,6 +226,30 @@ export default function DailyLogScreen() {
     setCursor({ year: date.getFullYear(), month: date.getMonth() });
   };
 
+  const useAutoProtein = async () => {
+    try {
+      await saveLog.mutateAsync({
+        logDate: selected,
+        appetite: normalizeScale(appetite),
+        foodNoise: normalizeScale(foodNoise),
+        energy: normalizeScale(energy),
+        mood: normalizeScale(mood),
+        waterMl: normalizeAmount(water, 20000),
+        proteinG: foodDayTotal,
+        calories: normalizeAmount(calories, 20000),
+        proteinOverride: false,
+        notes: notes.trim() || null,
+      });
+      setProtein(String(foodDayTotal));
+      setProteinTouched(false);
+      setForceAutoProtein(false);
+      setSavedProteinOverride(false);
+      AppAlert.alert('Proteína sincronizada', 'O campo voltou a usar o total das refeições.');
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
   const handleSave = async (): Promise<boolean> => {
     const waterMl = normalizeAmount(water, 20000);
     const proteinG = normalizeAmount(protein, 500);
@@ -251,6 +284,12 @@ export default function DailyLogScreen() {
     }
 
     try {
+      // Proteína: se o usuário não tocou no campo, preserva o override existente.
+      // Se limpou o campo ou tocou em "usar total das refeições", volta ao automático.
+      const clearedProtein = proteinTouched && !protein.trim();
+      const nextOverride = forceAutoProtein || clearedProtein ? false : proteinTouched ? true : savedProteinOverride;
+      const finalProtein = nextOverride ? proteinG : proteinTouched && !clearedProtein ? proteinG : proteinG;
+
       await saveLog.mutateAsync({
         logDate: selected,
         appetite: normalizeScale(appetite),
@@ -258,10 +297,14 @@ export default function DailyLogScreen() {
         energy: normalizeScale(energy),
         mood: normalizeScale(mood),
         waterMl,
-        proteinG,
+        proteinG: clearedProtein || forceAutoProtein ? foodDayTotal : finalProtein,
         calories: caloriesKcal,
+        proteinOverride: nextOverride,
         notes: notes.trim() || null,
       });
+      setSavedProteinOverride(nextOverride);
+      setProteinTouched(false);
+      setForceAutoProtein(false);
       clearDraft(selected);
       setDraftRestored(false);
       AppAlert.alert('Salvo', 'Registro do dia atualizado.');
@@ -364,6 +407,7 @@ export default function DailyLogScreen() {
   const addProtein = (delta: number) => {
     const next = Math.max(0, Math.min(500, (normalizeAmount(protein, 500) ?? 0) + delta));
     setProtein(String(next));
+    setProteinTouched(true);
   };
 
   const doseTimes = useMemo(
@@ -559,12 +603,27 @@ export default function DailyLogScreen() {
             <Input
               label="Proteína (g)"
               value={protein}
-              onChangeText={setProtein}
+              onChangeText={(value) => {
+                setProtein(value);
+                setProteinTouched(true);
+                setForceAutoProtein(false);
+              }}
               placeholder="Ex.: 90"
               keyboardType="numeric"
               style={{ flex: 1 }}
             />
           </View>
+
+          {savedProteinOverride && (
+            <View style={styles.draftBanner}>
+              <Text style={styles.draftBannerText}>
+                Proteína ajustada manualmente ({savedProtein === '' ? '—' : savedProtein} g). Total das refeições: {foodDayTotal} g. Novas refeições não sobrescrevem.
+              </Text>
+              <Button variant="ghost" size="small" onPress={useAutoProtein}>
+                Usar refeições
+              </Button>
+            </View>
+          )}
 
           <View style={styles.goalRow}>
             <View style={styles.goalBox}>

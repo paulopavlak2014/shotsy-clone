@@ -41,6 +41,14 @@ usuário, não em um servidor.
 - **Interface**: ícones vetoriais (sem emojis na UI), tokens de cor, tipografia, espaçamento
   e raio; cartões, modais e barra de navegação padronizados.
 
+### Alimentação (novo)
+- **Alimentação** (`/food`): refeições (café da manhã, almoço, lanche, jantar, outros), busca rápida,
+  favoritos e recentes, porções em gramas ou caseiras, alimentos personalizados, refeições
+  salvas (combos) e atalho “só proteína”. O total de proteína do dia sincroniza com o Diário
+  (override manual preservado). Gráfico semanal de proteína com meta e média de 7 dias.
+- **Dados nutricionais:** TACO 4ª edição (NEPA/UNICAMP, 2011), reprodução permitida com citação.
+  Importação versionada em `scripts/import-taco/` (veja o README da pasta) gerando `src/data/taco.json`.
+
 ### Painel administrativo (web, `/admin`)
 - Login por senha, sessão com expiração e **logout**.
 - **Segurança**: tempo de sessão, sessões ativas (IP/User-Agent), encerrar outras sessões,

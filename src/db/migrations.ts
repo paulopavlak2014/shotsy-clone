@@ -211,4 +211,54 @@ export const migrations: string[] = [
   `ALTER TABLE vital_signs ADD COLUMN arm TEXT;`,
   // Migration 008: intervalo minimo entre aplicacoes cadastrado no catalogo.
   `ALTER TABLE medications ADD COLUMN min_interval_days INTEGER;`,
+  // Migration 009: alimentação (refeições, alimentos personalizados, salvos, favoritos e porções) + override de proteína no diário.
+  `CREATE TABLE IF NOT EXISTS food_entries (
+    id TEXT PRIMARY KEY,
+    log_date TEXT NOT NULL,
+    meal TEXT NOT NULL CHECK (meal IN ('breakfast', 'lunch', 'snack', 'dinner', 'other')),
+    food_id TEXT,
+    food_name TEXT NOT NULL,
+    portion_label TEXT,
+    grams REAL,
+    kcal REAL DEFAULT 0,
+    protein REAL DEFAULT 0,
+    carbs REAL DEFAULT 0,
+    fat REAL DEFAULT 0,
+    fiber REAL DEFAULT 0,
+    source TEXT DEFAULT 'taco',
+    created_at INTEGER ${NOW_DEFAULT},
+    updated_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_food_entries_date ON food_entries(log_date);`,
+  `CREATE TABLE IF NOT EXISTS custom_foods (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kcal REAL NOT NULL DEFAULT 0,
+    protein REAL NOT NULL DEFAULT 0,
+    carbs REAL NOT NULL DEFAULT 0,
+    fat REAL NOT NULL DEFAULT 0,
+    fiber REAL NOT NULL DEFAULT 0,
+    serving_label TEXT,
+    serving_grams REAL,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE TABLE IF NOT EXISTS saved_meals (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE TABLE IF NOT EXISTS food_favorites (
+    food_id TEXT PRIMARY KEY,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE TABLE IF NOT EXISTS food_portions (
+    id TEXT PRIMARY KEY,
+    food_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    grams REAL NOT NULL,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_food_portions_food ON food_portions(food_id);`,
+  `ALTER TABLE daily_logs ADD COLUMN protein_override INTEGER DEFAULT 0;`,
 ];

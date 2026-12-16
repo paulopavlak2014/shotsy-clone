@@ -134,6 +134,8 @@ export const dailyLogs = sqliteTable('daily_logs', {
   waterMl: integer('water_ml'),
   proteinG: integer('protein_g'),
   calories: integer('calories'),
+  /** true quando o usuário editou a proteína manualmente no Diário. */
+  proteinOverride: integer('protein_override', { mode: 'boolean' }).default(false),
   notes: text('notes'),
   createdAt: integer('created_at').default(nowExpr),
   updatedAt: integer('updated_at').default(nowExpr),
@@ -184,6 +186,58 @@ export const vitalSigns = sqliteTable('vital_signs', {
   arm: text('arm'),
   measuredAt: integer('measured_at').notNull(),
   notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
+/** Refeições e alimentos registrados por dia. */
+export const foodEntries = sqliteTable('food_entries', {
+  id: text('id').primaryKey(),
+  logDate: text('log_date').notNull(),
+  meal: text('meal').notNull(),
+  foodId: text('food_id'),
+  foodName: text('food_name').notNull(),
+  portionLabel: text('portion_label'),
+  grams: real('grams'),
+  kcal: real('kcal').default(0),
+  protein: real('protein').default(0),
+  carbs: real('carbs').default(0),
+  fat: real('fat').default(0),
+  fiber: real('fiber').default(0),
+  source: text('source').default('taco'),
+  createdAt: integer('created_at').default(nowExpr),
+  updatedAt: integer('updated_at').default(nowExpr),
+});
+
+export const customFoods = sqliteTable('custom_foods', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kcal: real('kcal').notNull().default(0),
+  protein: real('protein').notNull().default(0),
+  carbs: real('carbs').notNull().default(0),
+  fat: real('fat').notNull().default(0),
+  fiber: real('fiber').notNull().default(0),
+  servingLabel: text('serving_label'),
+  servingGrams: real('serving_grams'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
+export const savedMeals = sqliteTable('saved_meals', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  itemsJson: text('items_json').notNull(),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
+export const foodFavorites = sqliteTable('food_favorites', {
+  foodId: text('food_id').primaryKey(),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
+export const foodPortions = sqliteTable('food_portions', {
+  id: text('id').primaryKey(),
+  foodId: text('food_id').notNull(),
+  label: text('label').notNull(),
+  grams: real('grams').notNull(),
   createdAt: integer('created_at').default(nowExpr),
 });
 
@@ -239,6 +293,9 @@ export type SideEffect = typeof sideEffects.$inferSelect;
 export type NewSideEffect = typeof sideEffects.$inferInsert;
 export type WeightEntry = typeof weightEntries.$inferSelect;
 export type NewWeightEntry = typeof weightEntries.$inferInsert;
+export type FoodEntry = typeof foodEntries.$inferSelect;
+export type NewFoodEntry = typeof foodEntries.$inferInsert;
+export type CustomFood = typeof customFoods.$inferSelect;
 export type BodyMeasurement = typeof bodyMeasurements.$inferSelect;
 export type NewBodyMeasurement = typeof bodyMeasurements.$inferInsert;
 export type VitalSign = typeof vitalSigns.$inferSelect;

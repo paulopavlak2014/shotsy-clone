@@ -14,6 +14,8 @@ interface BarChartProps {
   /** Índice em destaque (padrão: último). Use -1 para nenhum. */
   highlightIndex?: number;
   accessibilityLabel?: string;
+  /** Linha horizontal de referência (ex.: meta diária), na mesma unidade dos valores. */
+  goal?: number | null;
 }
 
 /**
@@ -26,10 +28,11 @@ export function BarChart({
   color = category.mood,
   highlightIndex,
   accessibilityLabel,
+  goal = null,
 }: BarChartProps) {
   const { colors } = useTheme();
   const active = highlightIndex ?? data.length - 1;
-  const max = Math.max(1, ...data.map((item) => item.value));
+  const max = Math.max(1, ...data.map((item) => item.value), goal ?? 0);
 
   return (
     <View accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
@@ -51,6 +54,12 @@ export function BarChart({
             </View>
           );
         })}
+        {goal != null && goal > 0 && (
+          <View
+            pointerEvents="none"
+            style={[styles.goalLine, { bottom: Math.min(height, (goal / max) * height), borderColor: color }]}
+          />
+        )}
       </View>
       <View style={styles.labels}>
         {data.map((item, index) => (
@@ -69,6 +78,7 @@ export function BarChart({
 
 const styles = themed({
   plot: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  goalLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', opacity: 0.85 },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   labels: { flexDirection: 'row', gap: 4, marginTop: 4 },
   label: { flex: 1, textAlign: 'center', fontSize: typography.caption.fontSize, color: '#737373' },
