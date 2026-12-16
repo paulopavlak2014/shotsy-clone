@@ -29,3 +29,4 @@ export * from './motion';
 export * from './WaterTracker';
 export * from './WeightJourneyChart';
 export * from './WeightTrendChart';
+export * from './VitalsChart';

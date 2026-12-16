@@ -1,14 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, AppIcon, EmptyState, BarChart } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
+import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
-import { averageEffectDuration, effectDurationHours, formatEffectDuration } from '@/utils/sideEffects';
+import { averageEffectDuration, daysAfterLastDose, effectDurationHours, effectsByDaysAfterDose, filterEffectsByPeriod, formatEffectDuration } from '@/utils/sideEffects';
+import { category } from '@/theme/tokens';
 
 const SEVERITY_COLORS = {
   mild: { bg: '#dcfce7', text: '#166534', border: '#86efac', label: 'Leve' },
@@ -22,7 +23,7 @@ export default function SideEffectsScreen() {
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
-  const { data: activeSE = [] } = useActiveSideEffects(activeMed?.id);
+  const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: commonEffects } = useCommonSideEffects();
   const createSE = useCreateSideEffect();
   const updateSE = useUpdateSideEffect();
@@ -33,13 +34,32 @@ export default function SideEffectsScreen() {
   const [editingSE, setEditingSE] = useState<typeof sideEffects[0] | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'resolved'>('all');
   const [resolvedLimit, setResolvedLimit] = useState(10);
+  const [period, setPeriod] = useState<30 | 90 | 180 | 0>(0);
   const [formData, setFormData] = useState({
     name: '',
     severity: 'mild' as 'mild' | 'moderate' | 'severe',
     notes: '',
   });
 
-  const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  const doseTimes = useMemo(
+    () =>
+      injections
+        .filter((injection) => injection.status === 'administered')
+        .map((injection) => injection.administeredAt ?? injection.scheduledAt),
+    [injections]
+  );
+  const periodEffects = useMemo(
+    () => filterEffectsByPeriod(sideEffects, period === 0 ? null : period),
+    [sideEffects, period]
+  );
+  const activeList = periodEffects
+    .filter((se) => !se.endedAt)
+    .sort((a, b) => b.startedAt - a.startedAt);
+  const resolvedEffects = periodEffects
+    .filter((se) => se.endedAt)
+    .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  const timingBuckets = effectsByDaysAfterDose(periodEffects, doseTimes);
+  const linkedEffects = timingBuckets.reduce((total, bucket) => total + bucket.value, 0);
 
   const averageDuration = averageEffectDuration(resolvedEffects);
 
@@ -119,6 +139,24 @@ export default function SideEffectsScreen() {
         </Button>
       </View>
 
+      <View style={styles.periodRow}>
+        {([[30, '30d'], [90, '90d'], [180, '180d'], [0, 'Tudo']] as const).map(([days, label]) => {
+          const active = period === days;
+          return (
+            <TouchableOpacity
+              key={days}
+              style={[styles.periodChip, active && styles.periodChipActive]}
+              onPress={() => setPeriod(days)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={days === 0 ? 'Todo o período' : `Últimos ${days} dias`}
+            >
+              <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       {/* Resumo */}
       <View style={styles.summaryRow}>
         <Card style={styles.summaryCard}>
@@ -126,7 +164,7 @@ export default function SideEffectsScreen() {
             <AppIcon name="alert-circle" size={16} color="#f97316" />
           </View>
           <View>
-            <Text style={styles.summaryValue}>{activeSE.length}</Text>
+            <Text style={styles.summaryValue}>{activeList.length}</Text>
             <Text style={styles.summaryLabel}>Ativos</Text>
           </View>
         </Card>
@@ -151,11 +189,21 @@ export default function SideEffectsScreen() {
         </Card>
       </View>
 
+      {linkedEffects > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quando aparecem</Text>
+          <Card style={styles.chartCard}>
+            <Text style={styles.chartHint}>Efeitos registrados por dias após a última injeção aplicada</Text>
+            <BarChart data={timingBuckets} height={84} color={category.effect} accessibilityLabel="Distribuição dos efeitos por dias após a injeção" />
+          </Card>
+        </View>
+      )}
+
       {/* Filtros rápidos */}
       <View style={styles.filterRow}>
         {([
           { id: 'all', label: `Todos (${sideEffects.length})` },
-          { id: 'active', label: `Ativos (${activeSE.length})` },
+          { id: 'active', label: `Ativos (${activeList.length})` },
           { id: 'resolved', label: `Resolvidos (${resolvedEffects.length})` },
         ] as const).map((item) => (
           <TouchableOpacity
@@ -179,17 +227,18 @@ export default function SideEffectsScreen() {
             <Text style={styles.sectionTitle}>Ativos</Text>
             <Text style={styles.sectionHint}>Toque em resolver quando melhorar</Text>
           </View>
-          {activeSE.length === 0 ? (
-            <Card style={styles.emptyCard}>
-              <View style={styles.emptyIconBox}>
-                <AppIcon name="checkmark-circle" size={26} color="#16a34a" />
-              </View>
-              <Text style={styles.emptyText}>Nenhum efeito ativo</Text>
-              <Text style={styles.emptyDesc}>Registre um sintoma se aparecer.</Text>
-            </Card>
+          {activeList.length === 0 ? (
+            <EmptyState
+              icon="checkmark-circle-outline"
+              title="Nenhum efeito ativo"
+              description="Que bom! Registre um sintoma se aparecer."
+              actionLabel="Registrar efeito"
+              onAction={() => setShowModal(true)}
+              tone="effect"
+            />
           ) : (
             <View style={styles.list}>
-              {activeSE.map(se => {
+              {activeList.map(se => {
                 const severity = SEVERITY_COLORS[se.severity];
                 return (
                   <Card
@@ -212,6 +261,14 @@ export default function SideEffectsScreen() {
                         </Text>
                       </View>
                     </View>
+                    {(() => {
+                      const days = daysAfterLastDose(se.startedAt, doseTimes);
+                      return days != null ? (
+                        <Text style={styles.afterDose}>
+                          {days === 0 ? 'No dia da última injeção' : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
+                        </Text>
+                      ) : null;
+                    })()}
                     {se.notes ? <Text style={styles.seNotes}>{se.notes}</Text> : null}
                     <View style={styles.seActions}>
                       <Button variant="outline" size="small" onPress={() => handleResolve(se)}>
@@ -220,6 +277,7 @@ export default function SideEffectsScreen() {
                       </Button>
                       <TouchableOpacity
                         style={styles.iconButton}
+                        hitSlop={4}
                         onPress={() => openEditModal(se)}
                         accessibilityRole="button"
                         accessibilityLabel={`Editar ${se.name}`}
@@ -228,6 +286,7 @@ export default function SideEffectsScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.iconButton}
+                        hitSlop={4}
                         onPress={() => handleDelete(se)}
                         accessibilityRole="button"
                         accessibilityLabel={`Excluir ${se.name}`}
@@ -269,6 +328,14 @@ export default function SideEffectsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.resolvedName}>{se.name}</Text>
+                    {(() => {
+                      const days = daysAfterLastDose(se.startedAt, doseTimes);
+                      return days != null ? (
+                        <Text style={styles.afterDose}>
+                          {days === 0 ? 'No dia da última injeção' : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
+                        </Text>
+                      ) : null;
+                    })()}
                     <Text style={styles.resolvedMeta}>
                       {formatDate(se.startedAt)} → {formatDate(se.endedAt || 0)}
                       {effectDurationHours(se) != null ? ` · ${formatEffectDuration(effectDurationHours(se))}` : ''}
@@ -418,6 +485,14 @@ const styles = themed({
   pageTitle: { fontSize: 26, fontWeight: '700', color: '#18181b', letterSpacing: -0.3 },
   pageSubtitle: { fontSize: 13.5, color: '#71717a', marginTop: 2 },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  periodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  periodChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0' },
+  periodChipActive: { backgroundColor: '#e0f2fe' },
+  periodChipText: { fontSize: 12.5, fontWeight: '600', color: '#737373' },
+  periodChipTextActive: { color: '#0369a1', fontWeight: '700' },
+  chartCard: { padding: 16, gap: 10 },
+  chartHint: { fontSize: 12, color: '#737373', textAlign: 'center' },
+  afterDose: { fontSize: 12, fontWeight: '600', color: '#0369a1', marginTop: 4 },
   summaryCard: { flexBasis: '30%', flexGrow: 1, minWidth: 130, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#ffedd5', alignItems: 'center', justifyContent: 'center' },
   summaryValue: { fontSize: 18, fontWeight: '800', color: '#18181b' },
@@ -443,7 +518,7 @@ const styles = themed({
   seDate: { fontSize: 11.5, color: '#71717a', marginTop: 3 },
   seNotes: { fontSize: 12.5, color: '#52525b', lineHeight: 18, marginBottom: 10, fontStyle: 'italic' },
   seActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconButton: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
   resolvedCard: { padding: 0, paddingHorizontal: 14, paddingVertical: 4 },
   resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   resolvedRowBorder: { borderTopWidth: 1, borderTopColor: '#eef2f7' },

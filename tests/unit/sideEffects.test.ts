@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { averageEffectDuration, effectDurationHours, formatEffectDuration } from '../../src/utils/sideEffects';
+import {
+  averageEffectDuration,
+  daysAfterLastDose,
+  effectDurationHours,
+  effectsByDaysAfterDose,
+  filterEffectsByPeriod,
+  formatEffectDuration,
+} from '../../src/utils/sideEffects';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -30,4 +37,26 @@ test('média ignora efeitos sem duração e usa endedAt como fallback', () => {
   ]);
   assert.equal(average, 20);
   assert.equal(averageEffectDuration([]), null);
+});
+
+test('dias apos a ultima dose e agrupamento', () => {
+  const day = 24 * HOUR;
+  const base = new Date(2026, 11, 1, 9).getTime();
+  const doses = [base, base + 7 * day];
+  assert.equal(daysAfterLastDose(base + 2 * day + 5 * HOUR, doses), 2);
+  assert.equal(daysAfterLastDose(base + 20 * day, doses), 13);
+  assert.equal(daysAfterLastDose(base - day, doses), null);
+  const buckets = effectsByDaysAfterDose(
+    [
+      { startedAt: base + day },
+      { startedAt: base + 2 * day },
+      { startedAt: base + 7 * day + 6 * day },
+      { startedAt: base + 7 * day + 10 * day },
+      { startedAt: base - day },
+    ],
+    doses
+  );
+  assert.deepEqual(buckets.map((bucket) => bucket.value), [1, 1, 0, 1, 1]);
+  assert.equal(filterEffectsByPeriod([{ startedAt: base }], 30, base + 40 * day).length, 0);
+  assert.equal(filterEffectsByPeriod([{ startedAt: base }], 0, base + 40 * day).length, 1);
 });

@@ -18,7 +18,7 @@ export const palette = {
   text: '#171717',
   textSecondary: '#404040',
   textBody: '#525252',
-  textMuted: '#737373',
+  textMuted: '#6b6b6b',
   textFaint: '#a3a3a3',
   brand: '#0369a1',
   brandBright: '#0284c7',

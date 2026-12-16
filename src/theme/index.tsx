@@ -58,7 +58,7 @@ const light: ThemeColors = {
   text: '#171717',
   textSecondary: '#404040',
   textBody: '#525252',
-  textMuted: '#737373',
+  textMuted: '#6b6b6b',
   textFaint: '#a3a3a3',
   primary: '#0369a1',
   primaryBright: '#0284c7',
@@ -160,6 +160,7 @@ const LIGHT_TO_DARK: Record<string, string> = {
   '#171717': dark.text,
   '#404040': dark.textSecondary,
   '#737373': dark.textMuted,
+  '#6b6b6b': dark.textMuted,
   '#a3a3a3': dark.textFaint,
   // Aliases comuns escritos ? m?o nas telas.
   '#27272a': dark.textSecondary,

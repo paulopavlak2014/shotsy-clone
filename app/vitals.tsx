@@ -13,6 +13,8 @@ import {
   ScreenHeader,
   TimeField,
   Badge,
+  VitalsChart,
+  EmptyState,
 } from '@/components/ui';
 import { formatDate, formatTimeAgo, generateId } from '@/utils/format';
 import {
@@ -109,6 +111,41 @@ export default function VitalsScreen() {
       : status === 'low'
       ? { label: 'Abaixo da faixa', variant: 'info' as const }
       : { label: 'Acima da faixa', variant: 'danger' as const };
+
+  const pressureSeries = entries
+    .filter((entry) => entry.kind === 'pressure' && entry.systolic != null && entry.diastolic != null)
+    .slice(0, 30)
+    .reverse();
+  const glucoseSeries = entries
+    .filter((entry) => entry.kind === 'glucose' && entry.glucose != null)
+    .slice(0, 30)
+    .reverse();
+  const pressureChart = [
+    {
+      label: 'Sistólica',
+      color: '#8b5cf6',
+      points: pressureSeries.map((entry) => ({ at: entry.measuredAt, value: entry.systolic as number })),
+    },
+    {
+      label: 'Diastólica',
+      color: '#0ea5e9',
+      points: pressureSeries.map((entry) => ({ at: entry.measuredAt, value: entry.diastolic as number })),
+    },
+  ];
+  const glucoseChart = [
+    {
+      label: `Glicemia (${(latest?.glucose?.unit as GlucoseUnit) ?? 'mg/dL'})`,
+      color: '#f59e0b',
+      points: glucoseSeries.map((entry) => ({
+        at: entry.measuredAt,
+        value: convertGlucose(
+          entry.glucose as number,
+          (entry.unit as GlucoseUnit) ?? 'mg/dL',
+          (latest?.glucose?.unit as GlucoseUnit) ?? 'mg/dL'
+        ),
+      })),
+    },
+  ];
 
   const openForm = (kind: Kind) => {
     setForm({ ...emptyForm, kind, measuredAt: Date.now() });
@@ -217,6 +254,46 @@ export default function VitalsScreen() {
           </Card>
         </View>
 
+        {(pressureSeries.length > 0 || glucoseSeries.length > 0) && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Tendência</Text>
+            {pressureSeries.length > 0 && (
+              <Card style={styles.chartCard}>
+                <Text style={styles.chartTitle}>Pressão arterial (mmHg)</Text>
+                <VitalsChart
+                  series={pressureChart}
+                  range={{ min: ranges.pressureSystolicMin, max: ranges.pressureSystolicMax }}
+                  unit=""
+                  height={170}
+                />
+                <Text style={styles.chartHint}>
+                  Faixa de referência da sistólica: {ranges.pressureSystolicMin}–{ranges.pressureSystolicMax} mmHg
+                </Text>
+              </Card>
+            )}
+            {glucoseSeries.length > 0 && (
+              <Card style={styles.chartCard}>
+                <Text style={styles.chartTitle}>Glicemia</Text>
+                <VitalsChart
+                  series={glucoseChart}
+                  range={{
+                    min:
+                      ((latest?.glucose?.unit as GlucoseUnit) ?? 'mg/dL') === 'mmol/L'
+                        ? convertGlucose(ranges.glucoseMin, 'mg/dL', 'mmol/L')
+                        : ranges.glucoseMin,
+                    max:
+                      ((latest?.glucose?.unit as GlucoseUnit) ?? 'mg/dL') === 'mmol/L'
+                        ? convertGlucose(ranges.glucoseMax, 'mg/dL', 'mmol/L')
+                        : ranges.glucoseMax,
+                  }}
+                  height={160}
+                />
+                <Text style={styles.chartHint}>Faixa configurada em Ajustes; não é diagnóstico.</Text>
+              </Card>
+            )}
+          </View>
+        )}
+
         <Card style={styles.tipCard}>
           <View style={styles.tipHeader}>
             <AppIcon name="information-circle" size={18} color="#71717a" />
@@ -234,13 +311,14 @@ export default function VitalsScreen() {
           </View>
 
           {entries.length === 0 ? (
-            <Card style={styles.emptyCard}>
-              <AppIcon name="analytics" size={32} />
-              <Text style={styles.emptyTitle}>Nenhuma medição ainda</Text>
-              <Text style={styles.emptyDesc}>
-                Use “Registrar” para adicionar pressão ou glicemia.
-              </Text>
-            </Card>
+            <EmptyState
+              icon="analytics-outline"
+              title="Nenhuma medição ainda"
+              description="Registre pressão ou glicemia quando quiser acompanhar."
+              actionLabel="Registrar agora"
+              onAction={() => openForm('pressure')}
+              tone="pressure"
+            />
           ) : (
             <View style={styles.list}>
               {entries.map((entry) => {
@@ -454,6 +532,9 @@ const styles = themed({
   summaryLabel: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   summaryValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
   summaryHint: { fontSize: 12, color: '#71717a' },
+  chartCard: { padding: 16, gap: 8 },
+  chartTitle: { fontSize: 14, fontWeight: '700', color: '#171717' },
+  chartHint: { fontSize: 11.5, color: '#737373', textAlign: 'center' },
   tipCard: { padding: 16, gap: 8, backgroundColor: '#eef2f7' },
   tipHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tipTitle: { fontSize: 13, fontWeight: '700', color: '#3f3f46' },

@@ -1938,9 +1938,9 @@ const styles = themed({
   medDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
   medActions: { flexDirection: 'row', gap: 6 },
   iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#e4e9f0',
     alignItems: 'center',
