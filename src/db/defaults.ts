@@ -25,6 +25,9 @@ export const DEFAULT_SETTINGS = {
   autoBackupEnabled: false,
   autoBackupIntervalDays: 7,
   lastAutoBackupAt: 0,
+  /** Estoque: dias de antecedencia do aviso de validade e N proximas doses cobertas. */
+  expiryAlertDays: 30,
+  lowStockUpcomingDoses: 3,
   // Segurança local (nunca sai do dispositivo).
   securityLockEnabled: false,
   securityPinHash: '',

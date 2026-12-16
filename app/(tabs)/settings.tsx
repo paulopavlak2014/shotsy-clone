@@ -1069,6 +1069,35 @@ export default function SettingsScreen() {
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Alertas de estoque</Text>
+              <Text style={styles.settingDesc}>Aviso de validade e de cobertura das próximas doses agendadas.</Text>
+            </View>
+          </View>
+          <View style={styles.rangesGrid}>
+            <View style={styles.rangeField}>
+              <Text style={styles.rangeLabel}>Avisar validade (dias antes)</Text>
+              <Input
+                value={Number(settings?.expiryAlertDays) > 0 ? String(settings?.expiryAlertDays) : '30'}
+                onChangeText={(text) => saveNumberSetting('expiryAlertDays', text, { max: 365 })}
+                keyboardType="number-pad"
+                accessibilityLabel="Dias de antecedência do aviso de validade"
+              />
+            </View>
+            <View style={styles.rangeField}>
+              <Text style={styles.rangeLabel}>Cobrir próximas N doses</Text>
+              <Input
+                value={Number(settings?.lowStockUpcomingDoses) > 0 ? String(settings?.lowStockUpcomingDoses) : '3'}
+                onChangeText={(text) => saveNumberSetting('lowStockUpcomingDoses', text, { max: 60 })}
+                keyboardType="number-pad"
+                accessibilityLabel="Quantas próximas doses o estoque deve cobrir"
+              />
+            </View>
+          </View>
+        </Card>
+
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Metas diárias</Text>
               <Text style={styles.settingDesc}>Opcionais: aparecem no Início com registro rápido. Deixe em branco para não definir meta.</Text>
             </View>

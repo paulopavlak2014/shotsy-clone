@@ -202,4 +202,7 @@ export const migrations: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_body_measurements_measured ON body_measurements(measured_at);`,
   // Migration 005: calorias no diario (metas diarias).
   `ALTER TABLE daily_logs ADD COLUMN calories INTEGER;`,
+  // Migration 006: dosagem por lote de estoque.
+  `ALTER TABLE inventory_items ADD COLUMN dose_amount REAL;`,
+  `ALTER TABLE inventory_items ADD COLUMN dose_unit TEXT;`,
 ];

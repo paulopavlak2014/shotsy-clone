@@ -7,6 +7,11 @@ import {
   pickItemToDecrement,
   pickItemToRestore,
   restockAlerts,
+  stockCoverage,
+  dosageAlerts,
+  spendingByMonth,
+  spendingInMonth,
+  costPerAppliedDose,
   totalDoses,
   totalSpent,
   type InventoryItemLike,
@@ -69,11 +74,13 @@ test('sem validade ou estoque alto não gera aviso', () => {
   assert.equal(warnings.length, 0);
 });
 
-test('desconta o item mais antigo com dose disponível', () => {
-  const oldest = item({ id: 'old', purchaseDate: NOW - 40 * DAY, dosesRemaining: 1 });
-  const newer = item({ id: 'new', purchaseDate: NOW - 5 * DAY });
-  const empty = item({ id: 'empty', purchaseDate: NOW - 60 * DAY, dosesRemaining: 0 });
-  assert.equal(pickItemToDecrement([newer, oldest, empty])?.id, 'old');
+test('desconta o lote com validade mais proxima (sem validade por ultimo)', () => {
+  const near = item({ id: 'near', purchaseDate: NOW - 5 * DAY, expiryDate: NOW + 10 * DAY });
+  const far = item({ id: 'far', purchaseDate: NOW - 40 * DAY, expiryDate: NOW + 90 * DAY });
+  const noExpiry = item({ id: 'no', purchaseDate: NOW - 60 * DAY, expiryDate: null });
+  const empty = item({ id: 'empty', purchaseDate: NOW - 10 * DAY, dosesRemaining: 0, expiryDate: NOW + 1 * DAY });
+  assert.equal(pickItemToDecrement([far, noExpiry, near, empty])?.id, 'near');
+  assert.equal(pickItemToDecrement([far, noExpiry])?.id, 'far');
   assert.equal(pickItemToDecrement([empty]), null);
 });
 
@@ -98,4 +105,38 @@ test('alertas de reposicao consideram cobertura por intervalo', () => {
   assert.ok(alerts.some((a) => a.kind === 'low-stock'));
   const comfortable = [item({ id: 'b', dosesRemaining: 8, dosesTotal: 12, expiryDate: null })];
   assert.equal(restockAlerts(comfortable, 7, NOW).filter((a) => a.kind === 'refill-soon').length, 0);
+});
+
+test('cobertura pelo estoque e agenda, dosagem e gasto por mes', () => {
+  const items = [
+    item({ id: 'a', dosesRemaining: 2, dosesTotal: 4, expiryDate: NOW + 20 * DAY, doseAmount: 2.5 }),
+  ];
+  const times = [NOW + DAY, NOW + 8 * DAY, NOW + 15 * DAY];
+  const coverage = stockCoverage(items, times, NOW, 7);
+  assert.equal(coverage.pendingCount, 3);
+  assert.equal(coverage.missing, 1);
+  assert.equal(coverage.until, NOW + 8 * DAY);
+  const alerts = restockAlerts(items, 7, NOW, {
+    pendingTimes: times,
+    pendingDoses: [
+      { scheduledAt: times[0], dose: 2.5 },
+      { scheduledAt: times[1], dose: 5 },
+    ],
+    doseUnit: 'mg',
+    upcomingDoses: 3,
+  });
+  assert.ok(alerts.some((a) => a.kind === 'dosage' && a.message.includes('5 mg')));
+  assert.ok(alerts.some((a) => a.kind === 'refill-soon'));
+  const silent = dosageAlerts([item({ id: 'x', doseAmount: null })], [{ scheduledAt: times[1], dose: 5 }], 'mg');
+  assert.equal(silent.length, 0);
+  const july = new Date(2026, 6, 10).getTime();
+  const monthItems = [
+    item({ id: 'm1', price: 200, purchaseDate: july }),
+    item({ id: 'm2', price: 100, purchaseDate: july }),
+    item({ id: 'm3', price: 50, purchaseDate: NOW }),
+  ];
+  assert.equal(spendingInMonth(monthItems, july), 300);
+  assert.equal(spendingByMonth(monthItems).length, 2);
+  assert.equal(costPerAppliedDose(monthItems, 2), 175);
+  assert.equal(costPerAppliedDose(monthItems, 0), null);
 });

@@ -31,7 +31,7 @@ import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, 
 import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
 import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
 import { normalizeToleranceDays, summarizeAdherence } from '@/utils/adherence';
-import { restockAlerts, totalSpent } from '@/utils/inventory';
+import { costPerAppliedDose, restockAlerts, spendingInMonth, totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { dateKey } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
@@ -275,7 +275,19 @@ export default function Dashboard() {
   const treatmentIntervalDays = activeMed
     ? activeMed.intervalDays ?? (activeMed.frequency === 'weekly' ? 7 : activeMed.frequency === 'daily' ? 1 : null)
     : null;
-  const stockAlerts = restockAlerts(inventory, treatmentIntervalDays);
+  const pendingStockInjections = injections
+    .filter((injection) => injection.status === 'pending')
+    .sort((a, b) => a.scheduledAt - b.scheduledAt);
+  const stockAlerts = restockAlerts(inventory, treatmentIntervalDays, Date.now(), {
+    expiryDays: Number(settings?.expiryAlertDays) > 0 ? Number(settings?.expiryAlertDays) : 30,
+    upcomingDoses: Number(settings?.lowStockUpcomingDoses) > 0 ? Number(settings?.lowStockUpcomingDoses) : 3,
+    pendingTimes: pendingStockInjections.map((injection) => injection.scheduledAt),
+    pendingDoses: pendingStockInjections.map((injection) => ({ scheduledAt: injection.scheduledAt, dose: injection.dose })),
+    doseUnit: activeMed?.doseUnit ?? 'mg',
+  });
+  const monthSpent = spendingInMonth(inventory);
+  const appliedDosesCount = injections.filter((injection) => injection.status === 'administered').length;
+  const costPerApplied = costPerAppliedDose(inventory, appliedDosesCount);
   const dosesApplied = injections.filter((injection) => injection.status === 'administered').length;
   const moodPoints = [...dailyLogs]
     .filter((entry) => entry.mood != null)
@@ -601,7 +613,7 @@ export default function Dashboard() {
               <Text style={styles.cardTitle}>Estoque</Text>
               <Badge variant="warning" size="small">{stockAlerts.length} aviso(s)</Badge>
             </View>
-            {stockAlerts.slice(0, 2).map((alert, index) => (
+            {stockAlerts.slice(0, 3).map((alert, index) => (
               <Text key={`${alert.kind}-${index}`} style={styles.alertText}>• {alert.message}</Text>
             ))}
             <Text style={styles.alertLink}>Ver estoque</Text>
@@ -837,9 +849,9 @@ export default function Dashboard() {
                 value={formatCurrency(spent)}
                 pill="valor cadastrado no estoque"
                 subtitle={
-                  dosesApplied > 0
-                    ? `Custo por dose aplicada: ${formatCurrency(spent / dosesApplied)} · ${dosesApplied} aplicada(s) no histórico`
-                    : 'Nenhuma dose aplicada ainda · custo por dose indisponível'
+                  dosesApplied > 0 && costPerApplied != null
+                    ? `Gasto no mês: ${formatCurrency(monthSpent)} · Custo por dose aplicada: ${formatCurrency(costPerApplied)} (${dosesApplied} aplicada(s))`
+                    : `Gasto no mês: ${formatCurrency(monthSpent)} · Nenhuma dose aplicada ainda`
                 }
                 onPress={() => router.push('/inventory')}
               />

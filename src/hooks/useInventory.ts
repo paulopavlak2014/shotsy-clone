@@ -10,6 +10,8 @@ export interface InventoryInput {
   expiryDate: number | null;
   price: number | null;
   purchaseDate: number;
+  doseAmount?: number | null;
+  doseUnit?: string | null;
   notes: string | null;
 }
 
@@ -40,6 +42,8 @@ export function useSaveInventoryItem() {
         expiryDate: input.expiryDate,
         price: input.price,
         purchaseDate: input.purchaseDate,
+        doseAmount: input.doseAmount ?? null,
+        doseUnit: input.doseUnit ?? null,
         notes: input.notes,
         updatedAt: now,
       };

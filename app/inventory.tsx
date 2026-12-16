@@ -4,19 +4,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon } from '@/components/ui';
 import { formatCurrency, formatDateOnly } from '@/utils/format';
 import {
+  costPerAppliedDose,
   costPerDose,
   restockAlerts,
+  spendingInMonth,
+  stockCoverage,
   type RestockAlert,
   totalDoses,
   totalSpent,
 } from '@/utils/inventory';
-import { useActiveMedication, useDeleteInventoryItem, useInventory, useSaveInventoryItem } from '@/hooks';
+import { useActiveMedication, useDeleteInventoryItem, useInjections, useInventory, useSaveInventoryItem, useSettings } from '@/hooks';
 import { themed, useTheme } from '@/theme';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const emptyForm = {
   id: '',
   dosesTotal: '',
   dosesRemaining: '',
+  doseAmount: '',
   price: '',
   purchaseDate: Date.now(),
   expiryDate: null as number | null,
@@ -27,6 +33,8 @@ export default function InventoryScreen() {
   useTheme();
   const { data: activeMed } = useActiveMedication();
   const { data: items = [] } = useInventory(activeMed?.id);
+  const { data: injections = [] } = useInjections(activeMed?.id);
+  const { data: settings } = useSettings();
   const saveItem = useSaveInventoryItem();
   const deleteItem = useDeleteInventoryItem();
 
@@ -36,10 +44,45 @@ export default function InventoryScreen() {
   const intervalDays = activeMed
     ? activeMed.intervalDays ?? (activeMed.frequency === 'weekly' ? 7 : activeMed.frequency === 'daily' ? 1 : null)
     : null;
-  const warnings = useMemo(() => restockAlerts(items, intervalDays), [items, intervalDays]);
+  const pendingInjections = useMemo(
+    () =>
+      injections
+        .filter((injection) => injection.status === 'pending')
+        .sort((a, b) => a.scheduledAt - b.scheduledAt),
+    [injections]
+  );
+  const appliedCount = useMemo(
+    () => injections.filter((injection) => injection.status === 'administered').length,
+    [injections]
+  );
+  const expiryDays = Number(settings?.expiryAlertDays) > 0 ? Number(settings?.expiryAlertDays) : 30;
+  const upcomingDoses = Number(settings?.lowStockUpcomingDoses) > 0 ? Number(settings?.lowStockUpcomingDoses) : 3;
+  const alertOptions = useMemo(
+    () => ({
+      expiryDays,
+      upcomingDoses,
+      pendingTimes: pendingInjections.map((injection) => injection.scheduledAt),
+      pendingDoses: pendingInjections.map((injection) => ({ scheduledAt: injection.scheduledAt, dose: injection.dose })),
+      doseUnit: activeMed?.doseUnit ?? 'mg',
+    }),
+    [expiryDays, upcomingDoses, pendingInjections, activeMed?.doseUnit]
+  );
+  const warnings = useMemo(
+    () => restockAlerts(items, intervalDays, Date.now(), alertOptions),
+    [items, intervalDays, alertOptions]
+  );
+  const coverage = useMemo(
+    () => stockCoverage(items, alertOptions.pendingTimes, Date.now(), intervalDays),
+    [items, alertOptions.pendingTimes, intervalDays]
+  );
   const spent = totalSpent(items);
   const doses = totalDoses(items);
   const averageCost = doses > 0 && spent > 0 ? spent / doses : null;
+  const monthSpent = spendingInMonth(items);
+  const appliedCost = costPerAppliedDose(items, appliedCount);
+  const coverageDate = coverage.until
+    ? new Date(coverage.until).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+    : null;
 
   useEffect(() => {
     if (!visible) setForm(emptyForm);
@@ -65,6 +108,7 @@ export default function InventoryScreen() {
       id: item.id,
       dosesTotal: item.dosesTotal != null ? String(item.dosesTotal) : '',
       dosesRemaining: String(item.dosesRemaining),
+      doseAmount: item.doseAmount != null ? String(item.doseAmount).replace('.', ',') : '',
       price: item.price != null ? String(item.price).replace('.', ',') : '',
       purchaseDate: item.purchaseDate,
       expiryDate: item.expiryDate ?? null,
@@ -77,6 +121,7 @@ export default function InventoryScreen() {
     const total = form.dosesTotal.trim() ? Number(form.dosesTotal.replace(',', '.')) : null;
     const remaining = Number(form.dosesRemaining.replace(',', '.'));
     const price = form.price.trim() ? Number(form.price.replace(',', '.')) : null;
+    const doseAmountRaw = form.doseAmount.trim() ? Number(form.doseAmount.replace(',', '.')) : null;
 
     if (!Number.isFinite(remaining) || remaining < 0 || !Number.isInteger(remaining)) {
       AppAlert.alert('Doses inválidas', 'Informe quantas doses restam (número inteiro, 0 ou mais).');
@@ -84,6 +129,10 @@ export default function InventoryScreen() {
     }
     if (total != null && (!Number.isFinite(total) || total <= 0 || total < remaining)) {
       AppAlert.alert('Doses inválidas', 'O total comprado precisa ser maior ou igual às doses restantes.');
+      return;
+    }
+    if (doseAmountRaw != null && (!Number.isFinite(doseAmountRaw) || doseAmountRaw <= 0)) {
+      AppAlert.alert('Dosagem inválida', 'Informe a dosagem do lote em ' + (activeMed?.doseUnit ?? 'mg') + ' ou deixe em branco.');
       return;
     }
     if (price != null && (!Number.isFinite(price) || price < 0)) {
@@ -98,6 +147,8 @@ export default function InventoryScreen() {
         dosesTotal: total != null ? Math.round(total) : null,
         dosesRemaining: Math.round(remaining),
         expiryDate: form.expiryDate,
+        doseAmount: doseAmountRaw,
+        doseUnit: doseAmountRaw != null ? activeMed?.doseUnit ?? 'mg' : null,
         price,
         purchaseDate: form.purchaseDate,
         notes: form.notes.trim() || null,
@@ -117,7 +168,7 @@ export default function InventoryScreen() {
   };
 
   const warningLabel = (warning: RestockAlert) =>
-    warning.kind === 'expired' ? 'Vencido' : warning.kind === 'expiring' ? 'Validade' : warning.kind === 'refill-soon' ? 'Repor' : 'Estoque';
+    warning.kind === 'expired' ? 'Vencido' : warning.kind === 'expiring' ? 'Validade' : warning.kind === 'refill-soon' ? 'Repor' : warning.kind === 'dosage' ? 'Dosagem' : 'Estoque';
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -139,20 +190,30 @@ export default function InventoryScreen() {
           </View>
           <Text style={styles.statValue}>{doses}</Text>
           <Text style={styles.statLabel}>Doses restantes</Text>
+          {coverageDate ? <Text style={styles.statHint}>dura até ~{coverageDate}</Text> : null}
         </Card>
         <Card style={styles.statCard}>
           <View style={[styles.statIcon, { backgroundColor: '#dbeafe' }]}>
             <AppIcon name="card" size={18} color="#3b82f6" />
           </View>
-          <Text style={styles.statValue}>{formatCurrency(spent)}</Text>
-          <Text style={styles.statLabel}>Gasto total</Text>
+          <Text style={styles.statValue}>{formatCurrency(monthSpent)}</Text>
+          <Text style={styles.statLabel}>Gasto no mês</Text>
+          <Text style={styles.statHint}>total: {formatCurrency(spent)}</Text>
         </Card>
         <Card style={styles.statCard}>
           <View style={[styles.statIcon, { backgroundColor: '#ede9fe' }]}>
             <AppIcon name="wallet" size={18} color="#8b5cf6" />
           </View>
+          <Text style={styles.statValue}>{appliedCost != null ? formatCurrency(appliedCost) : '—'}</Text>
+          <Text style={styles.statLabel}>Custo por dose aplicada</Text>
+          <Text style={styles.statHint}>{appliedCount} aplicada(s)</Text>
+        </Card>
+        <Card style={styles.statCard}>
+          <View style={[styles.statIcon, { backgroundColor: '#fef3c7' }]}>
+            <AppIcon name="pricetag" size={18} color="#d97706" />
+          </View>
           <Text style={styles.statValue}>{averageCost != null ? formatCurrency(averageCost) : '—'}</Text>
-          <Text style={styles.statLabel}>Custo médio/dose</Text>
+          <Text style={styles.statLabel}>Custo médio/dose do lote</Text>
         </Card>
       </View>
 
@@ -169,7 +230,7 @@ export default function InventoryScreen() {
             </View>
           ))}
           <Text style={styles.warningHint}>
-            Cada aplicação registrada desconta 1 dose do item mais antigo com saldo.
+            Cada aplicação registrada desconta 1 dose do lote com validade mais próxima.
           </Text>
         </Card>
       )}
@@ -201,7 +262,8 @@ export default function InventoryScreen() {
               const expiring =
                 !expired &&
                 item.expiryDate != null &&
-                item.expiryDate < Date.now() + 30 * 24 * 60 * 60 * 1000;
+                item.expiryDate < Date.now() + expiryDays * DAY_MS;
+              const expiryDaysLeft = item.expiryDate != null ? Math.ceil((item.expiryDate - Date.now()) / DAY_MS) : null;
               const total = item.dosesTotal ?? Math.max(item.dosesRemaining, 1);
               const ratio = total > 0 ? Math.min(1, item.dosesRemaining / total) : 0;
               const accent = expired ? '#ef4444' : isLow ? '#f97316' : '#16a34a';
@@ -221,8 +283,23 @@ export default function InventoryScreen() {
                             {item.dosesRemaining === 0 ? 'Sem doses' : 'Baixo'}
                           </Badge>
                         )}
-                        {expired && <Badge variant="danger" size="small">Vencido</Badge>}
-                        {expiring && <Badge variant="warning" size="small">Vence em breve</Badge>}
+                        {expired && (
+                          <Badge variant="danger" size="small">
+                            {expiryDaysLeft != null && expiryDaysLeft < 0
+                              ? `Vencido há ${Math.abs(expiryDaysLeft)} dia(s)`
+                              : 'Vencido'}
+                          </Badge>
+                        )}
+                        {expiring && expiryDaysLeft != null && (
+                          <Badge variant="warning" size="small">
+                            {expiryDaysLeft === 0 ? 'Vence hoje' : `Vence em ${expiryDaysLeft} dia(s)`}
+                          </Badge>
+                        )}
+                        {item.doseAmount != null && (
+                          <Badge variant="info" size="small">
+                            {String(item.doseAmount).replace('.', ',')} {item.doseUnit ?? activeMed?.doseUnit ?? 'mg'}
+                          </Badge>
+                        )}
                       </View>
                     </View>
                     <View style={styles.itemActions}>
@@ -317,6 +394,14 @@ export default function InventoryScreen() {
                 />
               </View>
               <Input
+                label={`Dosagem do lote (${activeMed?.doseUnit ?? 'mg'}, opcional)`}
+                value={form.doseAmount}
+                onChangeText={(value) => setForm({ ...form, doseAmount: value })}
+                keyboardType="decimal-pad"
+                placeholder="Ex.: 2,5"
+                helperText="Ajuda a avisar quando uma dose agendada não tiver lote nessa dosagem."
+              />
+              <Input
                 label="Preço pago (total)"
                 value={form.price}
                 onChangeText={(value) => setForm({ ...form, price: value })}
@@ -342,7 +427,7 @@ export default function InventoryScreen() {
                 numberOfLines={2}
               />
               <Text style={styles.modalHint}>
-                Cada aplicação registrada desconta 1 dose do item mais antigo com saldo.
+                Cada aplicação registrada desconta 1 dose do lote com validade mais próxima.
               </Text>
             </ScrollView>
             <View style={styles.modalFooter}>
@@ -364,6 +449,7 @@ const styles = themed({
   statIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   statValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
   statLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
+  statHint: { fontSize: 10.5, color: '#737373', marginTop: 2, textAlign: 'center' },
   warningCard: { padding: 14, gap: 8, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
   warningHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   warningTitle: { fontSize: 14, fontWeight: '700', color: '#9a3412' },

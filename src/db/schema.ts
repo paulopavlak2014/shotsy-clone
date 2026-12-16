@@ -156,6 +156,8 @@ export const inventoryItems = sqliteTable('inventory_items', {
   expiryDate: integer('expiry_date'),
   price: real('price'),
   purchaseDate: integer('purchase_date').notNull(),
+  doseAmount: real('dose_amount'),
+  doseUnit: text('dose_unit'),
   notes: text('notes'),
   createdAt: integer('created_at').default(nowExpr),
   updatedAt: integer('updated_at').default(nowExpr),
