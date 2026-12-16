@@ -19,6 +19,7 @@ export const DEFAULT_SETTINGS = {
   glucoseMin: 70,
   glucoseMax: 180,
   /** Metas diarias opcionais (0 = sem meta). */
+  dailyWaterGoalMl: 2000,
   dailyProteinGoalG: 0,
   dailyCalorieGoalKcal: 0,
   /** Backup automatico periodico (JSON baixado no aparelho). */

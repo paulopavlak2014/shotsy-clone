@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppAlert, Button, Card, Input, ScreenHeader } from '@/components/ui';
-import { useDailyLog, useDailyLogs, useDeleteDailyLog, useSaveDailyLog } from '@/hooks';
+import { useNavigation } from '@react-navigation/native';
+import { AppAlert, BarChart, Button, Card, Input, ProgressBar, ScreenHeader } from '@/components/ui';
+import { useActiveMedication, useDailyLog, useDailyLogs, useDeleteDailyLog, useInjections, useSaveDailyLog, useSettings, useUpdateSetting } from '@/hooks';
 import {
   dateKey,
   monthLabel,
@@ -12,6 +13,10 @@ import {
   parseDateKey,
   scaleLabel,
   shiftDateKey,
+  WEEKLY_FIELDS,
+  weeklySeries,
+  averageByDayAfterInjection,
+  type DailyScaleField,
 } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
 
@@ -92,9 +97,14 @@ export default function DailyLogScreen() {
   }));
 
   const { data: logs = [] } = useDailyLogs(365);
-  const { data: log } = useDailyLog(selected);
+  const { data: log, isLoading: logLoading } = useDailyLog(selected);
   const saveLog = useSaveDailyLog();
   const deleteLog = useDeleteDailyLog();
+  const { data: settings } = useSettings();
+  const updateSetting = useUpdateSetting();
+  const { data: activeMed } = useActiveMedication();
+  const { data: injections = [] } = useInjections(activeMed?.id);
+  const navigation = useNavigation();
 
   const [appetite, setAppetite] = useState<number | null>(null);
   const [foodNoise, setFoodNoise] = useState<number | null>(null);
@@ -104,6 +114,16 @@ export default function DailyLogScreen() {
   const [protein, setProtein] = useState('');
   const [calories, setCalories] = useState('');
   const [notes, setNotes] = useState('');
+  const [weeklyField, setWeeklyField] = useState<DailyScaleField>('appetite');
+  const [weeklyMode, setWeeklyMode] = useState<'week' | 'after'>('week');
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftCheckedRef = useRef<string>('');
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const waterGoal = Number(settings?.dailyWaterGoalMl) > 0 ? Number(settings?.dailyWaterGoalMl) : 2000;
+  const proteinGoal = Number(settings?.dailyProteinGoalG) > 0 ? Number(settings?.dailyProteinGoalG) : 0;
+  const waterValue = normalizeAmount(water, 20000) ?? 0;
+  const proteinValue = normalizeAmount(protein, 500) ?? 0;
 
   // Carrega o registro do dia selecionado (ou limpa, se não houver).
   useEffect(() => {
@@ -115,7 +135,31 @@ export default function DailyLogScreen() {
     setProtein(log?.proteinG != null ? String(log.proteinG) : '');
     setCalories(log?.calories != null ? String(log.calories) : '');
     setNotes(log?.notes ?? '');
+    setDraftRestored(false);
   }, [log, selected]);
+
+  // Restaura rascunho não salvo uma vez por dia.
+  useEffect(() => {
+    if (settings === undefined || logLoading) return;
+    if (draftCheckedRef.current === selected) return;
+    draftCheckedRef.current = selected;
+    const raw = settings[`dailyDraft:${selected}`];
+    if (typeof raw !== 'string' || !raw.trim()) return;
+    try {
+      const draft = JSON.parse(raw);
+      setAppetite(draft.appetite ?? null);
+      setFoodNoise(draft.foodNoise ?? null);
+      setEnergy(draft.energy ?? null);
+      setMood(draft.mood ?? null);
+      setWater(draft.water ?? '');
+      setProtein(draft.protein ?? '');
+      setCalories(draft.calories ?? '');
+      setNotes(draft.notes ?? '');
+      setDraftRestored(true);
+    } catch {
+      // rascunho inválido: ignora
+    }
+  }, [settings, selected, logLoading]);
 
   const loggedDays = useMemo(() => new Set(logs.map((entry) => entry.logDate)), [logs]);
   const monthLogs = useMemo(
@@ -123,7 +167,43 @@ export default function DailyLogScreen() {
     [logs, cursor]
   );
 
-  const selectKey = (key: string) => {
+  const savedWater = log?.waterMl != null ? String(log.waterMl) : '';
+  const savedProtein = log?.proteinG != null ? String(log.proteinG) : '';
+  const savedCalories = log?.calories != null ? String(log.calories) : '';
+  const isDirty =
+    appetite !== (log?.appetite ?? null) ||
+    foodNoise !== (log?.foodNoise ?? null) ||
+    energy !== (log?.energy ?? null) ||
+    mood !== (log?.mood ?? null) ||
+    water !== savedWater ||
+    protein !== savedProtein ||
+    calories !== savedCalories ||
+    notes !== (log?.notes ?? '');
+
+  const draftKey = (key: string) => `dailyDraft:${key}`;
+  const clearDraft = (key: string) => {
+    if (typeof settings?.[draftKey(key)] === 'string' && settings?.[draftKey(key)]) {
+      updateSetting.mutate({ key: draftKey(key), value: '' });
+    }
+  };
+
+  // Autosave do rascunho (debounce 700 ms), apenas quando há alterações não salvas.
+  useEffect(() => {
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    if (!isDirty) return;
+    draftTimerRef.current = setTimeout(() => {
+      updateSetting.mutate({
+        key: draftKey(selected),
+        value: JSON.stringify({ appetite, foodNoise, energy, mood, water, protein, calories, notes }),
+      });
+    }, 700);
+    return () => {
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDirty, selected, appetite, foodNoise, energy, mood, water, protein, calories, notes]);
+
+  const applySelectKey = (key: string) => {
     setSelected(key);
     const ms = parseDateKey(key);
     if (ms != null) {
@@ -132,25 +212,27 @@ export default function DailyLogScreen() {
     }
   };
 
-  const moveSelected = (days: number) => selectKey(shiftDateKey(selected, days));
-
   const changeMonth = (delta: number) => {
     const date = new Date(cursor.year, cursor.month + delta, 1);
     setCursor({ year: date.getFullYear(), month: date.getMonth() });
   };
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     const waterMl = normalizeAmount(water, 20000);
     const proteinG = normalizeAmount(protein, 500);
     const caloriesKcal = normalizeAmount(calories, 20000);
 
     if (water.trim() && waterMl == null) {
       AppAlert.alert('Valor inválido', 'Informe a água em ml (0 a 20000).');
-      return;
+      return false;
+    }
+    if (protein.trim() && proteinG == null) {
+      AppAlert.alert('Valor inválido', 'Informe a proteína em gramas (0 a 500).');
+      return false;
     }
     if (calories.trim() && caloriesKcal == null) {
       AppAlert.alert('Valor inválido', 'Informe as calorias em kcal (0 a 20000).');
-      return;
+      return false;
     }
 
     const hasContent =
@@ -165,7 +247,7 @@ export default function DailyLogScreen() {
 
     if (!hasContent) {
       AppAlert.alert('Nada para salvar', 'Preencha pelo menos um campo do dia.');
-      return;
+      return false;
     }
 
     try {
@@ -180,9 +262,13 @@ export default function DailyLogScreen() {
         calories: caloriesKcal,
         notes: notes.trim() || null,
       });
+      clearDraft(selected);
+      setDraftRestored(false);
       AppAlert.alert('Salvo', 'Registro do dia atualizado.');
+      return true;
     } catch (error) {
       AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+      return false;
     }
   };
 
@@ -193,10 +279,112 @@ export default function DailyLogScreen() {
       {
         text: 'Excluir',
         style: 'destructive',
-        onPress: () => deleteLog.mutate(log.id),
+        onPress: async () => {
+          await deleteLog.mutateAsync(log.id);
+          clearDraft(selected);
+          setDraftRestored(false);
+        },
       },
     ]);
   };
+
+  const discardDraft = () => {
+    clearDraft(selected);
+    setAppetite(log?.appetite ?? null);
+    setFoodNoise(log?.foodNoise ?? null);
+    setEnergy(log?.energy ?? null);
+    setMood(log?.mood ?? null);
+    setWater(savedWater);
+    setProtein(savedProtein);
+    setCalories(savedCalories);
+    setNotes(log?.notes ?? '');
+    setDraftRestored(false);
+  };
+
+  const selectKey = (key: string) => {
+    if (key === selected) return;
+    if (!isDirty) {
+      applySelectKey(key);
+      return;
+    }
+    AppAlert.alert('Alterações não salvas', 'Deseja salvar este dia antes de trocar?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Descartar',
+        style: 'destructive',
+        onPress: () => {
+          clearDraft(selected);
+          applySelectKey(key);
+        },
+      },
+      {
+        text: 'Salvar e sair',
+        onPress: async () => {
+          const ok = await handleSave();
+          if (ok) applySelectKey(key);
+        },
+      },
+    ]);
+  };
+
+  const moveSelected = (days: number) => selectKey(shiftDateKey(selected, days));
+
+  // Aviso ao sair da tela com alterações não salvas.
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove' as never, (event: any) => {
+      if (!isDirty) return;
+      event.preventDefault();
+      AppAlert.alert('Alterações não salvas', 'Você tem alterações não salvas neste dia.', [
+        { text: 'Continuar editando', style: 'cancel' },
+        {
+          text: 'Descartar e sair',
+          style: 'destructive',
+          onPress: () => {
+            clearDraft(selected);
+            navigation.dispatch(event.data.action);
+          },
+        },
+        {
+          text: 'Salvar e sair',
+          onPress: async () => {
+            const ok = await handleSave();
+            if (ok) navigation.dispatch(event.data.action);
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigation, isDirty, selected, appetite, foodNoise, energy, mood, water, protein, calories, notes]);
+
+  const addWater = (delta: number) => {
+    const next = Math.max(0, Math.min(20000, (normalizeAmount(water, 20000) ?? 0) + delta));
+    setWater(String(next));
+  };
+  const addProtein = (delta: number) => {
+    const next = Math.max(0, Math.min(500, (normalizeAmount(protein, 500) ?? 0) + delta));
+    setProtein(String(next));
+  };
+
+  const doseTimes = useMemo(
+    () =>
+      injections
+        .filter((injection) => injection.status === 'administered')
+        .map((injection) => injection.administeredAt ?? injection.scheduledAt),
+    [injections]
+  );
+  const weekSeries = useMemo(() => weeklySeries(logs, weeklyField, 7), [logs, weeklyField]);
+  const afterSeries = useMemo(
+    () => averageByDayAfterInjection(logs, weeklyField, doseTimes, 6),
+    [logs, weeklyField, doseTimes]
+  );
+  const chartData =
+    weeklyMode === 'week'
+      ? weekSeries.map((point) => ({ label: point.label, value: point.value ?? 0 }))
+      : afterSeries.map((point) => ({ label: point.label, value: point.value }));
+  const hasChartData =
+    weeklyMode === 'week' ? weekSeries.some((point) => point.value != null) : afterSeries.some((point) => point.count > 0);
+  const weeklyMeta = WEEKLY_FIELDS.find((item) => item.key === weeklyField) ?? WEEKLY_FIELDS[0];
 
   const calendar = (
     <Card style={styles.calendarCard}>
@@ -322,6 +510,15 @@ export default function DailyLogScreen() {
             {log ? <Text style={styles.savedBadge}>Registrado</Text> : null}
           </View>
 
+          {draftRestored && (
+            <View style={styles.draftBanner}>
+              <Text style={styles.draftBannerText}>Rascunho restaurado. Salve para confirmar ou descarte.</Text>
+              <Button variant="ghost" size="small" onPress={discardDraft}>
+                Descartar
+              </Button>
+            </View>
+          )}
+
           <View style={[styles.scales, wide && styles.scalesWide]}>
             <View style={[styles.scaleItem, wide && styles.scaleItemWide]}>
               <ScaleRow label="Apetite" value={appetite} onChange={setAppetite} />
@@ -369,6 +566,43 @@ export default function DailyLogScreen() {
             />
           </View>
 
+          <View style={styles.goalRow}>
+            <View style={styles.goalBox}>
+              <View style={styles.goalTop}>
+                <Text style={styles.goalLabel}>Água</Text>
+                <Text style={styles.goalValue}>
+                  {waterValue}/{waterGoal} ml
+                </Text>
+              </View>
+              <ProgressBar value={waterGoal > 0 ? waterValue / waterGoal : 0} color="#0ea5e9" accessibilityLabel="Progresso da meta de água do dia" />
+              <View style={styles.quickAddRow}>
+                <TouchableOpacity style={styles.quickAddBtn} onPress={() => addWater(250)} accessibilityRole="button" accessibilityLabel="Adicionar 250 ml de água">
+                  <Text style={styles.quickAddText}>+250 ml</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.quickAddBtn} onPress={() => addWater(500)} accessibilityRole="button" accessibilityLabel="Adicionar 500 ml de água">
+                  <Text style={styles.quickAddText}>+500 ml</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            <View style={styles.goalBox}>
+              <View style={styles.goalTop}>
+                <Text style={styles.goalLabel}>Proteína</Text>
+                <Text style={styles.goalValue}>
+                  {proteinValue} g{proteinGoal > 0 ? ` / ${proteinGoal} g` : ''}
+                </Text>
+              </View>
+              <ProgressBar value={proteinGoal > 0 ? proteinValue / proteinGoal : 0} color="#10b981" accessibilityLabel="Progresso da meta de proteína do dia" />
+              <View style={styles.quickAddRow}>
+                <TouchableOpacity style={styles.quickAddBtn} onPress={() => addProtein(10)} accessibilityRole="button" accessibilityLabel="Adicionar 10 g de proteína">
+                  <Text style={styles.quickAddText}>+10 g</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.quickAddBtn} onPress={() => addProtein(25)} accessibilityRole="button" accessibilityLabel="Adicionar 25 g de proteína">
+                  <Text style={styles.quickAddText}>+25 g</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
           <Input
             label="Observações"
             value={notes}
@@ -395,6 +629,64 @@ export default function DailyLogScreen() {
 
         <View style={[styles.side, wide && styles.sideWide]}>{calendar}</View>
       </View>
+      <Card style={styles.weeklyCard}>
+        <Text style={styles.weeklyTitle}>Resumo descritivo</Text>
+        <View style={styles.weeklyChips}>
+          {WEEKLY_FIELDS.map((item) => {
+            const active = weeklyField === item.key;
+            return (
+              <TouchableOpacity
+                key={item.key}
+                style={[styles.weeklyChip, active && { backgroundColor: `${item.color}1f`, borderColor: item.color }]}
+                onPress={() => setWeeklyField(item.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`Ver gráfico de ${item.label}`}
+              >
+                <Text style={[styles.weeklyChipText, active && { color: item.color, fontWeight: '700' }]}>{item.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <View style={styles.weeklyChips}>
+          {([
+            ['week', 'Últimos 7 dias'],
+            ['after', 'Por dia após injeção'],
+          ] as const).map(([mode, label]) => {
+            const active = weeklyMode === mode;
+            return (
+              <TouchableOpacity
+                key={mode}
+                style={[styles.weeklyModeChip, active && styles.weeklyModeChipActive]}
+                onPress={() => setWeeklyMode(mode)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={label}
+              >
+                <Text style={[styles.weeklyModeText, active && styles.weeklyModeTextActive]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {hasChartData ? (
+          <BarChart
+            data={chartData}
+            height={90}
+            color={weeklyMeta.color}
+            accessibilityLabel={`Gráfico descritivo de ${weeklyMeta.label}`}
+          />
+        ) : (
+          <Text style={styles.weeklyHint}>
+            Sem registros de {weeklyMeta.label.toLowerCase()} para mostrar neste recorte. Registre no diário ou troque a visão.
+          </Text>
+        )}
+        <Text style={styles.weeklyHint}>
+          {weeklyMode === 'week'
+            ? 'Cada barra é um dos últimos 7 dias (escala 1–5).'
+            : 'Média por dia após a última injeção aplicada (D0 = dia da aplicação). Apenas descritivo, sem interpretação clínica.'}
+        </Text>
+      </Card>
+
     </ScrollView>
   );
 }
@@ -466,6 +758,26 @@ const styles = themed({
   scaleOptionText: { fontSize: 13, fontWeight: '600', color: '#52525b' },
   scaleOptionTextSelected: { color: '#166534', fontWeight: '700' },
   amountRow: { flexDirection: 'row', gap: 12 },
+  draftBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e0f2fe', borderRadius: 14, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
+  draftBannerText: { flex: 1, fontSize: 12.5, color: '#075985', fontWeight: '600' },
+  goalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  goalBox: { flexBasis: '46%', flexGrow: 1, minWidth: 160, gap: 8, backgroundColor: '#f5f5f5', borderRadius: 16, padding: 12 },
+  goalTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
+  goalLabel: { fontSize: 13, fontWeight: '700', color: '#171717' },
+  goalValue: { fontSize: 12, color: '#737373', fontWeight: '600' },
+  quickAddRow: { flexDirection: 'row', gap: 8 },
+  quickAddBtn: { flex: 1, minHeight: 40, borderRadius: 999, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  quickAddText: { fontSize: 12.5, fontWeight: '700', color: '#0369a1' },
+  weeklyCard: { padding: 16, gap: 10 },
+  weeklyTitle: { fontSize: 16, fontWeight: '700', color: '#171717' },
+  weeklyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  weeklyChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0', borderWidth: 1.5, borderColor: 'transparent' },
+  weeklyChipText: { fontSize: 12.5, fontWeight: '600', color: '#737373' },
+  weeklyModeChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0' },
+  weeklyModeChipActive: { backgroundColor: '#e0f2fe' },
+  weeklyModeText: { fontSize: 12, fontWeight: '600', color: '#737373' },
+  weeklyModeTextActive: { color: '#0369a1', fontWeight: '700' },
+  weeklyHint: { fontSize: 12, color: '#737373', lineHeight: 17 },
   actions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   disclaimer: { fontSize: 11, color: '#71717a', lineHeight: 15 },
   calendarCard: { padding: 14, gap: 6 },

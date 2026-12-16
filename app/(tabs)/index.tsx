@@ -33,7 +33,7 @@ import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
 import { normalizeToleranceDays, summarizeAdherence } from '@/utils/adherence';
 import { costPerAppliedDose, restockAlerts, spendingInMonth, totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
-import { dateKey } from '@/utils/dailyLog';
+import { dateKey, shiftDateKey } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
 import { category } from '@/theme/tokens';
 
@@ -340,10 +340,17 @@ export default function Dashboard() {
       ? Math.max(0, Math.min(1, (startWeight - currentWeight) / (startWeight - goalKg)))
       : null;
 
-  const moodBars = moodPoints.slice(-7).map((entry) => ({
-    label: entry.logDate.slice(8),
-    value: entry.mood ?? 0,
-  }));
+  // Série fixa dos últimos 7 dias: cada barra corresponde ao dia, mesmo sem registro (valor 0).
+  const moodByDay = new Map(
+    dailyLogs
+      .filter((entry) => entry.mood != null && Number.isFinite(entry.mood))
+      .map((entry) => [entry.logDate, entry.mood as number])
+  );
+  const moodBars = Array.from({ length: 7 }, (_, index) => {
+    const key = shiftDateKey(todayKey, index - 6);
+    return { label: key.slice(8), value: moodByDay.get(key) ?? 0 };
+  });
+  const moodDaysWithData = moodBars.filter((bar) => bar.value > 0).length;
   const moodAverage =
     moodPoints.length > 0
       ? moodPoints.reduce((sum, entry) => sum + (entry.mood ?? 0), 0) / moodPoints.length
@@ -403,6 +410,7 @@ export default function Dashboard() {
 
   const todayLog = dailyLogs.find((entry) => entry.logDate === todayKey) ?? null;
   const waterMl = todayLog?.waterMl ?? 0;
+  const waterGoal = Number(settings?.dailyWaterGoalMl) > 0 ? Number(settings?.dailyWaterGoalMl) : 2000;
   const proteinToday = todayLog?.proteinG ?? 0;
   const caloriesToday = todayLog?.calories ?? 0;
   const proteinGoal = Number(settings?.dailyProteinGoalG) > 0 ? Number(settings?.dailyProteinGoalG) : 0;
@@ -686,7 +694,7 @@ export default function Dashboard() {
               tone="mood"
               value={moodAverage != null ? moodAverage.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}
               unit={moodAverage != null ? '/5' : undefined}
-              subtitle={moodBars.length ? `Últimos ${moodBars.length} registro(s) do diário` : 'Sem registros no diário'}
+              subtitle={moodDaysWithData > 0 ? `Últimos 7 dias · ${moodDaysWithData} com humor registrado` : 'Sem registros de humor nos últimos 7 dias'}
               onPress={() => router.push('/daily-log')}
             >
               {moodBars.length > 0 && (
@@ -738,11 +746,11 @@ export default function Dashboard() {
                   <Ionicons name="water" size={16} color={category.diary} />
                 </View>
                 <Text style={styles.cardTitle}>Água</Text>
-                <Text style={styles.waterGoal}>meta 2 L</Text>
+                <Text style={styles.waterGoal}>meta {(waterGoal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L</Text>
               </View>
               <WaterTracker
                 value={waterMl}
-                goal={2000}
+                goal={waterGoal}
                 step={250}
                 onChange={updateWater}
                 saving={saveDailyLog.isPending}

@@ -10,6 +10,8 @@ import {
   parseDateKey,
   scaleLabel,
   shiftDateKey,
+  weeklySeries,
+  averageByDayAfterInjection,
 } from '../../src/utils/dailyLog';
 
 test('dateKey usa a data local, inclusive perto da meia-noite', () => {
@@ -60,4 +62,28 @@ test('quantidades são arredondadas e limitadas', () => {
   assert.equal(normalizeAmount(''), null);
   assert.equal(normalizeAmount(-1), null);
   assert.equal(normalizeAmount('99999999'), null);
+});
+
+test('serie semanal fixa os ultimos 7 dias e media por dia apos a injecao', () => {
+  const now = parseDateKey('2026-12-15') as number;
+  const logs = [
+    { logDate: '2026-12-13', appetite: 2, mood: 4 },
+    { logDate: '2026-12-14', appetite: 4 },
+    { logDate: '2026-12-15', appetite: 3, mood: 5 },
+  ];
+  const series = weeklySeries(logs, 'mood', 7, now);
+  assert.equal(series.length, 7);
+  assert.equal(series[6].key, '2026-12-15');
+  assert.equal(series[6].value, 5);
+  assert.equal(series[5].value, null);
+  assert.equal(series[4].value, 4);
+
+  const doseAt = parseDateKey('2026-12-13') as number + 9 * 3600000;
+  const byDay = averageByDayAfterInjection(logs, 'appetite', [doseAt], 6);
+  assert.equal(byDay[0].value, 2);
+  assert.equal(byDay[1].value, 4);
+  assert.equal(byDay[2].value, 3);
+  assert.equal(byDay[2].count, 1);
+  assert.equal(byDay[3].count, 0);
+  assert.equal(averageByDayAfterInjection(logs, 'appetite', [], 6)[0].count, 0);
 });

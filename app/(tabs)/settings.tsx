@@ -1104,6 +1104,15 @@ export default function SettingsScreen() {
           </View>
           <View style={styles.rangesGrid}>
             <View style={styles.rangeField}>
+              <Text style={styles.rangeLabel}>Água (ml/dia)</Text>
+              <Input
+                value={Number(settings?.dailyWaterGoalMl) > 0 ? String(settings?.dailyWaterGoalMl) : '2000'}
+                onChangeText={(text) => saveNumberSetting('dailyWaterGoalMl', text, { max: 20000 })}
+                keyboardType="number-pad"
+                accessibilityLabel="Meta diária de água em ml"
+              />
+            </View>
+            <View style={styles.rangeField}>
               <Text style={styles.rangeLabel}>Proteína (g/dia)</Text>
               <Input
                 value={Number(settings?.dailyProteinGoalG) > 0 ? String(settings?.dailyProteinGoalG) : ''}
