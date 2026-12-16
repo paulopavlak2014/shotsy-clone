@@ -102,7 +102,7 @@ export default function InjectionDetailScreen() {
         { text: 'OK', onPress: () => router.replace('/injections') },
       ]);
     }
-  }, [injectionId, found, isLoadingInjection, router]);
+  }, [injectionId, found, isLoadingInjection, router, recommendedRotationSite]);
 
   if (isLoadingInjection || !injection) {
     return (

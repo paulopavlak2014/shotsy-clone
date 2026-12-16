@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, UserMedicationWithInfo } from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, UserMedicationWithInfo } from '@/hooks';
 import { PHASE_DOSE_NOTICE, TREATMENT_PHASES, normalizePhase, phaseLabel, type TreatmentPhase } from '@/utils/treatmentPhase';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';

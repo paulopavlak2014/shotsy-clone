@@ -49,6 +49,16 @@ usuário, não em um servidor.
 - **Dados nutricionais:** TACO 4ª edição (NEPA/UNICAMP, 2011), reprodução permitida com citação.
   Importação versionada em `scripts/import-taco/` (veja o README da pasta) gerando `src/data/taco.json`.
 
+### Medidas, composição e fotos (novo)
+- **Medidas** (`/measurements`): cintura, quadril, abdômen, tórax, braço, coxa e pescoço (quais acompanhar é configurável),
+  unidade cm ou polegadas, relações cintura/quadril e cintura/altura como números neutros.
+- **Composição corporal** na mesma data/hora do peso (bioimpedância) com aparelho/fonte, aviso de variação
+  entre aparelhos, gráfico peso × massa magra × massa gorda e comparativo “Do que mudou” só no mesmo aparelho.
+- **Fotos de progresso** locais (JPEG recompresso sem EXIF/GPS): Android guarda o arquivo no armazenamento do app e só o
+  caminho/miniatura no SQLite; web usa canvas e guarda a imagem comprimida em coluna separada. Backup pergunta se inclui fotos (padrão: não).
+- **Fases do tratamento**: titulação, manutenção, redução e encerrado/pós-tratamento (definidas pelo usuário, com histórico).
+  Planejador livre em manutenção/redução, acompanhamento pós-tratamento, lotes arquiváveis e adesão por fase.
+
 ### Painel administrativo (web, `/admin`)
 - Login por senha, sessão com expiração e **logout**.
 - **Segurança**: tempo de sessão, sessões ativas (IP/User-Agent), encerrar outras sessões,
