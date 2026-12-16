@@ -5,6 +5,7 @@ import {
   maskDateInput,
   formatDateOnly,
   formatDose,
+  formatTimeAgo,
   formatPercentage,
   frequencyLabel,
   parseJson,
@@ -48,4 +49,12 @@ test('parseJson nunca lança em dado corrompido', () => {
   assert.deepEqual(parseJson('[1,2]', []), [1, 2]);
   assert.deepEqual(parseJson('{quebrado', []), []);
   assert.deepEqual(parseJson(null, { a: 1 }), { a: 1 });
+});
+
+test('formatTimeAgo mostra tempo relativo legivel', () => {
+  const now = new Date(2026, 11, 15, 12).getTime();
+  assert.equal(formatTimeAgo(now - 20 * 1000, now), 'agora');
+  assert.equal(formatTimeAgo(now - 16 * 60000, now), 'h? 16 min');
+  assert.equal(formatTimeAgo(now - 12 * 3600000, now), 'h? 12 h');
+  assert.equal(formatTimeAgo(now - 3 * 86400000, now), 'h? 3 dias');
 });

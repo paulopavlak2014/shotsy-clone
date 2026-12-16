@@ -180,3 +180,20 @@ export function throttle<T extends (...args: any[]) => any>(fn: T, ms: number): 
     }
   }) as T;
 }
+
+/** Tempo relativo curto: "agora", "h? 16 min", "h? 12 h", "h? 3 dias". */
+export function formatTimeAgo(timestamp: number, now = Date.now()): string {
+  if (!Number.isFinite(timestamp)) return '';
+  const diffMs = Math.max(0, now - timestamp);
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return 'agora';
+  if (minutes < 60) return `h? ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `h? ${hours} h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return days === 1 ? 'h? 1 dia' : `h? ${days} dias`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return months === 1 ? 'h? 1 m?s' : `h? ${months} meses`;
+  const years = Math.floor(days / 365);
+  return years <= 1 ? 'h? 1 ano' : `h? ${years} anos`;
+}

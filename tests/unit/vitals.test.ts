@@ -4,6 +4,10 @@ import {
   convertGlucose,
   formatGlucose,
   formatPressure,
+  DEFAULT_VITAL_RANGES,
+  glucoseStatus,
+  normalizeVitalRanges,
+  pressureStatus,
   MG_DL_PER_MMOL_L,
   parseDecimal,
   validateGlucose,
@@ -47,4 +51,18 @@ test('valida glicemia nas duas unidades', () => {
   assert.match(validateGlucose(null, 'mg/dL') ?? '', /Informe/);
   assert.match(validateGlucose(5, 'mg/dL') ?? '', /entre 10 e 900/);
   assert.match(validateGlucose(80, 'mmol/L') ?? '', /entre 0.6 e 50/);
+});
+
+test('faixas de referencia classificam pressao e glicemia', () => {
+  assert.equal(pressureStatus(120, 80, DEFAULT_VITAL_RANGES), 'ok');
+  assert.equal(pressureStatus(90, 80, DEFAULT_VITAL_RANGES), 'low');
+  assert.equal(pressureStatus(150, 80, DEFAULT_VITAL_RANGES), 'high');
+  assert.equal(pressureStatus(null, 80, DEFAULT_VITAL_RANGES), null);
+  assert.equal(glucoseStatus(98, 'mg/dL', DEFAULT_VITAL_RANGES), 'ok');
+  assert.equal(glucoseStatus(5.4, 'mmol/L', DEFAULT_VITAL_RANGES), 'ok');
+  assert.equal(glucoseStatus(60, 'mg/dL', DEFAULT_VITAL_RANGES), 'low');
+  assert.equal(glucoseStatus(250, 'mg/dL', DEFAULT_VITAL_RANGES), 'high');
+  const custom = normalizeVitalRanges({ glucoseMax: 200, pressureSystolicMax: 160 });
+  assert.equal(custom.glucoseMax, 200);
+  assert.equal(custom.glucoseMin, DEFAULT_VITAL_RANGES.glucoseMin);
 });

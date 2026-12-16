@@ -6,6 +6,8 @@ import {
   isValidHalfLife,
   levelAt,
   peakLevel,
+  CATALOG_HALF_LIFE_HOURS,
+  resolveHalfLifeHours,
   type DoseEvent,
 } from '../../src/utils/medicationLevel';
 
@@ -83,4 +85,13 @@ test('dose futura não conta antes da hora', () => {
   const doses: DoseEvent[] = [{ at: T0 + 10 * HOUR, amount: 10 }];
   close(levelAt(doses, HALF_LIFE, T0), 0);
   close(levelAt(doses, HALF_LIFE, T0 + 10 * HOUR), 10);
+});
+
+test('meia-vida: override > cadastro > catalogo', () => {
+  assert.equal(resolveHalfLifeHours({ override: 48, medicationHalfLife: 72, catalogId: 'ozempic' }), 48);
+  assert.equal(resolveHalfLifeHours({ medicationHalfLife: 72, catalogId: 'ozempic' }), 72);
+  assert.equal(resolveHalfLifeHours({ catalogId: 'ozempic' }), 168);
+  assert.equal(resolveHalfLifeHours({ catalogId: 'trulicity' }), 96);
+  assert.equal(resolveHalfLifeHours({ catalogId: 'desconhecido' }), null);
+  assert.ok(CATALOG_HALF_LIFE_HOURS.mounjaro > 0);
 });

@@ -78,3 +78,60 @@ export function validateGlucose(value: number | null, unit: GlucoseUnit): string
 export function vitalLabel(kind: 'pressure' | 'glucose'): string {
   return kind === 'pressure' ? 'Pressão' : 'Glicemia';
 }
+
+/** Faixas de refer?ncia configur?veis (valores pessoais; n?o s?o diagn?stico). */
+export interface VitalRanges {
+  pressureSystolicMin: number;
+  pressureSystolicMax: number;
+  pressureDiastolicMin: number;
+  pressureDiastolicMax: number;
+  /** Sempre em mg/dL (a glicemia ? convertida antes de comparar). */
+  glucoseMin: number;
+  glucoseMax: number;
+}
+
+export const DEFAULT_VITAL_RANGES: VitalRanges = {
+  pressureSystolicMin: 100,
+  pressureSystolicMax: 140,
+  pressureDiastolicMin: 60,
+  pressureDiastolicMax: 90,
+  glucoseMin: 70,
+  glucoseMax: 180,
+};
+
+export type VitalStatus = 'low' | 'ok' | 'high';
+
+export function normalizeVitalRanges(partial?: Partial<VitalRanges> | null): VitalRanges {
+  const result = { ...DEFAULT_VITAL_RANGES };
+  if (!partial) return result;
+  for (const key of Object.keys(result) as (keyof VitalRanges)[]) {
+    const value = Number(partial[key]);
+    if (Number.isFinite(value) && value > 0) result[key] = value;
+  }
+  return result;
+}
+
+export function pressureStatus(
+  systolic: number | null | undefined,
+  diastolic: number | null | undefined,
+  ranges: VitalRanges = DEFAULT_VITAL_RANGES
+): VitalStatus | null {
+  if (systolic == null || diastolic == null || !Number.isFinite(systolic) || !Number.isFinite(diastolic)) {
+    return null;
+  }
+  if (systolic < ranges.pressureSystolicMin || diastolic < ranges.pressureDiastolicMin) return 'low';
+  if (systolic > ranges.pressureSystolicMax || diastolic > ranges.pressureDiastolicMax) return 'high';
+  return 'ok';
+}
+
+export function glucoseStatus(
+  value: number | null | undefined,
+  unit: GlucoseUnit,
+  ranges: VitalRanges = DEFAULT_VITAL_RANGES
+): VitalStatus | null {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  const mgDl = unit === 'mmol/L' ? value * MG_DL_PER_MMOL_L : value;
+  if (mgDl < ranges.glucoseMin) return 'low';
+  if (mgDl > ranges.glucoseMax) return 'high';
+  return 'ok';
+}

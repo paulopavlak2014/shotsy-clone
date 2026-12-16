@@ -85,3 +85,38 @@ export function buildLevelSeries(
 export function peakLevel(series: LevelPoint[]): number {
   return series.reduce((max, point) => (point.level > max ? point.level : max), 0);
 }
+
+/**
+ * Meia-vida aproximada (horas) para o cat?logo padr?o, usada quando o
+ * medicamento n?o tem valor cadastrado manualmente. S?o valores de refer?ncia
+ * das bulas (meia-vida plasm?tica terminal aproximada) e servem apenas para a
+ * curva estimada ? n?o s?o medi??o nem orienta??o m?dica.
+ */
+export const CATALOG_HALF_LIFE_HOURS: Record<string, number> = {
+  ozempic: 168, // semaglutida ~7 dias
+  wegovy: 168,
+  'wegovy-tab': 168,
+  mounjaro: 120, // tirzepatida ~5 dias
+  zepbound: 120,
+  lipoless: 120,
+  tg: 120,
+  tirzec: 120,
+  gluconex: 120,
+  tirzedral: 120,
+  trulicity: 96, // dulaglutida ~4 dias
+  saxenda: 13, // liraglutida ~13 h
+};
+
+/** Resolve a meia-vida: override do usu?rio > cadastro manual > cat?logo. */
+export function resolveHalfLifeHours(options: {
+  override?: number | null;
+  medicationHalfLife?: number | null;
+  catalogId?: string | null;
+}): number | null {
+  if (isValidHalfLife(options.override)) return options.override;
+  if (isValidHalfLife(options.medicationHalfLife)) return options.medicationHalfLife;
+  if (options.catalogId && isValidHalfLife(CATALOG_HALF_LIFE_HOURS[options.catalogId])) {
+    return CATALOG_HALF_LIFE_HOURS[options.catalogId];
+  }
+  return null;
+}
