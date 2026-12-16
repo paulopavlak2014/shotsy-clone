@@ -140,3 +140,13 @@ test('cobertura pelo estoque e agenda, dosagem e gasto por mes', () => {
   assert.equal(costPerAppliedDose(monthItems, 2), 175);
   assert.equal(costPerAppliedDose(monthItems, 0), null);
 });
+
+test('lote arquivado sai do saldo, alertas e baixa, mas continua no gasto total', () => {
+  const active = item({ id: 'ativo', dosesRemaining: 3, price: 100, expiryDate: null, archivedAt: null });
+  const archived = item({ id: 'arq', dosesRemaining: 2, price: 300, expiryDate: NOW - DAY, archivedAt: NOW - DAY });
+  assert.equal(totalDoses([active, archived]), 3);
+  assert.equal(totalSpent([active, archived]), 400);
+  assert.equal(pickItemToDecrement([archived, active])?.id, 'ativo');
+  const alerts = restockAlerts([active, archived], 7, NOW, { expiryDays: 30, pendingTimes: [] });
+  assert.equal(alerts.some((a) => a.itemId === 'arq'), false);
+});

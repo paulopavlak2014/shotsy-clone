@@ -119,3 +119,26 @@ export function summarizeAdherence(
   const percent = expected > 0 ? Math.max(0, Math.min(100, Math.round((applied / expected) * 100))) : null;
   return { expected, applied, onTime, late, waiting, upcoming, percent };
 }
+
+/**
+ * Escopo de adesão por fase:
+ * - fases ativas: ignora doses não aplicadas agendadas antes do início da fase atual
+ *   (fora da agenda da fase atual);
+ * - encerrado/pós-tratamento: mantém as aplicadas e ignora doses não aplicadas
+ *   agendadas a partir do encerramento (não viram "perdidas").
+ */
+export function scopeAdherenceByPhase<T extends AdherenceInjection>(
+  injections: T[],
+  options: { phase?: string | null; phaseStartedAt?: number | null }
+): T[] {
+  const phase = options.phase ?? 'titration';
+  const start = options.phaseStartedAt ?? null;
+  return injections.filter((injection) => {
+    if (injection.status === 'administered') return true;
+    if (!Number.isFinite(injection.scheduledAt)) return false;
+    if (phase === 'off') {
+      return start == null ? false : injection.scheduledAt < start;
+    }
+    return start == null ? true : injection.scheduledAt >= start;
+  });
+}

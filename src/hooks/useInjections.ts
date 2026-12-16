@@ -4,6 +4,7 @@ import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } 
 
 import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
 import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
+import { scopeAdherenceByPhase } from '@/utils/adherence';
 
 /**
  * Ajusta o estoque em +1/-1 dose para o tratamento.
@@ -103,7 +104,12 @@ export function useInjectionStats(userMedicationId?: string) {
     queryFn: async () => {
       if (!userMedicationId) return { total: 0, administered: 0, missed: 0, skipped: 0, pending: 0, adherence: 0 };
       
-      const all = db.select().from(injections).where(eq(injections.userMedicationId, userMedicationId)).all();
+      const rawAll = db.select().from(injections).where(eq(injections.userMedicationId, userMedicationId)).all();
+      const treatment = db.select().from(userMedications).where(eq(userMedications.id, userMedicationId)).get();
+      const all = scopeAdherenceByPhase(rawAll, {
+        phase: treatment?.phase ?? 'titration',
+        phaseStartedAt: treatment?.phaseStartedAt ?? treatment?.startDate ?? null,
+      });
       const administered = all.filter(i => i.status === 'administered').length;
       const missed = all.filter(i => i.status === 'missed').length;
       const skipped = all.filter(i => i.status === 'skipped').length;

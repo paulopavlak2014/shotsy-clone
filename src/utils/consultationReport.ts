@@ -61,6 +61,7 @@ export interface ConsultationInput {
   notes?: ConsultationNote[];
   bodyMeasurements?: ConsultationBodyMeasurement[];
   vitals?: ConsultationVital[];
+  phases?: { phase: string; startedAt: number; reason?: string | null }[];
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -170,6 +171,17 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
             m.thigh ?? '—',
             m.neck ?? '—',
           ]),
+      },
+      {
+        title: 'Fases do tratamento',
+        columns: ['Fase', 'In\u00edcio', 'Motivo / observa\u00e7\u00e3o'],
+        rows: (input.phases ?? [])
+          .filter((phase) => phase.startedAt >= cutoff)
+          .sort((a, b) => a.startedAt - b.startedAt)
+          .map((phase) => {
+            const labels: Record<string, string> = { titration: 'Titula\u00e7\u00e3o', maintenance: 'Manuten\u00e7\u00e3o', reduction: 'Redu\u00e7\u00e3o', off: 'Encerrado/p\u00f3s-tratamento' };
+            return [labels[phase.phase] ?? phase.phase, formatDateOnly(phase.startedAt), phase.reason ?? ''];
+          }),
       },
       {
         title: 'Alimenta\u00e7\u00e3o (prote\u00edna e calorias)',

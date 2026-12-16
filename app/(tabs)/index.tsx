@@ -30,7 +30,8 @@ import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEf
 import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
 import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
 import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
-import { normalizeToleranceDays, summarizeAdherence } from '@/utils/adherence';
+import { normalizeToleranceDays, scopeAdherenceByPhase, summarizeAdherence } from '@/utils/adherence';
+import { daysSince, normalizePhase } from '@/utils/treatmentPhase';
 import { costPerAppliedDose, restockAlerts, spendingInMonth, totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { dateKey, shiftDateKey } from '@/utils/dailyLog';
@@ -222,7 +223,17 @@ export default function Dashboard() {
 
   // Adesão: aplicadas / previstas até hoje, com tolerância configurável.
   const toleranceDays = normalizeToleranceDays(settings?.adherenceToleranceDays);
-  const adherenceSummary = summarizeAdherence(injections, { toleranceDays });
+  const medPhase = normalizePhase(activeMed?.phase);
+  const isOffPhase = medPhase === 'off';
+  const scopedForAdherence = scopeAdherenceByPhase(injections, {
+    phase: medPhase,
+    phaseStartedAt: activeMed?.phaseStartedAt ?? activeMed?.startDate ?? null,
+  });
+  const adherenceSummary = summarizeAdherence(scopedForAdherence, { toleranceDays });
+  const lastAdministeredAt = injections
+    .filter((injection) => injection.status === 'administered')
+    .reduce((max, injection) => Math.max(max, injection.administeredAt ?? injection.scheduledAt), 0);
+  const daysSinceLastDose = lastAdministeredAt > 0 ? daysSince(lastAdministeredAt) : null;
   const hasAppliedDose = injections.some((injection) => injection.status === 'administered');
   const treatmentStartedInPast = !!activeMed && activeMed.startDate < todayKeyStart();
   const needsRetroactive = treatmentStartedInPast && !hasAppliedDose;
@@ -278,7 +289,7 @@ export default function Dashboard() {
   const pendingStockInjections = injections
     .filter((injection) => injection.status === 'pending')
     .sort((a, b) => a.scheduledAt - b.scheduledAt);
-  const stockAlerts = restockAlerts(inventory, treatmentIntervalDays, Date.now(), {
+  const stockAlerts = isOffPhase ? [] : restockAlerts(inventory, treatmentIntervalDays, Date.now(), {
     expiryDays: Number(settings?.expiryAlertDays) > 0 ? Number(settings?.expiryAlertDays) : 30,
     upcomingDoses: Number(settings?.lowStockUpcomingDoses) > 0 ? Number(settings?.lowStockUpcomingDoses) : 3,
     pendingTimes: pendingStockInjections.map((injection) => injection.scheduledAt),
@@ -563,7 +574,24 @@ export default function Dashboard() {
               </TouchableOpacity>
             </View>
 
-            {nextInjection && (
+            {isOffPhase && (
+              <View style={styles.postBox}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Ionicons name="flag" size={18} color="#0369a1" />
+                  <Text style={styles.postTitle}>Encerrado · pós-tratamento</Text>
+                </View>
+                <Text style={styles.postText}>
+                  {lastAdministeredAt > 0
+                    ? `Última dose: ${formatDate(lastAdministeredAt)} (${daysSinceLastDose} dia(s) desde a última dose)`
+                    : 'Nenhuma dose registrada.'}
+                </Text>
+                <Text style={styles.retroText}>
+                  O acompanhamento de peso, medidas, composição, alimentação e diário continua. Reabra o tratamento em Ajustes para voltar a agendar doses.
+                </Text>
+              </View>
+            )}
+
+            {!isOffPhase && nextInjection && (
               <View style={[styles.nextInjectionCard, { backgroundColor: isOverdue ? colors.dangerSoft : colors.primarySoft }]}>
                 <View style={styles.nextInjStatus}>
                   <View style={[styles.statusDot, { backgroundColor: isOverdue ? colors.danger : category.dose }]} />
@@ -589,7 +617,7 @@ export default function Dashboard() {
               </View>
             )}
 
-            {!nextInjection && (
+            {!isOffPhase && !nextInjection && (
               <View style={styles.noInjCard}>
                 <Text style={styles.noInjText}>Nenhuma injeção agendada</Text>
                 <Button variant="outline" size="small" onPress={() => router.push('/dose-planner')}>
@@ -598,7 +626,7 @@ export default function Dashboard() {
               </View>
             )}
 
-            {needsRetroactive && activeMed && (
+            {!isOffPhase && needsRetroactive && activeMed && (
               <View style={styles.retroBox}>
                 <Text style={styles.retroText}>
                   O tratamento começou em {formatDateOnly(activeMed.startDate)} e ainda não há doses registradas.
@@ -1041,7 +1069,7 @@ export default function Dashboard() {
         <FAB
           label="Registrar dose"
           icon="add"
-          onPress={() => (nextInjection ? router.push(`/injection/${nextInjection.id}`) : router.push('/dose-planner'))}
+          onPress={() => (nextInjection && !isOffPhase ? router.push(`/injection/${nextInjection.id}`) : router.push('/dose-planner'))}
         />
       )}
     </View>
@@ -1076,6 +1104,9 @@ const styles = themed({
   legendDotPending: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#bdbdbd' },
   legendDotToday: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   legendText: { fontSize: 11.5, color: '#737373', fontWeight: '600' },
+  postBox: { backgroundColor: '#e0f2fe', borderRadius: 16, padding: 14, gap: 6 },
+  postTitle: { fontSize: 14, fontWeight: '700', color: '#075985' },
+  postText: { fontSize: 13, fontWeight: '600', color: '#0c4a6e' },
   retroBox: { backgroundColor: '#f5f5f5', borderRadius: 16, padding: 14, gap: 10 },
   retroText: { fontSize: 12.5, lineHeight: 18, color: '#525252' },
   adherenceEmpty: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 8 },

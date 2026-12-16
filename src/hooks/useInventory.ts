@@ -12,6 +12,7 @@ export interface InventoryInput {
   purchaseDate: number;
   doseAmount?: number | null;
   doseUnit?: string | null;
+  archivedAt?: number | null;
   notes: string | null;
 }
 
@@ -44,6 +45,7 @@ export function useSaveInventoryItem() {
         purchaseDate: input.purchaseDate,
         doseAmount: input.doseAmount ?? null,
         doseUnit: input.doseUnit ?? null,
+        archivedAt: input.archivedAt ?? null,
         notes: input.notes,
         updatedAt: now,
       };
@@ -72,5 +74,21 @@ export function useDeleteInventoryItem() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
+  });
+}
+
+export function useSetInventoryArchived() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
+      const now = Date.now();
+      for (const id of ids) {
+        db.update(inventoryItems)
+          .set({ archivedAt: archived ? now : null, updatedAt: now })
+          .where(eq(inventoryItems.id, id))
+          .run();
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['inventory'] }),
   });
 }

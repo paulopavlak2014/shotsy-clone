@@ -17,6 +17,7 @@ export interface InventoryItemLike {
   purchaseDate: number;
   doseAmount?: number | null;
   doseUnit?: string | null;
+  archivedAt?: number | null;
 }
 
 export interface InventoryWarning {
@@ -46,10 +47,12 @@ export function totalSpent(items: InventoryItemLike[]): number {
 
 /** Doses disponíveis somadas. */
 export function totalDoses(items: InventoryItemLike[]): number {
-  return items.reduce(
-    (acc, item) => acc + (Number.isFinite(item.dosesRemaining) ? Math.max(0, item.dosesRemaining) : 0),
-    0
-  );
+  return items
+    .filter((item) => item.archivedAt == null)
+    .reduce(
+      (acc, item) => acc + (Number.isFinite(item.dosesRemaining) ? Math.max(0, item.dosesRemaining) : 0),
+      0
+    );
 }
 
 /**
@@ -64,6 +67,7 @@ export function inventoryWarnings(
   const warnings: InventoryWarning[] = [];
 
   for (const item of items) {
+    if (item.archivedAt != null) continue;
     const remaining = Number(item.dosesRemaining);
     if (Number.isFinite(remaining) && remaining >= 0 && remaining <= LOW_STOCK_THRESHOLD) {
       warnings.push({
@@ -103,7 +107,9 @@ export function inventoryWarnings(
  * o mais antigo (por compra) que ainda tenha dose disponível.
  */
 export function pickItemToDecrement(items: InventoryItemLike[]): InventoryItemLike | null {
-  const available = items.filter((item) => Number.isFinite(item.dosesRemaining) && item.dosesRemaining > 0);
+  const available = items.filter(
+    (item) => item.archivedAt == null && Number.isFinite(item.dosesRemaining) && item.dosesRemaining > 0
+  );
   // Primeiro o lote com validade mais próxima; lotes sem validade vêm depois
   // e, em empate, o mais antigo por data de compra.
   available.sort((a, b) => {
@@ -124,7 +130,7 @@ export function pickItemToDecrement(items: InventoryItemLike[]): InventoryItemLi
  * ao total comprado; sem total definido, usa o mais recente.
  */
 export function pickItemToRestore(items: InventoryItemLike[]): InventoryItemLike | null {
-  const valid = items.filter((item) => Number.isFinite(item.dosesRemaining));
+  const valid = items.filter((item) => item.archivedAt == null && Number.isFinite(item.dosesRemaining));
   const withRoom = valid
     .filter(
       (item) =>
@@ -253,7 +259,9 @@ export function dosageAlerts(
   pendingDoses: { scheduledAt: number; dose: number }[],
   doseUnit?: string | null
 ): RestockAlert[] {
-  const tracked = items.some((item) => item.doseAmount != null && Number.isFinite(Number(item.doseAmount)));
+  const tracked = items.some(
+    (item) => item.archivedAt == null && item.doseAmount != null && Number.isFinite(Number(item.doseAmount))
+  );
   if (!tracked || pendingDoses.length === 0) return [];
 
   const alerts: RestockAlert[] = [];
@@ -265,6 +273,7 @@ export function dosageAlerts(
     if (seenDoses.has(key)) continue;
     const hasLot = items.some(
       (item) =>
+        item.archivedAt == null &&
         Number.isFinite(item.dosesRemaining) &&
         item.dosesRemaining > 0 &&
         item.doseAmount != null &&

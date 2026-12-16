@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, UserMedicationWithInfo } from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, UserMedicationWithInfo } from '@/hooks';
+import { PHASE_DOSE_NOTICE, TREATMENT_PHASES, normalizePhase, phaseLabel, type TreatmentPhase } from '@/utils/treatmentPhase';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos } from '@/db/schema';
+import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos, treatmentPhaseHistory } from '@/db/schema';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
@@ -148,8 +149,6 @@ export default function SettingsScreen() {
   const createUserMed = useCreateUserMedication();
   const updateUserMed = useUpdateUserMedication();
   const deleteUserMed = useDeleteUserMedication();
-  const deactivateUserMed = useDeactivateUserMedication();
-  const reactivateUserMed = useReactivateUserMedication();
   const createMed = useCreateMedication();
   const updateMed = useUpdateMedication();
   const deleteMed = useDeleteMedication();
@@ -181,6 +180,12 @@ export default function SettingsScreen() {
     persistentStorageStatus().then(setPersistStatus).catch(() => {});
   }, []);
   const [resetText, setResetText] = useState('');
+  const [phaseVisible, setPhaseVisible] = useState(false);
+  const [phaseTarget, setPhaseTarget] = useState<UserMedicationWithInfo | null>(null);
+  const [phaseValue, setPhaseValue] = useState<TreatmentPhase>('titration');
+  const [phaseDate, setPhaseDate] = useState<number>(Date.now());
+  const [phaseReason, setPhaseReason] = useState('');
+  const setTreatmentPhase = useSetTreatmentPhase();
   const [pinValue, setPinValue] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinError, setPinError] = useState('');
@@ -400,14 +405,77 @@ export default function SettingsScreen() {
     );
   };
 
+  const openPhaseModal = (med: UserMedicationWithInfo) => {
+    setPhaseTarget(med);
+    setPhaseValue(normalizePhase(med.phase));
+    setPhaseDate(med.phaseStartedAt ?? Date.now());
+    setPhaseReason('');
+    setPhaseVisible(true);
+  };
+
+  const applyPhase = async (
+    med: UserMedicationWithInfo,
+    phase: TreatmentPhase,
+    startedAt: number,
+    reason: string,
+    cancelFuturePending = false,
+    archiveLots = false
+  ) => {
+    try {
+      await setTreatmentPhase.mutateAsync({
+        userMedicationId: med.id,
+        phase,
+        startedAt,
+        reason: reason.trim() || null,
+        cancelFuturePending,
+        archiveLots,
+      });
+      setPhaseVisible(false);
+      setPhaseTarget(null);
+      AppAlert.alert('Fase atualizada', `Fase atual: ${phaseLabel(phase)}. O histórico foi registrado.`);
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar fase', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
+  const requestPhaseSave = () => {
+    if (!phaseTarget) return;
+    const med = phaseTarget;
+    const phase = phaseValue;
+    const startedAt = phaseDate;
+    const reason = phaseReason;
+    const continueWithLots = (cancelFuture: boolean) => {
+      AppAlert.alert(
+        'Arquivar lotes do estoque?',
+        'Lotes arquivados saem dos alertas e das doses restantes, mas continuam somando no gasto total e podem ser reativados em Estoque.',
+        [
+          { text: 'Não arquivar', style: 'cancel', onPress: () => { applyPhase(med, 'off', startedAt, reason, cancelFuture, false); } },
+          { text: 'Arquivar lotes', onPress: () => { applyPhase(med, 'off', startedAt, reason, cancelFuture, true); } },
+        ]
+      );
+    };
+    if (phase === 'off') {
+      AppAlert.alert(
+        'Doses futuras agendadas',
+        'O que fazer com as doses pendentes agendadas após o encerramento? Doses já registradas nunca são apagadas.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Manter agendadas', onPress: () => { continueWithLots(false); } },
+          { text: 'Cancelar doses futuras', style: 'destructive', onPress: () => { continueWithLots(true); } },
+        ]
+      );
+      return;
+    }
+    applyPhase(med, phase, startedAt, reason);
+  };
+
   const toggleTreatmentActive = (med: UserMedicationWithInfo) => {
     if (med.isActive) {
-      AppAlert.alert('Encerrar tratamento', `Encerrar o tratamento com ${med.name}? O histórico será mantido.`, [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Encerrar', onPress: () => deactivateUserMed.mutate(med.id) },
-      ]);
+      openPhaseModal(med);
+      setPhaseValue('off');
+      setPhaseDate(Date.now());
     } else {
-      reactivateUserMed.mutate(med.id);
+      applyPhase(med, 'titration', Date.now(), 'Retomada do tratamento');
     }
   };
 
@@ -588,10 +656,12 @@ export default function SettingsScreen() {
         // Backup completo: sem pesos/injeções/efeitos o "restaurar" perderia
         // justamente o histórico que o usuário quer preservar.
         const photoRows = includePhotos ? db.select().from(progressPhotos).all() : [];
+        const phaseRows = db.select().from(treatmentPhaseHistory).all();
         content = JSON.stringify(
           {
             ...base,
             photos: photoRows,
+            phaseHistory: phaseRows,
             medications: allMeds,
             treatments: userMeds,
             weights: weightEntries,
@@ -698,6 +768,7 @@ export default function SettingsScreen() {
     const importedPortions = Array.isArray(data?.foodPortions) ? data.foodPortions : [];
     const importedBodyMeasurements = Array.isArray(data?.bodyMeasurements) ? data.bodyMeasurements : [];
     const importedPhotos = Array.isArray(data?.photos) ? data.photos : [];
+    const importedPhases = Array.isArray(data?.phaseHistory) ? data.phaseHistory : [];
 
     if (!meds.length && !treatments.length && !weights.length) {
       AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
@@ -746,6 +817,8 @@ export default function SettingsScreen() {
           injectionTime: t.injectionTime ?? '09:00',
           intervalDays: t.intervalDays ?? null,
           holdDose: !!t.holdDose,
+          phase: t.phase ?? 'titration',
+          phaseStartedAt: t.phaseStartedAt != null ? Number(t.phaseStartedAt) : Number(t.startDate ?? Date.now()),
           titrationStep: t.titrationStep ?? 0,
           startDate: Number(t.startDate ?? Date.now()),
           endDate: t.endDate ?? null,
@@ -888,6 +961,19 @@ export default function SettingsScreen() {
         }).onConflictDoNothing().run();
         created++;
       }
+      const existingPhases = db.select().from(treatmentPhaseHistory).all();
+      const existingPhaseIds = new Set(existingPhases.map((ph) => ph.id));
+      for (const ph of importedPhases) {
+        if (!ph?.id || !ph?.userMedicationId || !ph?.phase || !Number.isFinite(Number(ph.startedAt))) continue;
+        if (existingPhaseIds.has(String(ph.id))) { skipped++; continue; }
+        if (!knownTreatments.has(String(ph.userMedicationId))) continue;
+        db.insert(treatmentPhaseHistory).values({
+          id: String(ph.id), userMedicationId: String(ph.userMedicationId), phase: String(ph.phase),
+          startedAt: Number(ph.startedAt), endedAt: ph.endedAt != null ? Number(ph.endedAt) : null,
+          reason: ph.reason ?? null, createdAt: Number(ph.createdAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
       setImportVisible(false);
       setImportText('');
       setImportPassword('');
@@ -1025,6 +1111,7 @@ export default function SettingsScreen() {
                 onEdit={() => openEditTreatment(med)}
                 onDelete={() => confirmDeleteTreatment(med)}
                 onToggle={() => toggleTreatmentActive(med)}
+                onPhase={() => openPhaseModal(med)}
               />
             ))}
             {inactiveTreatments.map((med) => (
@@ -1034,6 +1121,7 @@ export default function SettingsScreen() {
                 onEdit={() => openEditTreatment(med)}
                 onDelete={() => confirmDeleteTreatment(med)}
                 onToggle={() => toggleTreatmentActive(med)}
+                onPhase={() => openPhaseModal(med)}
               />
             ))}
           </>
@@ -1419,6 +1507,26 @@ export default function SettingsScreen() {
             O app envia apenas o lembrete de injeção. “Mudança de dose” e “reabastecimento”
             dependem de dados que ele ainda não acompanha, por isso não aparecem mais aqui.
           </Text>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Lembrete semanal de pesagem</Text>
+              <Text style={styles.settingDesc}>Preferência local (no app Android). Não substitui orientação profissional.</Text>
+            </View>
+            <Switch
+              value={!!settings?.weeklyWeightReminderEnabled}
+              onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
+            />
+          </View>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Lembrete semanal de medidas</Text>
+              <Text style={styles.settingDesc}>Preferência local (no app Android).</Text>
+            </View>
+            <Switch
+              value={!!settings?.weeklyMeasuresReminderEnabled}
+              onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
+            />
+          </View>
         </Card>
       </View>
 
@@ -1762,6 +1870,67 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+      <Modal visible={phaseVisible} animationType="slide" transparent onRequestClose={() => setPhaseVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPhaseVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Fase do tratamento</Text>
+              <TouchableOpacity onPress={() => setPhaseVisible(false)} hitSlop={12} accessibilityLabel="Fechar">
+                <Ionicons name="close-outline" size={22} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+              <Text style={styles.settingDesc}>
+                A fase é definida por você. O app não decide nem sugere quando mudar.
+              </Text>
+              <View style={styles.rangesGrid}>
+                {TREATMENT_PHASES.map((phase) => {
+                  const active = phaseValue === phase.id;
+                  return (
+                    <TouchableOpacity
+                      key={phase.id}
+                      style={[styles.themeOption, { flexBasis: '46%', flexGrow: 1, paddingVertical: 12 }, active && styles.themeOptionSelected]}
+                      onPress={() => setPhaseValue(phase.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{phase.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.settingDesc}>
+                {TREATMENT_PHASES.find((item) => item.id === phaseValue)?.description}
+              </Text>
+              <DateField label="Início da fase" value={phaseDate} onChange={setPhaseDate} />
+              <Input
+                label="Motivo / observação (opcional)"
+                value={phaseReason}
+                onChangeText={setPhaseReason}
+                placeholder="Ex.: conforme orientação médica"
+                multiline
+                numberOfLines={2}
+              />
+              {(phaseValue === 'maintenance' || phaseValue === 'reduction') && (
+                <Text style={styles.settingDesc}>
+                  Plano livre: dose e intervalo podem ser ajustados em “Editar tratamento”. {PHASE_DOSE_NOTICE}
+                </Text>
+              )}
+              {phaseValue === 'off' && (
+                <Text style={styles.settingDesc}>
+                  Pós-tratamento: o agendamento de doses fica pausado; peso, medidas, composição, alimentação e diário continuam. É possível retomar depois.
+                </Text>
+              )}
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setPhaseVisible(false)}>Cancelar</Button>
+              <Button variant="primary" onPress={requestPhaseSave} loading={setTreatmentPhase.isPending}>Salvar fase</Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={pinVisible} transparent animationType="fade" onRequestClose={() => setPinVisible(false)}>
         <View style={styles.modalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPinVisible(false)} />
@@ -1879,11 +2048,13 @@ function TreatmentCard({
   onEdit,
   onDelete,
   onToggle,
+  onPhase,
 }: {
   med: UserMedicationWithInfo;
   onEdit: () => void;
   onDelete: () => void;
   onToggle: () => void;
+  onPhase?: () => void;
 }) {
   const steps = parseJson<{ week?: number; day?: number; dose: number }[]>(med.titrationSchedule, []);
   const currentStep = med.titrationStep ?? 0;
@@ -1951,6 +2122,11 @@ function TreatmentCard({
       )}
 
       <View style={styles.treatmentFooter}>
+        {onPhase && (
+          <Button variant="ghost" size="small" onPress={onPhase}>
+            Fase do tratamento
+          </Button>
+        )}
         <Button variant="ghost" size="small" onPress={onToggle}>
           {med.isActive ? 'Encerrar tratamento' : 'Reativar tratamento'}
         </Button>

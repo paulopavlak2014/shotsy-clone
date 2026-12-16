@@ -282,4 +282,24 @@ export const migrations: string[] = [
     created_at INTEGER ${NOW_DEFAULT}
   );`,
   `CREATE INDEX IF NOT EXISTS idx_progress_photos_taken ON progress_photos(taken_at);`,
+  // Migration 011: fases do tratamento (titulação/manutenção/redução/encerrado), histórico e lotes arquivados.
+  `ALTER TABLE user_medications ADD COLUMN phase TEXT DEFAULT 'titration';`,
+  `ALTER TABLE user_medications ADD COLUMN phase_started_at INTEGER;`,
+  `CREATE TABLE IF NOT EXISTS treatment_phase_history (
+    id TEXT PRIMARY KEY,
+    user_medication_id TEXT NOT NULL,
+    phase TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    reason TEXT,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_phase_history_med ON treatment_phase_history(user_medication_id, started_at);`,
+  `ALTER TABLE inventory_items ADD COLUMN archived_at INTEGER;`,
+  `UPDATE user_medications SET phase = 'titration' WHERE phase IS NULL;`,
+  `UPDATE user_medications SET phase_started_at = start_date WHERE phase_started_at IS NULL;`,
+  `INSERT INTO treatment_phase_history (id, user_medication_id, phase, started_at, reason, created_at)
+   SELECT 'phase_init_' || id, id, COALESCE(phase, 'titration'), COALESCE(phase_started_at, start_date), 'Migração automática', created_at
+   FROM user_medications
+   WHERE NOT EXISTS (SELECT 1 FROM treatment_phase_history h WHERE h.user_medication_id = user_medications.id);`,
 ];

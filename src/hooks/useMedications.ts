@@ -6,7 +6,10 @@ import {
   injections,
   sideEffects,
   reminders,
+  treatmentPhaseHistory,
+  inventoryItems,
   eq,
+  and,
   desc,
 } from '@/db/schema';
 
@@ -23,6 +26,9 @@ export interface UserMedicationWithInfo {
   /** Mantém a dose atual, sem seguir a titulação para cima. */
   holdDose: boolean | null;
   titrationStep: number | null;
+  /** Fase definida pelo usuário: titration | maintenance | reduction | off. */
+  phase: string;
+  phaseStartedAt: number;
   startDate: number;
   endDate: number | null;
   isActive: boolean | null;
@@ -67,6 +73,8 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     injectionTime: um.injectionTime,
     intervalDays: um.intervalDays,
     holdDose: um.holdDose,
+    phase: um.phase ?? 'titration',
+    phaseStartedAt: um.phaseStartedAt ?? um.startDate,
     titrationStep: um.titrationStep,
     startDate: um.startDate,
     endDate: um.endDate,
@@ -228,7 +236,7 @@ export function useActiveMedication() {
   return useQuery({
     queryKey: ['userMedications', 'active'],
     queryFn: async (): Promise<UserMedicationWithInfo | null> => {
-      const rows = await db
+      const activeRows = await db
         .select()
         .from(userMedications)
         .leftJoin(medications, eq(userMedications.medicationId, medications.id))
@@ -236,7 +244,17 @@ export function useActiveMedication() {
         .orderBy(desc(userMedications.startDate), desc(userMedications.createdAt))
         .limit(1)
         .all();
-      return rows.length ? toUserMedicationWithInfo(rows[0]) : null;
+      if (activeRows.length) return toUserMedicationWithInfo(activeRows[0]);
+      // Pós-tratamento: mantém o último tratamento encerrado como referência para acompanhamento.
+      const offRows = await db
+        .select()
+        .from(userMedications)
+        .leftJoin(medications, eq(userMedications.medicationId, medications.id))
+        .where(eq(userMedications.phase, 'off'))
+        .orderBy(desc(userMedications.phaseStartedAt), desc(userMedications.startDate))
+        .limit(1)
+        .all();
+      return offRows.length ? toUserMedicationWithInfo(offRows[0]) : null;
     },
   });
 }
@@ -364,4 +382,114 @@ export function useMedicationSummary() {
     customCount: all.data?.filter((m) => m.isCustom).length ?? 0,
     activeCount: (used.data ?? []).filter((u) => u.isActive).length,
   };
+}
+
+/** Histórico de fases do tratamento (mais antigo -> mais recente). */
+export function useTreatmentPhaseHistory(userMedicationId?: string) {
+  return useQuery({
+    queryKey: ['treatmentPhaseHistory', userMedicationId],
+    queryFn: async () => {
+      if (!userMedicationId) return [];
+      const rows = await db
+        .select()
+        .from(treatmentPhaseHistory)
+        .where(eq(treatmentPhaseHistory.userMedicationId, userMedicationId))
+        .all();
+      return rows.sort((a, b) => a.startedAt - b.startedAt);
+    },
+    enabled: !!userMedicationId,
+  });
+}
+
+/**
+ * Define a fase do tratamento (escolha do usuário), grava histórico e,
+ * quando aplicável, cancela doses futuras pendentes e/ou arquiva lotes.
+ */
+export function useSetTreatmentPhase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userMedicationId,
+      phase,
+      startedAt,
+      reason,
+      cancelFuturePending = false,
+      archiveLots = false,
+    }: {
+      userMedicationId: string;
+      phase: 'titration' | 'maintenance' | 'reduction' | 'off';
+      startedAt: number;
+      reason?: string | null;
+      cancelFuturePending?: boolean;
+      archiveLots?: boolean;
+    }) => {
+      const now = Date.now();
+      // Fecha a linha de histórico em aberto.
+      const openRows = await db
+        .select()
+        .from(treatmentPhaseHistory)
+        .where(eq(treatmentPhaseHistory.userMedicationId, userMedicationId))
+        .all();
+      for (const row of openRows) {
+        if (row.endedAt == null) {
+          db.update(treatmentPhaseHistory)
+            .set({ endedAt: startedAt })
+            .where(eq(treatmentPhaseHistory.id, row.id))
+            .run();
+        }
+      }
+      db.insert(treatmentPhaseHistory)
+        .values({
+          id: `phase_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          userMedicationId,
+          phase,
+          startedAt,
+          endedAt: null,
+          reason: reason?.trim() || null,
+          createdAt: now,
+        })
+        .run();
+      db.update(userMedications)
+        .set({
+          phase,
+          phaseStartedAt: startedAt,
+          isActive: phase !== 'off',
+          endDate: phase === 'off' ? startedAt : null,
+          updatedAt: now,
+        })
+        .where(eq(userMedications.id, userMedicationId))
+        .run();
+
+      if (phase === 'off' && cancelFuturePending) {
+        const pending = await db
+          .select()
+          .from(injections)
+          .where(and(eq(injections.userMedicationId, userMedicationId), eq(injections.status, 'pending')))
+          .all();
+        for (const row of pending) {
+          if (row.scheduledAt > startedAt) {
+            db.delete(injections).where(eq(injections.id, row.id)).run();
+          }
+        }
+      }
+      if (phase === 'off' && archiveLots) {
+        const items = await db
+          .select()
+          .from(inventoryItems)
+          .where(eq(inventoryItems.userMedicationId, userMedicationId))
+          .all();
+        for (const item of items) {
+          if (item.archivedAt == null) {
+            db.update(inventoryItems).set({ archivedAt: now, updatedAt: now }).where(eq(inventoryItems.id, item.id)).run();
+          }
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userMedications'] });
+      queryClient.invalidateQueries({ queryKey: ['treatmentPhaseHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['injections'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
 }

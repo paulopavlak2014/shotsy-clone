@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS = {
   /** Medidas acompanhadas na tela Medidas. */
   trackedMeasurements: ['waist', 'hip', 'abdomen', 'chest', 'arm', 'thigh', 'neck'],
   autoBackupIncludePhotos: false,
+  weeklyWeightReminderEnabled: false,
+  weeklyMeasuresReminderEnabled: false,
   /** Estoque: dias de antecedencia do aviso de validade e N proximas doses cobertas. */
   expiryAlertDays: 30,
   lowStockUpcomingDoses: 3,

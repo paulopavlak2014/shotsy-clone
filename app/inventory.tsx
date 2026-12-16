@@ -13,7 +13,8 @@ import {
   totalDoses,
   totalSpent,
 } from '@/utils/inventory';
-import { useActiveMedication, useDeleteInventoryItem, useInjections, useInventory, useSaveInventoryItem, useSettings } from '@/hooks';
+import { useActiveMedication, useDeleteInventoryItem, useInjections, useInventory, useSaveInventoryItem, useSetInventoryArchived, useSettings } from '@/hooks';
+import { normalizePhase } from '@/utils/treatmentPhase';
 import { themed, useTheme } from '@/theme';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +36,10 @@ export default function InventoryScreen() {
   const { data: items = [] } = useInventory(activeMed?.id);
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: settings } = useSettings();
+  const setArchived = useSetInventoryArchived();
+  const isOffPhase = normalizePhase(activeMed?.phase) === 'off';
+  const activeItems = items.filter((item) => item.archivedAt == null);
+  const archivedItems = items.filter((item) => item.archivedAt != null);
   const saveItem = useSaveInventoryItem();
   const deleteItem = useDeleteInventoryItem();
 
@@ -68,8 +73,8 @@ export default function InventoryScreen() {
     [expiryDays, upcomingDoses, pendingInjections, activeMed?.doseUnit]
   );
   const warnings = useMemo(
-    () => restockAlerts(items, intervalDays, Date.now(), alertOptions),
-    [items, intervalDays, alertOptions]
+    () => (isOffPhase ? [] : restockAlerts(items, intervalDays, Date.now(), alertOptions)),
+    [items, intervalDays, alertOptions, isOffPhase]
   );
   const coverage = useMemo(
     () => stockCoverage(items, alertOptions.pendingTimes, Date.now(), intervalDays),
@@ -255,7 +260,7 @@ export default function InventoryScreen() {
           </Card>
         ) : (
           <View style={styles.list}>
-            {items.map((item) => {
+            {activeItems.map((item) => {
               const perDose = costPerDose(item);
               const isLow = item.dosesRemaining <= 2;
               const expired = item.expiryDate != null && item.expiryDate < Date.now();
@@ -364,6 +369,32 @@ export default function InventoryScreen() {
         )}
       </View>
 
+      {archivedItems.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Lotes arquivados</Text>
+            <Text style={styles.sectionCount}>{archivedItems.length}</Text>
+          </View>
+          <Card padding={0}>
+            {archivedItems.map((item, index) => (
+              <View key={item.id} style={[styles.historyRowCompact, index > 0 && styles.rowBorder]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.historyDoseCompact}>
+                    {item.dosesRemaining} dose(s) · {item.price != null ? formatCurrency(item.price) : 'sem preço'}
+                  </Text>
+                  <Text style={styles.historyMetaCompact}>
+                    Arquivado · fora dos alertas e do saldo; continua no gasto total
+                  </Text>
+                </View>
+                <Button variant="ghost" size="small" onPress={() => setArchived.mutate({ ids: [item.id], archived: false })}>
+                  Reativar
+                </Button>
+              </View>
+            ))}
+          </Card>
+        </View>
+      )}
+
       <Modal visible={visible} animationType="slide" transparent onRequestClose={() => setVisible(false)}>
         <View style={styles.modalOverlay}>
           <Pressable style={{ flex: 1 }} onPress={() => setVisible(false)} />
@@ -450,6 +481,10 @@ const styles = themed({
   statValue: { fontSize: 20, fontWeight: '800', color: '#18181b' },
   statLabel: { fontSize: 10.5, fontWeight: '600', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   statHint: { fontSize: 10.5, color: '#737373', marginTop: 2, textAlign: 'center' },
+  historyRowCompact: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  rowBorder: { borderTopWidth: 1, borderTopColor: '#ececec' },
+  historyDoseCompact: { fontSize: 13.5, fontWeight: '600', color: '#171717' },
+  historyMetaCompact: { fontSize: 11.5, color: '#737373', marginTop: 1 },
   warningCard: { padding: 14, gap: 8, backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1 },
   warningHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   warningTitle: { fontSize: 14, fontWeight: '700', color: '#9a3412' },

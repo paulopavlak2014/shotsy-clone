@@ -69,6 +69,9 @@ export const userMedications = sqliteTable('user_medications', {
   intervalDays: integer('interval_days'),
   /** Mantém a dose atual: não segue a titulação para cima. */
   holdDose: integer('hold_dose', { mode: 'boolean' }).default(false),
+  /** Fase definida pelo usuário: titration | maintenance | reduction | off. */
+  phase: text('phase').default('titration'),
+  phaseStartedAt: integer('phase_started_at'),
   titrationStep: integer('titration_step').default(0),
   startDate: integer('start_date').notNull(),
   endDate: integer('end_date'),
@@ -169,6 +172,8 @@ export const inventoryItems = sqliteTable('inventory_items', {
   expiryDate: integer('expiry_date'),
   price: real('price'),
   purchaseDate: integer('purchase_date').notNull(),
+  /** Lote arquivado: fora de alertas e saldo, mas continua no gasto total. */
+  archivedAt: integer('archived_at'),
   doseAmount: real('dose_amount'),
   doseUnit: text('dose_unit'),
   notes: text('notes'),
@@ -277,6 +282,16 @@ export const bodyMeasurements = sqliteTable('body_measurements', {
   createdAt: integer('created_at').default(nowExpr),
 });
 
+export const treatmentPhaseHistory = sqliteTable('treatment_phase_history', {
+  id: text('id').primaryKey(),
+  userMedicationId: text('user_medication_id').notNull(),
+  phase: text('phase').notNull(),
+  startedAt: integer('started_at').notNull(),
+  endedAt: integer('ended_at'),
+  reason: text('reason'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
 export const reminders = sqliteTable('reminders', {  id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
   type: text('type', { enum: ['injection', 'dose_change', 'refill', 'appointment'] }).notNull(),
@@ -308,6 +323,7 @@ export const exportRecords = sqliteTable('exports', {
 
 export type Medication = typeof medications.$inferSelect;
 export type NewMedication = typeof medications.$inferInsert;
+export type TreatmentPhaseHistory = typeof treatmentPhaseHistory.$inferSelect;
 export type UserMedication = typeof userMedications.$inferSelect;
 export type NewUserMedication = typeof userMedications.$inferInsert;
 export type Injection = typeof injections.$inferSelect;

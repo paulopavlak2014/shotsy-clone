@@ -7,11 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
 import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
 import { formatGlucose, formatPressure, type GlucoseUnit } from '@/utils/vitals';
-import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements, useVitalSigns } from '@/hooks';
+import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements, useVitalSigns, useTreatmentPhaseHistory } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { buildConsultationReport } from '@/utils/consultationReport';
 import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, resolveHalfLifeHours, type DoseEvent } from '@/utils/medicationLevel';
 import { filterWeightsByPeriod, pickReferenceWeight, previousWeightChange } from '@/utils/weight';
+import { buildTreatmentTimeline, normalizePhase, phaseLabel, postTreatmentWeightChange } from '@/utils/treatmentPhase';
 import { forecastGoalDate, goalProgress, validateWeightGoal, weeklyTrend } from '@/utils/weightGoal';
 import { themed, useTheme } from '@/theme';
 
@@ -31,6 +32,26 @@ export default function ProgressScreen() {
   const { data: dailyLogs = [] } = useDailyLogs(180);
   const { data: bodyMeasurements = [] } = useBodyMeasurements();
   const { data: vitalSigns = [] } = useVitalSigns();
+  const { data: phaseHistory = [] } = useTreatmentPhaseHistory(activeMed?.id);
+  const treatmentPhase = normalizePhase(activeMed?.phase);
+  const administeredDoses = injections
+    .filter((injection) => injection.status === 'administered')
+    .map((injection) => ({
+      at: injection.administeredAt ?? injection.scheduledAt,
+      dose: injection.dose,
+      doseUnit: injection.doseUnit,
+    }))
+    .sort((a, b) => a.at - b.at);
+  const lastDoseAt = administeredDoses.length ? administeredDoses[administeredDoses.length - 1].at : null;
+  const timeline = buildTreatmentTimeline({
+    startDate: activeMed?.startDate ?? 0,
+    administered: administeredDoses,
+    phaseHistory,
+  });
+  const postChanges = [7, 30, 90].map((days) => ({
+    days,
+    change: postTreatmentWeightChange(entries, lastDoseAt, days),
+  }));
   const createEntry = useCreateWeightEntry();
   const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
@@ -217,6 +238,15 @@ export default function ProgressScreen() {
           .map((entry) => [entry.logDate.split('-').reverse().join('/'), entry.proteinG ?? '\u2014', entry.calories ?? '\u2014']),
       },
       {
+        title: 'Fases do tratamento',
+        columns: ['Fase', 'In\u00edcio', 'Motivo / observa\u00e7\u00e3o'],
+        rows: phaseHistory.map((row) => [
+          phaseLabel(row.phase),
+          formatDateOnly(row.startedAt),
+          row.reason ?? '',
+        ]),
+      },
+      {
         title: 'Press\u00e3o e glicemia',
         columns: ['Data', 'Tipo', 'Valor', 'Observa\u00e7\u00f5es'],
         rows: [...vitalSigns]
@@ -263,6 +293,7 @@ export default function ProgressScreen() {
         })),
         sideEffects,
         notes: dailyLogs,
+        phases: phaseHistory.map((row) => ({ phase: row.phase, startedAt: row.startedAt, reason: row.reason })),
         vitals: vitalSigns.map((v) => ({
           measuredAt: v.measuredAt,
           kind: v.kind as 'pressure' | 'glucose',
@@ -502,6 +533,44 @@ export default function ProgressScreen() {
             </Button>
           )}
         </Card>
+
+        {timeline.length > 0 && (
+          <Card style={styles.timelineCard}>
+            <Text style={styles.timelineTitle}>Linha do tempo do tratamento</Text>
+            {timeline.slice(-8).map((item, index) => (
+              <View key={`${item.at}-${item.kind}-${index}`} style={styles.timelineRow}>
+                <View style={[styles.timelineDot, item.kind === 'phase' && styles.timelineDotPhase, item.kind === 'lastDose' && styles.timelineDotLast]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.timelineItemTitle}>{item.title}</Text>
+                  {item.detail ? <Text style={styles.timelineItemDetail}>{item.detail}</Text> : null}
+                </View>
+                <Text style={styles.timelineDate}>{formatDateOnly(item.at).slice(0, 5)}</Text>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {treatmentPhase === 'off' && (
+          <Card style={styles.postCard}>
+            <Text style={styles.timelineTitle}>P\u00f3s-tratamento (descritivo)</Text>
+            <Text style={styles.referenceHint}>
+              {lastDoseAt
+                ? `\u00daltima dose: ${formatDateOnly(lastDoseAt)}. Varia\u00e7\u00e3o de peso desde a \u00faltima dose, sem interpreta\u00e7\u00e3o cl\u00ednica.`
+                : 'Nenhuma dose registrada at\u00e9 o momento.'}
+            </Text>
+            <View style={styles.postRow}>
+              {postChanges.map(({ days, change }) => (
+                <View key={days} style={styles.postBox}>
+                  <Text style={styles.postDays}>{days} dias</Text>
+                  <Text style={styles.postValue}>
+                    {change ? `${change.deltaKg > 0 ? '+' : ''}${formatDose(change.deltaKg, 'kg')}` : '\u2014'}
+                  </Text>
+                  <Text style={styles.postHint}>{change ? `${formatDateOnly(change.fromAt).slice(0, 5)} \u2192 ${formatDateOnly(change.toAt).slice(0, 5)}` : 'sem pesagens na janela'}</Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        )}
 
         <Card style={styles.chartCard}>
           {entries.length === 0 ? (
@@ -991,6 +1060,21 @@ const styles = themed({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   chartCard: { padding: 20, gap: 8 },
+  timelineCard: { padding: 16, gap: 6 },
+  timelineTitle: { fontSize: 14, fontWeight: '700', color: '#171717', marginBottom: 2 },
+  timelineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  timelineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#0284c7' },
+  timelineDotPhase: { backgroundColor: '#a855f7' },
+  timelineDotLast: { backgroundColor: '#15803d' },
+  timelineItemTitle: { fontSize: 13, fontWeight: '600', color: '#171717' },
+  timelineItemDetail: { fontSize: 11.5, color: '#737373' },
+  timelineDate: { fontSize: 11.5, color: '#737373' },
+  postCard: { padding: 16, gap: 8 },
+  postRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  postBox: { flex: 1, minWidth: 92, backgroundColor: '#f5f5f5', borderRadius: 14, padding: 10, alignItems: 'center', gap: 2 },
+  postDays: { fontSize: 11.5, fontWeight: '600', color: '#737373' },
+  postValue: { fontSize: 17, fontWeight: '700', color: '#171717' },
+  postHint: { fontSize: 10.5, color: '#737373', textAlign: 'center' },
   referenceCard: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   referenceLabel: { fontSize: 12, fontWeight: '600', color: '#737373' },
   referenceValue: { fontSize: 15, fontWeight: '700', color: '#171717', marginTop: 2 },

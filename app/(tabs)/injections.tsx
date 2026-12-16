@@ -296,7 +296,7 @@ export default function InjectionsScreen() {
       </View>
 
       {/* Aviso de estoque */}
-      {inventoryWarnings(inventory).length > 0 && (
+      {activeMed?.phase !== 'off' && inventoryWarnings(inventory).length > 0 && (
         <Card style={styles.stockWarning}>
           <Text style={styles.stockWarningTitle}>Estoque</Text>
           {inventoryWarnings(inventory).map((warning, index) => (

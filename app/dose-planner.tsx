@@ -8,6 +8,7 @@ import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeFiel
 import { formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { normalizeSteps, doseAtTime, intervalDaysFor, stepStartDays, titrationIndexAtTime, isIntervalBelowMinimum } from '@/utils/dosing';
 import { dosageAlerts, stockCoverage } from '@/utils/inventory';
+import { PHASE_DOSE_NOTICE, isFreePlanPhase, normalizePhase } from '@/utils/treatmentPhase';
 import { dateKey, monthLabel, monthMatrix, parseDateKey } from '@/utils/dailyLog';
 import { useActiveMedication, useUserMedications, useInjections, useGenerateInjectionSchedule, useCreateInjection, useDeleteInjection, useUpdateUserMedication, useUpdateInjection, useInventory } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -53,6 +54,9 @@ export default function DosePlannerScreen() {
 
   const [selectedMed, setSelectedMed] = useState<typeof userMeds[0] | null>(activeMed || userMeds[0] || null);
   const { data: inventory = [] } = useInventory(selectedMed?.id ?? activeMed?.id);
+  const medPhase = normalizePhase(selectedMed?.phase);
+  const freePlan = isFreePlanPhase(medPhase);
+  const isOffPhase = medPhase === 'off';
   const [holdDose, setHoldDose] = useState(!!selectedMed?.holdDose);
   const [horizon, setHorizon] = useState<'12w' | 'stage' | 'custom'>('12w');
   const [stepShift, setStepShift] = useState(0);
@@ -115,7 +119,7 @@ export default function DosePlannerScreen() {
     [injections]
   );
   const derivedStep = useMemo(() => {
-    if (titrationSteps.length === 0 || administeredDoses.length === 0 || !selectedMed) return 0;
+    if (titrationSteps.length === 0 || administeredDoses.length === 0 || !selectedMed || normalizePhase(selectedMed.phase) !== 'titration') return 0;
     const last = administeredDoses[administeredDoses.length - 1];
     const at = last.administeredAt ?? last.scheduledAt;
     return Math.max(
@@ -133,7 +137,7 @@ export default function DosePlannerScreen() {
 
   // Etapas deslocadas para a etapa efetiva começar no início do agendamento.
   const effectiveSteps = useMemo(() => {
-    if (titrationSteps.length === 0) return [];
+    if (titrationSteps.length === 0 || medPhase !== 'titration') return [];
     const base = stepStartDays(titrationSteps[effectiveStep]);
     return titrationSteps.slice(effectiveStep).map((step) => {
       const offset = stepStartDays(step) - base;
@@ -141,7 +145,7 @@ export default function DosePlannerScreen() {
         ? { week: 1 + offset / 7, dose: step.dose }
         : { day: 1 + offset, dose: step.dose };
     });
-  }, [titrationSteps, effectiveStep]);
+  }, [titrationSteps, effectiveStep, medPhase]);
 
   const preview = useMemo(() => {
     if (!selectedMed) return { schedule: [] as { date: number; dose: number }[], invalidEnd: false };
@@ -366,6 +370,10 @@ export default function DosePlannerScreen() {
 
   const handleGenerate = async () => {
     if (!selectedMed) return;
+    if (isOffPhase) {
+      AppAlert.alert('Tratamento encerrado', 'O agendamento de doses est\u00e1 pausado no p\u00f3s-tratamento. Reabra o tratamento em Ajustes para voltar a agendar.');
+      return;
+    }
     const endMs = horizonEndMs();
     if (horizon === 'custom') {
       if (formData.endDate && endMs == null) {
@@ -399,9 +407,9 @@ export default function DosePlannerScreen() {
           injectionTime: formData.injectionTime,
           dose: Number.isFinite(withDose) && withDose > 0 ? withDose : undefined,
           doseUnit: selectedMed.doseUnit || 'mg',
-          titrationSteps: parseJson<any[]>(selectedMed.titrationSchedule, []),
+          titrationSteps: medPhase === 'titration' ? parseJson<any[]>(selectedMed.titrationSchedule, []) : [],
           intervalDays: formData.intervalDays,
-          holdDose,
+          holdDose: medPhase === 'titration' ? holdDose : true,
           skipExisting: true,
         });
         const summary =
@@ -449,6 +457,10 @@ export default function DosePlannerScreen() {
   };
 
   const handleSingleAdd = async () => {
+    if (isOffPhase) {
+      AppAlert.alert('Tratamento encerrado', 'N\u00e3o \u00e9 poss\u00edvel adicionar doses no p\u00f3s-tratamento.');
+      return;
+    }
     if (!selectedMed || !formData.dose) {
       AppAlert.alert('Erro', 'Informe a dose');
       return;
@@ -517,6 +529,8 @@ export default function DosePlannerScreen() {
         helperText="Aceita 2,5 ou 2.5; exibido sempre com vírgula."
       />
 
+      {medPhase === 'titration' && (
+        <>
       <View style={styles.holdRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.holdTitle}>Manter a dose atual</Text>
@@ -525,7 +539,9 @@ export default function DosePlannerScreen() {
         <Switch value={holdDose} onValueChange={toggleHoldDose} />
       </View>
 
-      {!holdDose && nextDoseChange && (
+        </>
+      )}
+      {medPhase === 'titration' && !holdDose && nextDoseChange && (
         <View style={styles.titrationInfo}>
           <Ionicons name="information-circle" size={16} color="#0369a1" />
           <Text style={styles.titrationInfoText}>
@@ -749,12 +765,13 @@ export default function DosePlannerScreen() {
           variant="primary"
           onPress={handleGenerate}
           loading={generateSchedule.isPending}
+          disabled={isOffPhase}
           style={{ flex: 1 }}
         >
           <Ionicons name="calendar-outline" size={16} color="#fff" />
           <Text> Criar ({previewNew.length})</Text>
         </Button>
-        <Button variant="outline" size="small" onPress={handleSingleAdd}>
+        <Button variant="outline" size="small" onPress={handleSingleAdd} disabled={isOffPhase}>
           <Ionicons name="add" size={16} color="#0284c7" />
           <Text> Única</Text>
         </Button>
@@ -770,7 +787,7 @@ export default function DosePlannerScreen() {
         Ferramenta de organização pessoal. Não substitui orientação médica.
       </Text>
 
-      {needsRetroactive && selectedMed && (
+      {!isOffPhase && needsRetroactive && selectedMed && (
         <Card style={styles.retroCard}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.retroTitle}>Tratamento começou em {formatDateOnly(selectedMed.startDate)}</Text>
@@ -809,7 +826,7 @@ export default function DosePlannerScreen() {
         </Card>
       )}
 
-      {titrationSteps.length > 0 && (
+      {titrationSteps.length > 0 && medPhase === 'titration' && (
         <Card style={styles.titrationCard}>
           <View style={styles.cardHeader}>
             <View style={{ flex: 1 }}>
@@ -849,6 +866,21 @@ export default function DosePlannerScreen() {
               );
             })}
           </View>
+        </Card>
+      )}
+
+      {isOffPhase && (
+        <Card style={styles.retroCard}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.retroTitle}>Tratamento encerrado / pós-tratamento</Text>
+            <Text style={styles.retroText}>O agendamento de doses está pausado. Peso, medidas, composição, alimentação e diário continuam ativos. Para retomar, altere a fase em Ajustes.</Text>
+          </View>
+        </Card>
+      )}
+      {freePlan && (
+        <Card style={styles.titrationCard}>
+          <Text style={styles.cardTitle}>Plano livre · {medPhase === 'maintenance' ? 'Manutenção' : 'Redução'}</Text>
+          <Text style={styles.retroText}>A agenda usa a dose e o intervalo escolhidos por você, sem titulação automática. {PHASE_DOSE_NOTICE}</Text>
         </Card>
       )}
 
