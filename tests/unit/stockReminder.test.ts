@@ -49,6 +49,31 @@ test('lembrete de estoque: usa próximas doses pendentes para estimar quando che
   assert.equal(new Date(plan!.at).getDate(), new Date(pending[2]).getDate());
 });
 
+test('lembrete de estoque: quantidade de doses para avisar é configurável', () => {
+  const pending = [NOW + 2 * DAY, NOW + 9 * DAY, NOW + 16 * DAY, NOW + 23 * DAY, NOW + 30 * DAY];
+  const plan = planStockReminder({
+    items: [{ dosesRemaining: 5 }],
+    now: NOW,
+    reminderTime: '09:00',
+    pendingTimes: pending,
+    lowStockDoses: 4,
+  });
+  assert.equal(plan?.kind, 'low');
+  assert.ok(plan?.body.includes('4 dose'));
+  // Com 5 doses e limite 4, o alerta cai na 2ª dose pendente (índice 1).
+  assert.equal(new Date(plan!.at).getDate(), new Date(pending[1]).getDate());
+
+  const immediate = planStockReminder({
+    items: [{ dosesRemaining: 3 }],
+    now: NOW,
+    reminderTime: '09:00',
+    lowStockDoses: 4,
+  });
+  assert.equal(immediate?.kind, 'low');
+  assert.ok(immediate?.body.includes('3 dose'));
+  assert.equal(new Date(immediate!.at).getDate(), 16);
+});
+
 test('lembrete de estoque: validade mais próxima tem prioridade quando vem antes', () => {
   const plan = planStockReminder({
     items: [{ dosesRemaining: 6, expiryDate: NOW + 10 * DAY }],

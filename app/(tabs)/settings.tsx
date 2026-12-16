@@ -319,6 +319,10 @@ export default function SettingsScreen() {
     nextPendingInjection?.id,
     nextPendingInjection?.scheduledAt,
   ]);
+  const lowStockDoses = Math.min(
+    30,
+    Math.max(1, Math.round(Number(settings?.stockReminderDoses) || 2))
+  );
   const waterReminderTimes = routineReminderTimesFrom(settings, 'water');
   const pressureReminderTimes = routineReminderTimesFrom(settings, 'pressure');
   const glucoseReminderTimes = routineReminderTimesFrom(settings, 'glucose');
@@ -336,6 +340,7 @@ export default function SettingsScreen() {
         pendingTimes: allInjections
           .filter((i) => i.status === 'pending' && i.userMedicationId === primaryTreatment?.id)
           .map((i) => i.scheduledAt),
+        lowStockDoses,
         expiryDays: Number(settings?.expiryAlertDays) || 30,
       }),
     [
@@ -345,6 +350,7 @@ export default function SettingsScreen() {
       primaryTreatment?.frequency,
       allInjections,
       settings?.stockReminderTime,
+      lowStockDoses,
       settings?.expiryAlertDays,
     ]
   );
@@ -412,6 +418,7 @@ export default function SettingsScreen() {
     stockReminderPlan?.at,
     stockReminderPlan?.title,
     stockReminderPlan?.body,
+    lowStockDoses,
   ]);
 
   const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
@@ -1196,6 +1203,10 @@ export default function SettingsScreen() {
   };
 
   const toggleSetting = (key: string, value: boolean) => updateSetting.mutate({ key, value });
+  const changeLowStockDoses = (value: number) => {
+    const next = Math.min(30, Math.max(1, Math.round(value)));
+    updateSetting.mutate({ key: 'stockReminderDoses', value: next });
+  };
 
   const saveReminderTimes = (base: RoutineReminderBase, times: string[]) => {
     updateSetting.mutate({ key: `${base}ReminderTimes`, value: parseMedTimes(times).slice(0, 3) });
@@ -1836,6 +1847,35 @@ export default function SettingsScreen() {
                   value={!!settings?.stockReminderEnabled}
                   onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
                 />
+              </View>
+            </View>
+            <View style={styles.stockThresholdRow}>
+              <View style={{ flex: 1, minWidth: 150 }}>
+                <Text style={styles.settingLabel}>Avisar quando restarem</Text>
+                <Text style={styles.settingDesc}>
+                  Quantidade de doses restantes que dispara o aviso (1 a 30).
+                </Text>
+              </View>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  style={[styles.stepperBtn, lowStockDoses <= 1 && styles.stepperBtnDisabled]}
+                  onPress={() => changeLowStockDoses(lowStockDoses - 1)}
+                  disabled={lowStockDoses <= 1}
+                  accessibilityRole="button"
+                  accessibilityLabel="Diminuir quantidade de doses do aviso"
+                >
+                  <Ionicons name="remove" size={18} color="#0369a1" />
+                </TouchableOpacity>
+                <Text style={styles.stepperValue}>{lowStockDoses}</Text>
+                <TouchableOpacity
+                  style={[styles.stepperBtn, lowStockDoses >= 30 && styles.stepperBtnDisabled]}
+                  onPress={() => changeLowStockDoses(lowStockDoses + 1)}
+                  disabled={lowStockDoses >= 30}
+                  accessibilityRole="button"
+                  accessibilityLabel="Aumentar quantidade de doses do aviso"
+                >
+                  <Ionicons name="add" size={18} color="#0369a1" />
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -2904,6 +2944,11 @@ const styles = themed({
   reminderTimeItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reminderTimeRemove: { width: 26, height: 44, alignItems: 'center', justifyContent: 'center' },
   reminderTimesHint: { fontSize: 11.5, color: '#6b6b6b', lineHeight: 15 },
+  stockThresholdRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepperBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  stepperBtnDisabled: { opacity: 0.4 },
+  stepperValue: { minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: '800', color: '#18181b' },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
   pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {

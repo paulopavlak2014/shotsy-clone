@@ -49,6 +49,15 @@ function configureHandler() {
   handlerConfigured = true;
 }
 
+/** Garante exibição de notificações também com o app aberto em primeiro plano. */
+export function initNotificationsHandler(): void {
+  try {
+    configureHandler();
+  } catch {
+    // nunca derruba a abertura do app por causa de notificações
+  }
+}
+
 async function ensureChannel() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {

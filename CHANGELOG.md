@@ -2,6 +2,26 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.1] ? 2026-12-16
+
+### Interface
+- Cards e se??es com cores por categoria; ?cones coloridos e distintos no menu lateral e nas abas.
+- ?cones coloridos nas p?ginas (Alimenta??o, Medidas, Estoque, Di?rio, Vitais, Progresso, Inje??es, Efeitos, Planejador, Rota??o).
+- Fonte local **Plus Jakarta Sans** (OFL) no web; anima??es de entrada com stagger na Home/cabe?alhos e resposta em mola nos cards.
+- Copo de ?gua ilustrado (SVG), silhueta ?Onde aplicar? vis?vel em card colorido e corre??o de textos cortados em Ajustes.
+
+### Press?o e glicemia
+- **Rem?dios di?rios** com tipo, dose, 1+ hor?rios (at? 3) e lembretes locais di?rios no celular (migra??o 012, backup exporta/importa).
+- **Hist?rico profissional**: filtros Tudo/Press?o/Glicemia e per?odo, agrupamento por m?s e pagina??o progressiva (?Mostrar mais?/?Recolher?); mesma pagina??o em peso, medidas, composi??o, fotos, inje??es, efeitos resolvidos e lotes arquivados.
+- **Faixas de refer?ncia** separadas para press?o e glicemia, j? ativas por padr?o com valores informativos do Minist?rio da Sa?de e cita??o na tela (edit?veis; n?o ? diagn?stico).
+- **Alertas no In?cio** quando press?o/glicemia passam da faixa configurada; agora podem ser **dispensados** e voltam com nova medi??o.
+
+### Lembretes (Ajustes)
+- Novos lembretes locais: ?gua, medir press?o e medir glicemia com **1 a 3 hor?rios por dia**, al?m de estoque acabando/validade e lembretes semanais de pesagem/medidas.
+- **Estoque acabando**: limite configur?vel de **1 a 30 doses restantes** (padr?o 2), com pr?via do pr?ximo aviso, al?m do alerta de validade.
+- Hor?rios e switches sempre vis?veis/edit?veis (no navegador ficam salvos, mas o alerta do sistema s? dispara no app do celular).
+- Permiss?o `SCHEDULE_EXACT_ALARM` no Android e corre??o das tabelas limpas no reset do app (web e nativo).
+
 ## [1.11.0] — 2026-12-15
 
 ### Android — correções

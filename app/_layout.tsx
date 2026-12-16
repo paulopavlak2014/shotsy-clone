@@ -9,6 +9,7 @@ import { SecurityGate } from '@/components/security/SecurityGate';
 import { AutoBackup } from '@/components/AutoBackup';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
+import { initNotificationsHandler } from '@/services/notifications';
 
 function AppShell() {
   const { isDark, colors } = useTheme();
@@ -74,6 +75,10 @@ export default function RootLayout() {
         setFatalError(String(fatal?.message ?? fatal ?? 'Erro desconhecido'));
       }
     });
+  }, []);
+
+  useEffect(() => {
+    initNotificationsHandler();
   }, []);
 
   useEffect(() => {

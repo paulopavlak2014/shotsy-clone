@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   glucoseReminderTimes: ['08:00'],
   stockReminderEnabled: false,
   stockReminderTime: '09:00',
+  /** Avisar quando restarem esta quantidade de doses (1 a 30; padrão 2). */
+  stockReminderDoses: 2,
   theme: 'system', // 'light' | 'dark' | 'system'
   // Meta de peso (opcionais): kg e data-alvo em ms.
   weightGoalKg: null,

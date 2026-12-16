@@ -30,6 +30,8 @@ export interface StockReminderInput {
   frequency?: string | null;
   /** Próximas doses pendentes (ms), em qualquer ordem. */
   pendingTimes?: number[];
+  /** Quantidade de doses restantes que dispara o aviso (1 a 30; padrão 2). */
+  lowStockDoses?: number | null;
   /** Dias de antecedência para avisar da validade (padrão 30). */
   expiryDays?: number | null;
 }
@@ -73,9 +75,14 @@ export function planStockReminder(input: StockReminderInput): StockReminderPlan 
 
   const total = active.reduce((sum, item) => sum + Math.max(0, Number(item.dosesRemaining) || 0), 0);
   const reminderTime = input.reminderTime ?? '09:00';
+  const thresholdRaw = Number(input.lowStockDoses);
+  const threshold =
+    Number.isFinite(thresholdRaw) && thresholdRaw >= 1
+      ? Math.min(30, Math.round(thresholdRaw))
+      : 2;
 
   let lowCandidate: StockReminderPlan | null = null;
-  if (total <= 2) {
+  if (total <= threshold) {
     const at = nextOccurrenceFrom(now, reminderTime, now);
     lowCandidate = {
       at,
@@ -97,17 +104,17 @@ export function planStockReminder(input: StockReminderInput): StockReminderPlan 
         : input.frequency === 'daily'
         ? 1
         : 7;
-    const index = Math.max(0, total - 2);
+    const index = Math.max(0, total - threshold);
     const base =
       pending.length > index
         ? Math.max(now, pending[index])
-        : now + Math.max(0, total - 2) * interval * DAY;
+        : now + Math.max(0, total - threshold) * interval * DAY;
     const at = nextOccurrenceFrom(base, reminderTime, now);
     lowCandidate = {
       at,
       kind: 'low',
       title: 'Estoque acabando',
-      body: `Seu estoque deve chegar a 2 dose(s) restantes. Planeje a reposição.`,
+      body: `Seu estoque deve chegar a ${threshold} dose(s) restantes. Planeje a reposição.`,
     };
   }
 

@@ -34,7 +34,8 @@ usuário, não em um servidor.
   injeções, efeitos resolvidos e lotes arquivados) são agrupadas por mês, com filtros,
   contagem e paginação progressiva ("Mostrar mais"/"Recolher") em vez de uma lista infinita.
 - **Lembretes do dia (Ajustes)**: notificações locais opcionais para beber água, medir
-  pressão, medir glicemia, estoque acabando/validade e lembretes semanais de pesagem e
+  pressão, medir glicemia (cada um com 1 a 3 horários por dia), estoque acabando/validade
+  com limite de doses configurável (1 a 30; padrão 2) e lembretes semanais de pesagem e
   medidas (agendados no celular; no navegador não disparam).
 - **Insights**: correlações descritivas entre dose, efeitos, peso e diário, com a base de
   cálculo e sem linguagem de causa.
