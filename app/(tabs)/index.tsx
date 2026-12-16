@@ -913,17 +913,22 @@ export default function Dashboard() {
           {/* Coluna direita */}
           <Reveal delay={190} style={styles.col}>
             <Card padding={16} tone="dose" style={styles.ringCard}>
-              <View style={[styles.cardTitleRow, { flexWrap: 'wrap' }]}>
+              <View style={styles.cardTitleRow}>
                 <View style={[styles.iconBox, { backgroundColor: categoryInk.dose }]}>
                   <Ionicons name="checkmark-circle" size={17} color="#ffffff" />
                 </View>
-                <Text style={[styles.cardTitle, { color: categoryInk.dose }]}>Adesão</Text>
-                {nextLabel ? (
-                  <Badge variant={isOverdue ? 'danger' : 'brand'} size="small" style={styles.nextBadge}>
-                    {nextLabel}
-                  </Badge>
-                ) : null}
+                <Text
+                  style={[styles.cardTitle, { color: categoryInk.dose, minWidth: 0 }]}
+                  numberOfLines={1}
+                >
+                  Adesão
+                </Text>
               </View>
+              {nextLabel ? (
+                <Badge variant={isOverdue ? 'danger' : 'brand'} size="small" style={styles.adherenceBadge}>
+                  {nextLabel}
+                </Badge>
+              ) : null}
               <View style={styles.ringWrap}>
                 {adherenceSummary.expected === 0 ? (
                   <View style={styles.adherenceEmpty}>
@@ -950,14 +955,16 @@ export default function Dashboard() {
               ) : null}
             </Card>
 
-            <Card padding={16} tone="diary" style={styles.waterCard}>
+            <Card padding={14} tone="diary" style={styles.waterCard}>
               <View style={styles.cardTitleRow}>
                 <View style={[styles.iconBox, { backgroundColor: categoryInk.diary }]}>
                   <Ionicons name="water" size={17} color="#ffffff" />
                 </View>
-                <Text style={[styles.cardTitle, { color: categoryInk.diary }]} numberOfLines={1}>Água</Text>
-                <Text style={[styles.waterGoal, { color: colors.textBody }]}>
-                  meta {(waterGoal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L
+                <Text
+                  style={[styles.cardTitle, { color: categoryInk.diary, minWidth: 0 }]}
+                  numberOfLines={1}
+                >
+                  Água
                 </Text>
               </View>
               <WaterTracker
@@ -1396,6 +1403,7 @@ const styles = themed({
   siteName: { fontSize: 16, fontWeight: '700', color: '#171717' },
   siteHint: { fontSize: 12, color: '#737373', lineHeight: 16 },
   ringCard: { gap: 8 },
+  adherenceBadge: { alignSelf: 'flex-start' },
   ringWrap: { alignItems: 'center', paddingVertical: 4 },
   ringSubtitle: { fontSize: 12, color: '#737373', textAlign: 'center' },
   alertText: { fontSize: 12.5, lineHeight: 18, color: '#525252', marginTop: 6 },

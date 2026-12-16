@@ -763,7 +763,7 @@ export default function InjectionsScreen() {
                 keyboardType="numeric"
               />
 
-              <View style={styles.modalSectionTitle}>A cada quantos dias é a toma?</View>
+              <Text style={styles.modalSectionTitle}>A cada quantos dias é a toma?</Text>
               <View style={styles.intervalOptions}>
                 <TouchableOpacity
                   style={[
@@ -800,7 +800,7 @@ export default function InjectionsScreen() {
                   : 'Segue a frequência escolhida abaixo.'}
               </Text>
 
-              <View style={styles.modalSectionTitle}>Frequência</View>
+              <Text style={styles.modalSectionTitle}>Frequência</Text>
               <View style={styles.frequencyOptions}>
                 {['weekly', 'daily'].map(freq => (
                   <TouchableOpacity
@@ -825,7 +825,7 @@ export default function InjectionsScreen() {
                 ((scheduleData.intervalDays ?? activeMed.intervalDays) == null ||
                   (scheduleData.intervalDays ?? activeMed.intervalDays) === 7) && (
                 <View>
-                  <View style={styles.modalSectionTitle}>Dia da semana</View>
+                  <Text style={styles.modalSectionTitle}>Dia da semana</Text>
                   <View style={styles.dayOptions}>
                     {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day, idx) => (
                       <TouchableOpacity

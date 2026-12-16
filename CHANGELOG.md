@@ -2,6 +2,14 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.2] ? 2026-12-16
+
+### Corre??es mobile
+- Corrige erro **?Text strings must be rendered within a <Text> component?** ao abrir o modal de agendamento em Inje??es (t?tulos estavam como `View` em vez de `Text`).
+- In?cio: ?Ades?o? n?o quebra mais letra por letra no celular ? o selo de pr?xima dose foi movido para uma linha pr?pria abaixo do t?tulo.
+- In?cio: o t?tulo ??gua? n?o ? mais truncado (??g...?); o card usa padding menor e o texto completo aparece.
+- Progresso: o valor de IMC n?o fica mais escondido atr?s dos bot?es de editar/excluir no hist?rico de peso ? agora quebra de linha corretamente em telas estreitas.
+
 ## [1.11.1] ? 2026-12-16
 
 ### Interface

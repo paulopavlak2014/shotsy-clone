@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        APP_VERSION: ${APP_VERSION:-1.11.1}
+        APP_VERSION: ${APP_VERSION:-1.11.2}
     container_name: shotsy-app
     restart: unless-stopped
     security_opt:
@@ -16,7 +16,7 @@ services:
       - NODE_ENV=production
       # Sem default: o deploy falha cedo em vez de subir com senha fraca.
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
-      - APP_VERSION=${APP_VERSION:-1.11.1}
+      - APP_VERSION=${APP_VERSION:-1.11.2}
       # Tempo de sessão do admin (1-168h). Pode ser ajustado no painel depois.
       - SESSION_TTL_HOURS=${SESSION_TTL_HOURS:-12}
       - DATABASE_URL=${DATABASE_URL:-file:/data/shotsy.db}
