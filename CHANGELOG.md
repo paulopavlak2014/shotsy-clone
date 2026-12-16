@@ -2,6 +2,49 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.0] — 2026-12-15
+
+### Android — correções
+- Adicionado `scheme: "shotsy"` no `app.json`: corrige o erro **“Cannot make a deep link into a standalone app with no custom scheme defined”** que aparecia ao abrir o APK standalone.
+- Corrigidos os rótulos das abas inferiores (**Início**, **Injeções**, **Efeitos**, **Progresso**, **Ajustes**) que apareciam com caracteres quebrados.
+
+### Alimentação
+- Nova tela **Alimentação** (`/food`): refeições, busca rápida com favoritos/recentes, porções em gramas ou caseiras,
+  alimentos personalizados, refeições salvas (combos) e atalho “só proteína”.
+- Base offline **TACO 4ª edição (NEPA/UNICAMP, 2011)** com 597 alimentos, gerada por `scripts/import-taco`.
+- Proteína das refeições sincroniza com o Diário (`protein_override` explícito); gráfico semanal com meta e média.
+
+### Medidas, composição e fotos
+- Tela **Medidas** (`/measurements`, antiga `/body-measurements` redireciona): medidas configuráveis (inclui abdômen e pescoço),
+  cm/polegadas, relações cintura/quadril e cintura/altura neutras.
+- Composição corporal na mesma data/hora do peso, aparelho/fonte, gráfico peso × massa magra × massa gorda e
+  comparativo “Do que mudou” somente no mesmo aparelho (valores calculados sinalizados).
+- **Fotos de progresso** locais (JPEG recompresso sem EXIF/GPS), comparação lado a lado, exclusão individual ou só das fotos;
+  backup pergunta se inclui fotos (padrão: não). Requer `expo-image-picker` e `expo-image-manipulator`.
+
+### Fases do tratamento
+- Fases definidas pelo usuário: **Titulação, Manutenção, Redução e Encerrado/pós-tratamento**, com histórico.
+- Manutenção/Redução: plano livre no Planejador, sem titulação automática; aviso fixo de orientação médica.
+- Pós-tratamento: pausa agendamento mantendo acompanhamento; Home mostra última dose e dias desde ela; Progresso mostra
+  linha do tempo do tratamento e variação de peso em 7/30/90 dias.
+- Estoque: encerrar pergunta sobre doses futuras e arquivamento de lotes; lotes arquivados saem de saldo/alertas mas ficam no gasto total.
+- Adesão ignora doses fora da fase atual e após o encerramento. Fases entram em PDF/CSV, relatório de consulta e backup.
+
+### Estoque, Planejador, Vitais e Rota??o
+- Estoque: baixa no lote com validade mais próxima, dosagem por lote, alerta de cobertura das próximas N doses,
+  “dura até ~DD/MM”, gasto no mês e custo por dose aplicada (também na Home).
+- Planejador: dose pt-BR, intervalo mínimo do catálogo com confirmação, horizonte de agenda, detecção de duplicatas
+  com Desfazer, dose retroativa, etapa derivada das doses aplicadas e linha do tempo de marcos.
+- Vitais: edição de registros, contexto (jejum etc.), pulso/braço, gráficos 7/30/90 dias com média, unidade preferida,
+  faixas de referência opcionais (desligadas por padrão) e inclusão nos relatórios.
+- Rota??o: ciclo editável (ativar/desativar e ordenar), mapa maior com histórico e reações por local, recomendação
+  pré-selecionada ao registrar injeção.
+- Diário: metas de água/proteína com atalhos, gráficos semanais e por dia após injeção, rascunho autossalvo e aviso
+  de alterações não salvas; correção do card Humor.
+- Ajustes: tolerância de adesão, meia-vida do tratamento, faixas de vitais opcionais, alertas de estoque, metas diárias,
+  reset com backup automático e confirmação digitada, backup automático periódico e armazenamento persistente.
+- Migrações 004–011 aditivas; compatibilidade com backup v1.10.1 coberta por teste.
+
 ## [1.10.1] — 2026-12-15
 
 ### Estoque

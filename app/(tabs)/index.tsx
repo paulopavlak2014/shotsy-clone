@@ -778,7 +778,7 @@ export default function Dashboard() {
                 <View style={[styles.iconBox, { backgroundColor: `${category.diary}1f` }]}>
                   <Ionicons name="water" size={16} color={category.diary} />
                 </View>
-                <Text style={styles.cardTitle}>Água</Text>
+                <Text style={styles.cardTitle} numberOfLines={1}>Água</Text>
                 <Text style={styles.waterGoal}>meta {(waterGoal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L</Text>
               </View>
               <WaterTracker

@@ -2,7 +2,8 @@
   "expo": {
     "name": "Shotsy",
     "slug": "shotsy-clone",
-    "version": "1.10.1",
+    "scheme": "shotsy",
+    "version": "1.11.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -27,7 +28,7 @@
         "backgroundColor": "#38bdf8"
       },
       "package": "com.shotsy.app",
-      "versionCode": 31,
+      "versionCode": 32,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE"
@@ -42,7 +43,13 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir que o Shotsy acesse suas fotos para registrar fotos de progresso localmente."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -40,14 +40,14 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'In?cio',
+          title: 'Início',
           tabBarIcon: ({ focused }) => iconFor(focused, 'home', 'home-outline'),
         }}
       />
       <Tabs.Screen
         name="injections"
         options={{
-          title: 'Inje??es',
+          title: 'Injeções',
           tabBarIcon: ({ focused }) => iconFor(focused, 'medkit', 'medkit-outline'),
         }}
       />
