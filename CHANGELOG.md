@@ -2,6 +2,12 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.4] ? 2026-12-17
+
+### In?cio
+- Rebalanceamento das duas colunas do painel para eliminar o espa?o vazio embaixo dos cards: **Press?o** e **Glicemia** passaram para a coluna da esquerda (junto de Peso, Onde aplicar e Humor); a coluna da direita fica com Ades?o, ?gua, Prote?na, Calorias e Investimento em estoque.
+- Layout verificado no desktop e no celular; cards continuam empilhando em largura total quando o espa?o n?o comporta duas colunas.
+
 ## [1.11.3] ? 2026-12-17
 
 ### Backup e restaura??o

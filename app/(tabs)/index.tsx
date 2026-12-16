@@ -908,6 +908,52 @@ export default function Dashboard() {
                 <BarChart data={moodBars} height={60} color={category.mood} accessibilityLabel="Humor nos últimos dias" />
               )}
             </MetricCard>
+
+            <MetricCard
+              title="Pressão"
+              icon={pHigh ? 'warning' : 'pulse'}
+              tone={pHigh ? 'alert' : 'pressure'}
+              value={pressureValue}
+              unit={pressureMatch ? pressureUnit : undefined}
+              pill={vitalStatusLabel(pStatusShown)}
+              pillColor={vitalStatusColors(pStatusShown).color}
+              pillBackground={vitalStatusColors(pStatusShown).background}
+              subtitle={
+                latestVitals?.pressure
+                  ? `${formatTimeAgo(latestVitals.pressure.measuredAt)}${pHigh ? ' · acima da sua faixa' : ''}`
+                  : 'toque para medir'
+              }
+              onPress={() => router.push('/vitals')}
+            >
+              {!rangesActive && latestVitals?.pressure ? (
+                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
+                  Ative sua faixa em Ajustes para ver alertas de pressão alta.
+                </Text>
+              ) : null}
+            </MetricCard>
+
+            <MetricCard
+              title="Glicemia"
+              icon={gHigh ? 'warning' : 'water'}
+              tone={gHigh ? 'alert' : 'glucose'}
+              value={glucoseValue}
+              unit={glucoseMatch ? glucoseUnit : undefined}
+              pill={vitalStatusLabel(gStatusShown)}
+              pillColor={vitalStatusColors(gStatusShown).color}
+              pillBackground={vitalStatusColors(gStatusShown).background}
+              subtitle={
+                latestVitals?.glucose
+                  ? `${formatTimeAgo(latestVitals.glucose.measuredAt)}${gHigh ? ' · acima da sua faixa' : ''}`
+                  : 'toque para medir'
+              }
+              onPress={() => router.push('/vitals')}
+            >
+              {!rangesActive && latestVitals?.glucose ? (
+                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
+                  Ative sua faixa em Ajustes para ver alertas de glicemia alta.
+                </Text>
+              ) : null}
+            </MetricCard>
           </Reveal>
 
           {/* Coluna direita */}
@@ -1066,52 +1112,6 @@ export default function Dashboard() {
                   <Ionicons name="add" size={19} color={categoryInk.glucose} />
                 </Pressable>
               </View>
-            </MetricCard>
-
-            <MetricCard
-              title="Pressão"
-              icon={pHigh ? 'warning' : 'pulse'}
-              tone={pHigh ? 'alert' : 'pressure'}
-              value={pressureValue}
-              unit={pressureMatch ? pressureUnit : undefined}
-              pill={vitalStatusLabel(pStatusShown)}
-              pillColor={vitalStatusColors(pStatusShown).color}
-              pillBackground={vitalStatusColors(pStatusShown).background}
-              subtitle={
-                latestVitals?.pressure
-                  ? `${formatTimeAgo(latestVitals.pressure.measuredAt)}${pHigh ? ' · acima da sua faixa' : ''}`
-                  : 'toque para medir'
-              }
-              onPress={() => router.push('/vitals')}
-            >
-              {!rangesActive && latestVitals?.pressure ? (
-                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
-                  Ative sua faixa em Ajustes para ver alertas de pressão alta.
-                </Text>
-              ) : null}
-            </MetricCard>
-
-            <MetricCard
-              title="Glicemia"
-              icon={gHigh ? 'warning' : 'water'}
-              tone={gHigh ? 'alert' : 'glucose'}
-              value={glucoseValue}
-              unit={glucoseMatch ? glucoseUnit : undefined}
-              pill={vitalStatusLabel(gStatusShown)}
-              pillColor={vitalStatusColors(gStatusShown).color}
-              pillBackground={vitalStatusColors(gStatusShown).background}
-              subtitle={
-                latestVitals?.glucose
-                  ? `${formatTimeAgo(latestVitals.glucose.measuredAt)}${gHigh ? ' · acima da sua faixa' : ''}`
-                  : 'toque para medir'
-              }
-              onPress={() => router.push('/vitals')}
-            >
-              {!rangesActive && latestVitals?.glucose ? (
-                <Text style={[styles.rangeInactiveHint, { color: colors.textBody }]}>
-                  Ative sua faixa em Ajustes para ver alertas de glicemia alta.
-                </Text>
-              ) : null}
             </MetricCard>
 
             {spent > 0 && (
