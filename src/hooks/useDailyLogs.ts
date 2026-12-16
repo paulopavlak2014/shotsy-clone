@@ -10,6 +10,7 @@ export interface DailyLogInput {
   mood: number | null;
   waterMl: number | null;
   proteinG: number | null;
+  calories?: number | null;
   notes: string | null;
 }
 
@@ -64,6 +65,7 @@ export function useSaveDailyLog() {
             mood: input.mood,
             waterMl: input.waterMl,
             proteinG: input.proteinG,
+            calories: input.calories ?? null,
             notes: input.notes,
             updatedAt: now,
           },

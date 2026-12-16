@@ -102,6 +102,7 @@ export default function DailyLogScreen() {
   const [mood, setMood] = useState<number | null>(null);
   const [water, setWater] = useState('');
   const [protein, setProtein] = useState('');
+  const [calories, setCalories] = useState('');
   const [notes, setNotes] = useState('');
 
   // Carrega o registro do dia selecionado (ou limpa, se não houver).
@@ -112,6 +113,7 @@ export default function DailyLogScreen() {
     setMood(log?.mood ?? null);
     setWater(log?.waterMl != null ? String(log.waterMl) : '');
     setProtein(log?.proteinG != null ? String(log.proteinG) : '');
+    setCalories(log?.calories != null ? String(log.calories) : '');
     setNotes(log?.notes ?? '');
   }, [log, selected]);
 
@@ -140,13 +142,14 @@ export default function DailyLogScreen() {
   const handleSave = async () => {
     const waterMl = normalizeAmount(water, 20000);
     const proteinG = normalizeAmount(protein, 500);
+    const caloriesKcal = normalizeAmount(calories, 20000);
 
     if (water.trim() && waterMl == null) {
       AppAlert.alert('Valor inválido', 'Informe a água em ml (0 a 20000).');
       return;
     }
-    if (protein.trim() && proteinG == null) {
-      AppAlert.alert('Valor inválido', 'Informe a proteína em gramas (0 a 500).');
+    if (calories.trim() && caloriesKcal == null) {
+      AppAlert.alert('Valor inválido', 'Informe as calorias em kcal (0 a 20000).');
       return;
     }
 
@@ -157,6 +160,7 @@ export default function DailyLogScreen() {
       mood != null ||
       waterMl != null ||
       proteinG != null ||
+      caloriesKcal != null ||
       notes.trim().length > 0;
 
     if (!hasContent) {
@@ -173,6 +177,7 @@ export default function DailyLogScreen() {
         mood: normalizeScale(mood),
         waterMl,
         proteinG,
+        calories: caloriesKcal,
         notes: notes.trim() || null,
       });
       AppAlert.alert('Salvo', 'Registro do dia atualizado.');
@@ -343,6 +348,14 @@ export default function DailyLogScreen() {
               value={water}
               onChangeText={setWater}
               placeholder="Ex.: 2000"
+              keyboardType="numeric"
+              style={{ flex: 1 }}
+            />
+            <Input
+              label="Calorias (kcal)"
+              value={calories}
+              onChangeText={setCalories}
+              placeholder="Ex.: 1800"
               keyboardType="numeric"
               style={{ flex: 1 }}
             />

@@ -387,19 +387,27 @@ export default function Dashboard() {
 
   const todayLog = dailyLogs.find((entry) => entry.logDate === todayKey) ?? null;
   const waterMl = todayLog?.waterMl ?? 0;
-  const updateWater = (next: number) => {
-    const clamped = Math.max(0, Math.min(20000, Math.round(next)));
+  const proteinToday = todayLog?.proteinG ?? 0;
+  const caloriesToday = todayLog?.calories ?? 0;
+  const proteinGoal = Number(settings?.dailyProteinGoalG) > 0 ? Number(settings?.dailyProteinGoalG) : 0;
+  const calorieGoal = Number(settings?.dailyCalorieGoalKcal) > 0 ? Number(settings?.dailyCalorieGoalKcal) : 0;
+
+  const saveTodayLog = (patch: { waterMl?: number; proteinG?: number; calories?: number }) => {
     saveDailyLog.mutate({
       logDate: todayKey,
       appetite: todayLog?.appetite ?? null,
       foodNoise: todayLog?.foodNoise ?? null,
       energy: todayLog?.energy ?? null,
       mood: todayLog?.mood ?? null,
-      waterMl: clamped,
-      proteinG: todayLog?.proteinG ?? null,
+      waterMl: patch.waterMl ?? (todayLog?.waterMl ?? 0),
+      proteinG: patch.proteinG ?? (todayLog?.proteinG ?? null),
+      calories: patch.calories ?? (todayLog?.calories ?? null),
       notes: todayLog?.notes ?? null,
     });
   };
+  const updateWater = (next: number) => saveTodayLog({ waterMl: Math.max(0, Math.min(20000, Math.round(next))) });
+  const updateProtein = (next: number) => saveTodayLog({ proteinG: Math.max(0, Math.min(1000, Math.round(next))) });
+  const updateCalories = (next: number) => saveTodayLog({ calories: Math.max(0, Math.min(20000, Math.round(next))) });
 
   if (medLoading || injLoading) {
     return (
@@ -710,6 +718,72 @@ export default function Dashboard() {
             </Card>
 
             <MetricCard
+              title="Proteína"
+              icon="nutrition"
+              tone="stock"
+              value={proteinToday}
+              unit="g"
+              pill={proteinGoal > 0 ? `${Math.round((proteinToday / proteinGoal) * 100)}% da meta` : 'sem meta'}
+              subtitle={proteinGoal > 0 ? `Meta diária: ${proteinGoal} g` : 'Defina uma meta em Ajustes'}
+            >
+              {proteinGoal > 0 && (
+                <ProgressBar value={proteinToday / proteinGoal} color={category.stock} accessibilityLabel="Progresso da meta de proteína" />
+              )}
+              <View style={styles.macroRow}>
+                <Pressable
+                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  onPress={() => updateProtein(Math.max(0, proteinToday - 10))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remover 10 g de proteína"
+                >
+                  <Ionicons name="remove" size={18} color={colors.text} />
+                </Pressable>
+                <Text style={styles.macroStep}>10 g</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  onPress={() => updateProtein(proteinToday + 10)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Adicionar 10 g de proteína"
+                >
+                  <Ionicons name="add" size={18} color={category.stock} />
+                </Pressable>
+              </View>
+            </MetricCard>
+
+            <MetricCard
+              title="Calorias"
+              icon="flame"
+              tone="glucose"
+              value={caloriesToday}
+              unit="kcal"
+              pill={calorieGoal > 0 ? `${Math.round((caloriesToday / calorieGoal) * 100)}% da meta` : 'sem meta'}
+              subtitle={calorieGoal > 0 ? `Meta diária: ${calorieGoal} kcal` : 'Defina uma meta em Ajustes'}
+            >
+              {calorieGoal > 0 && (
+                <ProgressBar value={caloriesToday / calorieGoal} color={category.glucose} accessibilityLabel="Progresso da meta de calorias" />
+              )}
+              <View style={styles.macroRow}>
+                <Pressable
+                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  onPress={() => updateCalories(Math.max(0, caloriesToday - 100))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remover 100 kcal"
+                >
+                  <Ionicons name="remove" size={18} color={colors.text} />
+                </Pressable>
+                <Text style={styles.macroStep}>100 kcal</Text>
+                <Pressable
+                  style={({ pressed }) => [styles.macroBtn, pressed && styles.quickCardPressed]}
+                  onPress={() => updateCalories(caloriesToday + 100)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Adicionar 100 kcal"
+                >
+                  <Ionicons name="add" size={18} color={category.glucose} />
+                </Pressable>
+              </View>
+            </MetricCard>
+
+            <MetricCard
               title="Pressão"
               icon="pulse"
               tone="pressure"
@@ -1001,6 +1075,9 @@ const styles = themed({
   ringSubtitle: { fontSize: 12, color: '#737373', textAlign: 'center' },
   waterCard: { gap: 10 },
   waterGoal: { fontSize: 11.5, fontWeight: '600', color: '#737373' },
+  macroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  macroBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#efefef', alignItems: 'center', justifyContent: 'center' },
+  macroStep: { fontSize: 12, fontWeight: '600', color: '#737373' },
 
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

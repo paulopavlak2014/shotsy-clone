@@ -1063,6 +1063,37 @@ export default function SettingsScreen() {
         <Card style={styles.settingsCard}>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Metas diárias</Text>
+              <Text style={styles.settingDesc}>Opcionais: aparecem no Início com registro rápido. Deixe em branco para não definir meta.</Text>
+            </View>
+          </View>
+          <View style={styles.rangesGrid}>
+            <View style={styles.rangeField}>
+              <Text style={styles.rangeLabel}>Proteína (g/dia)</Text>
+              <Input
+                value={Number(settings?.dailyProteinGoalG) > 0 ? String(settings?.dailyProteinGoalG) : ''}
+                onChangeText={(text) => saveNumberSetting('dailyProteinGoalG', text, { allowZero: true, max: 1000 })}
+                placeholder="Ex.: 100"
+                keyboardType="number-pad"
+                accessibilityLabel="Meta diária de proteína em gramas"
+              />
+            </View>
+            <View style={styles.rangeField}>
+              <Text style={styles.rangeLabel}>Calorias (kcal/dia)</Text>
+              <Input
+                value={Number(settings?.dailyCalorieGoalKcal) > 0 ? String(settings?.dailyCalorieGoalKcal) : ''}
+                onChangeText={(text) => saveNumberSetting('dailyCalorieGoalKcal', text, { allowZero: true, max: 20000 })}
+                placeholder="Ex.: 1800"
+                keyboardType="number-pad"
+                accessibilityLabel="Meta diária de calorias"
+              />
+            </View>
+          </View>
+        </Card>
+
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
               <Text style={styles.settingDesc}>
                 Usadas apenas para colorir os cards de pressão e glicemia. Valores pessoais, não são diagnóstico.

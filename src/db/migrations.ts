@@ -200,4 +200,6 @@ export const migrations: string[] = [
     created_at INTEGER ${NOW_DEFAULT}
   );`,
   `CREATE INDEX IF NOT EXISTS idx_body_measurements_measured ON body_measurements(measured_at);`,
+  // Migration 005: calorias no diario (metas diarias).
+  `ALTER TABLE daily_logs ADD COLUMN calories INTEGER;`,
 ];

@@ -131,6 +131,7 @@ export const dailyLogs = sqliteTable('daily_logs', {
   mood: integer('mood'),
   waterMl: integer('water_ml'),
   proteinG: integer('protein_g'),
+  calories: integer('calories'),
   notes: text('notes'),
   createdAt: integer('created_at').default(nowExpr),
   updatedAt: integer('updated_at').default(nowExpr),

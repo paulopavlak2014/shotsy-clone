@@ -18,6 +18,9 @@ export const DEFAULT_SETTINGS = {
   pressureDiastolicMax: 90,
   glucoseMin: 70,
   glucoseMax: 180,
+  /** Metas diarias opcionais (0 = sem meta). */
+  dailyProteinGoalG: 0,
+  dailyCalorieGoalKcal: 0,
   // Segurança local (nunca sai do dispositivo).
   securityLockEnabled: false,
   securityPinHash: '',
