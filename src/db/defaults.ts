@@ -1,8 +1,16 @@
 /** Valores padrão das configurações — fonte única de verdade. */
 export const DEFAULT_SETTINGS = {
-  // Único lembrete realmente enviado pelo app (local notification).
+  // Lembretes locais (agendados no aparelho; na web não disparam).
   injectionReminderEnabled: true,
   injectionReminderTime: '09:00',
+  waterReminderEnabled: false,
+  waterReminderTime: '10:00',
+  pressureReminderEnabled: false,
+  pressureReminderTime: '08:00',
+  glucoseReminderEnabled: false,
+  glucoseReminderTime: '08:00',
+  stockReminderEnabled: false,
+  stockReminderTime: '09:00',
   theme: 'system', // 'light' | 'dark' | 'system'
   // Meta de peso (opcionais): kg e data-alvo em ms.
   weightGoalKg: null,
@@ -11,7 +19,14 @@ export const DEFAULT_SETTINGS = {
   weightReferenceId: '',
   /** Toler?ncia de ades?o: dias ap?s o dia agendado (0 a 14). */
   adherenceToleranceDays: 2,
-  /** Faixas de refer?ncia pessoais para cor de status dos vitais. */
+  /**
+   * Faixas de referência pessoais dos vitais — já ativas por padrão com
+   * valores informativos baseados no Ministério da Saúde:
+   * pressão: normal ≤120/80, pré-hipertensão 121–139/81–89, hipertensão ≥140/90;
+   * glicemia: hipoglicemia <70, alvo pós-prandial/aleatória <180 mg/dL (PCDT DM2).
+   * São apenas referências editáveis pelo usuário; não é diagnóstico.
+   */
+  vitalRangesEnabled: true,
   pressureSystolicMin: 100,
   pressureSystolicMax: 140,
   pressureDiastolicMin: 60,

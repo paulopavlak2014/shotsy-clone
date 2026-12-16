@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ import {
   Reveal,
   ToneIcon,
 } from '@/components/ui';
-import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns, useGenerateInjectionSchedule } from '@/hooks';
+import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useUpdateSetting, useInventory, useLatestVitalSigns, useGenerateInjectionSchedule } from '@/hooks';
 import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
 import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
 import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
@@ -76,6 +76,7 @@ export default function Dashboard() {
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
   const { data: dailyLogs = [] } = useDailyLogs(180);
   const { data: settings } = useSettings();
+  const updateSetting = useUpdateSetting();
   const { data: inventory = [] } = useInventory(activeMed?.id);
   const { data: latestVitals } = useLatestVitalSigns();
   const saveDailyLog = useSaveDailyLog();
@@ -411,8 +412,46 @@ export default function Dashboard() {
       : status === 'low'
       ? { color: '#1d4ed8', background: '#dbeafe' }
       : { color: '#b91c1c', background: '#fee2e2' };
-  const pHigh = pStatus === 'high';
-  const gHigh = gStatus === 'high';
+  const pressureMeasuredAt = latestVitals?.pressure?.measuredAt ?? null;
+  const glucoseMeasuredAt = latestVitals?.glucose?.measuredAt ?? null;
+  const pressureAcknowledged =
+    pressureMeasuredAt != null && Number(settings?.homeDismissedPressureMeasuredAt) === pressureMeasuredAt;
+  const glucoseAcknowledged =
+    glucoseMeasuredAt != null && Number(settings?.homeDismissedGlucoseMeasuredAt) === glucoseMeasuredAt;
+  const pStatusShown = pressureAcknowledged ? null : pStatus;
+  const gStatusShown = glucoseAcknowledged ? null : gStatus;
+  const pHigh = pStatusShown === 'high';
+  const gHigh = gStatusShown === 'high';
+
+  const stockAlertSignature = stockAlerts
+    .map((alert) => `${alert.kind}:${alert.itemId ?? ''}:${alert.message}`)
+    .join('|');
+  const stockAlertsDismissed =
+    stockAlertSignature.length > 0 &&
+    String(settings?.homeDismissedStockSignature ?? '') === stockAlertSignature;
+
+  // Quando o estoque é resolvido, limpa o "dispensado" para que um aviso
+  // futuro do mesmo tipo volte a aparecer.
+  useEffect(() => {
+    if (stockAlerts.length === 0 && settings?.homeDismissedStockSignature) {
+      updateSetting.mutate({ key: 'homeDismissedStockSignature', value: '' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockAlerts.length, settings?.homeDismissedStockSignature]);
+
+  const dismissStockAlerts = () => {
+    updateSetting.mutate({ key: 'homeDismissedStockSignature', value: stockAlertSignature });
+  };
+  const dismissPressureAlert = () => {
+    if (pressureMeasuredAt != null) {
+      updateSetting.mutate({ key: 'homeDismissedPressureMeasuredAt', value: pressureMeasuredAt });
+    }
+  };
+  const dismissGlucoseAlert = () => {
+    if (glucoseMeasuredAt != null) {
+      updateSetting.mutate({ key: 'homeDismissedGlucoseMeasuredAt', value: glucoseMeasuredAt });
+    }
+  };
 
   const quickActions: { icon: AppIconName; title: string; to: string; tone: CategoryTone }[] = [
     { icon: 'water', title: 'Nova dose', to: '/injections', tone: 'dose' },
@@ -674,9 +713,9 @@ export default function Dashboard() {
           </Reveal>
         )}
 
-        {stockAlerts.length > 0 && (
+        {stockAlerts.length > 0 && !stockAlertsDismissed && (
           <Reveal delay={130}>
-          <Card padding={14} tone="effect" onPress={() => router.push('/inventory')} accessibilityLabel="Ver avisos de estoque">
+          <Card padding={14} tone="effect">
             <View style={styles.cardTitleRow}>
               <View style={[styles.iconBox, { backgroundColor: categoryInk.effect }]}>
                 <Ionicons name="alert-circle" size={17} color="#ffffff" />
@@ -687,7 +726,26 @@ export default function Dashboard() {
             {stockAlerts.slice(0, 3).map((alert, index) => (
               <Text key={`${alert.kind}-${index}`} style={[styles.alertText, { color: colors.textBody }]}>• {alert.message}</Text>
             ))}
-            <Text style={[styles.alertLink, { color: categoryInk.effect }]}>Ver estoque</Text>
+            <View style={styles.alertActions}>
+              <TouchableOpacity
+                onPress={() => router.push('/inventory')}
+                accessibilityRole="button"
+                accessibilityLabel="Ver estoque"
+                hitSlop={8}
+              >
+                <Text style={[styles.alertLink, { color: categoryInk.effect }]}>Ver estoque</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.dismissChip, { backgroundColor: colors.surface }]}
+                onPress={dismissStockAlerts}
+                accessibilityRole="button"
+                accessibilityLabel="Dispensar aviso de estoque"
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={15} color={categoryInk.effect} />
+                <Text style={[styles.dismissChipText, { color: categoryInk.effect }]}>Dispensar</Text>
+              </TouchableOpacity>
+            </View>
           </Card>
           </Reveal>
         )}
@@ -699,20 +757,32 @@ export default function Dashboard() {
               <Card
                 padding={14}
                 tone="alert"
-                onPress={() => router.push('/vitals')}
-                accessibilityLabel="Pressão acima da faixa configurada. Toque para ver Pressão e glicemia."
+                accessibilityLabel="Pressão acima da faixa configurada"
               >
                 <View style={styles.vitalAlertRow}>
                   <ToneIcon name="warning" tone="alert" boxSize={36} size={19} />
-                  <View style={{ flex: 1 }}>
+                  <TouchableOpacity
+                    style={{ flex: 1 }}
+                    onPress={() => router.push('/vitals')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Ver Pressão e glicemia"
+                  >
                     <Text style={[styles.vitalAlertTitle, { color: categoryInk.alert }]}>Pressão acima da sua faixa</Text>
                     <Text style={[styles.vitalAlertText, { color: colors.textBody }]}>
                       Última medição: {pressureText}
                       {latestVitals?.pressure ? ` · ${formatTimeAgo(latestVitals.pressure.measuredAt)}` : ''}. Limite
                       configurado: até {vitalRanges.pressureSystolicMax}/{vitalRanges.pressureDiastolicMax} mmHg.
                     </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={categoryInk.alert} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.vitalDismissBtn, { backgroundColor: colors.surface }]}
+                    onPress={dismissPressureAlert}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dispensar aviso de pressão"
+                    hitSlop={8}
+                  >
+                    <Ionicons name="close" size={18} color={categoryInk.alert} />
+                  </TouchableOpacity>
                 </View>
               </Card>
             )}
@@ -720,20 +790,32 @@ export default function Dashboard() {
               <Card
                 padding={14}
                 tone="alert"
-                onPress={() => router.push('/vitals')}
-                accessibilityLabel="Glicemia acima da faixa configurada. Toque para ver Pressão e glicemia."
+                accessibilityLabel="Glicemia acima da faixa configurada"
               >
                 <View style={styles.vitalAlertRow}>
                   <ToneIcon name="warning" tone="alert" boxSize={36} size={19} />
-                  <View style={{ flex: 1 }}>
+                  <TouchableOpacity
+                    style={{ flex: 1 }}
+                    onPress={() => router.push('/vitals')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Ver Pressão e glicemia"
+                  >
                     <Text style={[styles.vitalAlertTitle, { color: categoryInk.alert }]}>Glicemia acima da sua faixa</Text>
                     <Text style={[styles.vitalAlertText, { color: colors.textBody }]}>
                       Última medição: {glucoseText}
                       {latestVitals?.glucose ? ` · ${formatTimeAgo(latestVitals.glucose.measuredAt)}` : ''}. Limite
                       configurado: até {vitalRanges.glucoseMax} mg/dL.
                     </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={categoryInk.alert} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.vitalDismissBtn, { backgroundColor: colors.surface }]}
+                    onPress={dismissGlucoseAlert}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dispensar aviso de glicemia"
+                    hitSlop={8}
+                  >
+                    <Ionicons name="close" size={18} color={categoryInk.alert} />
+                  </TouchableOpacity>
                 </View>
               </Card>
             )}
@@ -985,9 +1067,9 @@ export default function Dashboard() {
               tone={pHigh ? 'alert' : 'pressure'}
               value={pressureValue}
               unit={pressureMatch ? pressureUnit : undefined}
-              pill={vitalStatusLabel(pStatus)}
-              pillColor={vitalStatusColors(pStatus).color}
-              pillBackground={vitalStatusColors(pStatus).background}
+              pill={vitalStatusLabel(pStatusShown)}
+              pillColor={vitalStatusColors(pStatusShown).color}
+              pillBackground={vitalStatusColors(pStatusShown).background}
               subtitle={
                 latestVitals?.pressure
                   ? `${formatTimeAgo(latestVitals.pressure.measuredAt)}${pHigh ? ' · acima da sua faixa' : ''}`
@@ -1008,9 +1090,9 @@ export default function Dashboard() {
               tone={gHigh ? 'alert' : 'glucose'}
               value={glucoseValue}
               unit={glucoseMatch ? glucoseUnit : undefined}
-              pill={vitalStatusLabel(gStatus)}
-              pillColor={vitalStatusColors(gStatus).color}
-              pillBackground={vitalStatusColors(gStatus).background}
+              pill={vitalStatusLabel(gStatusShown)}
+              pillColor={vitalStatusColors(gStatusShown).color}
+              pillBackground={vitalStatusColors(gStatusShown).background}
               subtitle={
                 latestVitals?.glucose
                   ? `${formatTimeAgo(latestVitals.glucose.measuredAt)}${gHigh ? ' · acima da sua faixa' : ''}`
@@ -1297,6 +1379,10 @@ const styles = themed({
   vitalAlertTitle: { fontSize: 14.5, fontWeight: '700' },
   vitalAlertText: { fontSize: 12.5, lineHeight: 18, marginTop: 2 },
   vitalAlertNote: { fontSize: 11.5, lineHeight: 16, paddingHorizontal: 4 },
+  vitalDismissBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  alertActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8 },
+  dismissChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999 },
+  dismissChipText: { fontSize: 12, fontWeight: '700' },
   rangeInactiveHint: { fontSize: 11.5, lineHeight: 16 },
   masonry: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   col: { flex: 1, gap: 12 },

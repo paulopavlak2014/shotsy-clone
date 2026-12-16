@@ -13,6 +13,17 @@ export const notificationsSupported = Platform.OS !== 'web';
 const CHANNEL_ID = 'lembretes-injecao';
 const VITAL_CHANNEL_ID = 'lembretes-remedio';
 const VITAL_TITLE_PREFIX = 'Hora do remédio';
+const ROUTINE_CHANNEL_ID = 'lembretes-rotina';
+const ROUTINE_KIND = 'routine-reminder';
+const ROUTINE_TITLE_PREFIXES = [
+  'Hora de beber água',
+  'Hora de medir a pressão',
+  'Hora de medir a glicemia',
+  'Hora de se pesar',
+  'Hora de medir as medidas',
+  'Estoque acabando',
+  'Validade do estoque',
+];
 const REMINDER_ID_KEY = 'shotsy.injectionReminderId';
 const GLOBAL_KEY = '__shotsyReminderId';
 
@@ -259,6 +270,176 @@ export async function describeVitalReminderState(): Promise<string> {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     const mine = all.filter((item) => isVitalReminder(item));
     return mine.length ? `${mine.length} lembrete(s) diário(s) ativo(s) no celular` : 'Nenhum lembrete agendado';
+  } catch {
+    return 'Não foi possível verificar os lembretes';
+  }
+}
+
+export interface RoutineReminderOptions {
+  water?: { enabled: boolean; time?: string | null };
+  pressure?: { enabled: boolean; time?: string | null };
+  glucose?: { enabled: boolean; time?: string | null };
+  stock?: { enabled: boolean; at?: Date | null; title?: string; body?: string } | null;
+  weeklyWeight?: { enabled: boolean };
+  weeklyMeasures?: { enabled: boolean };
+}
+
+function isRoutineReminder(item: Notifications.NotificationRequest): boolean {
+  const content = item.content as any;
+  if (content?.data?.kind === ROUTINE_KIND) return true;
+  const title = String(content?.title ?? '');
+  return ROUTINE_TITLE_PREFIXES.some((prefix) => title.startsWith(prefix));
+}
+
+async function cancelRoutineScheduled(): Promise<void> {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of all) {
+      if (isRoutineReminder(item)) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {
+    // lista indisponível: nada a cancelar
+  }
+}
+
+function parseHourMinute(time?: string | null): { hour: number; minute: number } {
+  const [hourRaw, minuteRaw] = String(time ?? '09:00')
+    .split(':')
+    .map((value) => Number.parseInt(value, 10));
+  const hour = Number.isFinite(hourRaw) && hourRaw >= 0 && hourRaw <= 23 ? hourRaw : 9;
+  const minute = Number.isFinite(minuteRaw) && minuteRaw >= 0 && minuteRaw <= 59 ? minuteRaw : 0;
+  return { hour, minute };
+}
+
+/**
+ * Reagenda os lembretes gerais do app (água, pressão, glicemia, estoque e
+ * lembretes semanais de peso/medidas). Cancela antes os agendamentos antigos
+ * deste grupo; nada é enviado para servidor — tudo fica no aparelho.
+ */
+export async function syncRoutineReminders(
+  options: RoutineReminderOptions
+): Promise<{ scheduled: number; permissionDenied: boolean }> {
+  if (!notificationsSupported) return { scheduled: 0, permissionDenied: false };
+  try {
+    configureHandler();
+    await cancelRoutineScheduled();
+
+    const daily: { key: string; enabled: boolean; time?: string | null; title: string; body: string }[] = [
+      {
+        key: 'water',
+        enabled: !!options.water?.enabled,
+        time: options.water?.time,
+        title: 'Hora de beber água',
+        body: 'Que tal um copo de água agora?',
+      },
+      {
+        key: 'pressure',
+        enabled: !!options.pressure?.enabled,
+        time: options.pressure?.time,
+        title: 'Hora de medir a pressão',
+        body: 'Registre sua pressão no Shotsy se quiser acompanhar.',
+      },
+      {
+        key: 'glucose',
+        enabled: !!options.glucose?.enabled,
+        time: options.glucose?.time,
+        title: 'Hora de medir a glicemia',
+        body: 'Registre sua glicemia no Shotsy se quiser acompanhar.',
+      },
+    ];
+    const weekly: { key: string; enabled: boolean; title: string; body: string; minute: number }[] = [
+      {
+        key: 'weekly-weight',
+        enabled: !!options.weeklyWeight?.enabled,
+        title: 'Hora de se pesar',
+        body: 'Um lembrete semanal para registrar seu peso, se fizer sentido para você.',
+        minute: 0,
+      },
+      {
+        key: 'weekly-measures',
+        enabled: !!options.weeklyMeasures?.enabled,
+        title: 'Hora de medir as medidas',
+        body: 'Um lembrete semanal para registrar suas medidas, se fizer sentido para você.',
+        minute: 10,
+      },
+    ];
+    const stock = options.stock?.enabled && options.stock.at && options.stock.at.getTime() > Date.now()
+      ? options.stock
+      : null;
+
+    const hasAny =
+      daily.some((item) => item.enabled) || weekly.some((item) => item.enabled) || stock != null;
+    if (!hasAny) return { scheduled: 0, permissionDenied: false };
+
+    const granted = await ensurePermission();
+    if (!granted) return { scheduled: 0, permissionDenied: true };
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(ROUTINE_CHANNEL_ID, {
+        name: 'Lembretes do dia',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#0ea5e9',
+      });
+    }
+
+    let scheduled = 0;
+    for (const item of daily) {
+      if (!item.enabled) continue;
+      const { hour, minute } = parseHourMinute(item.time);
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: item.title,
+          body: item.body,
+          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
+          data: { kind: ROUTINE_KIND, routine: item.key },
+        },
+        trigger: { hour, minute, repeats: true } as any,
+      });
+      scheduled++;
+    }
+    for (const item of weekly) {
+      if (!item.enabled) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: item.title,
+          body: item.body,
+          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
+          data: { kind: ROUTINE_KIND, routine: item.key },
+        },
+        trigger: { weekday: 1, hour: 9, minute: item.minute, repeats: true } as any,
+      });
+      scheduled++;
+    }
+    if (stock) {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: stock.title || 'Estoque acabando',
+          body: stock.body || 'Confira seu estoque no Shotsy.',
+          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
+          data: { kind: ROUTINE_KIND, routine: 'stock' },
+        },
+        trigger: { date: stock.at } as any,
+      });
+      scheduled++;
+    }
+    return { scheduled, permissionDenied: false };
+  } catch (error) {
+    console.warn('[Shotsy] falha ao agendar lembretes do dia:', error);
+    return { scheduled: 0, permissionDenied: false };
+  }
+}
+
+export async function describeRoutineReminderState(): Promise<string> {
+  if (!notificationsSupported) return 'No navegador os lembretes do sistema não disparam';
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return 'Permissão de notificações não concedida';
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    const mine = all.filter((item) => isRoutineReminder(item));
+    return mine.length ? `${mine.length} lembrete(s) ativo(s) no celular` : 'Nenhum lembrete ativo';
   } catch {
     return 'Não foi possível verificar os lembretes';
   }

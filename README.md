@@ -26,10 +26,16 @@ usuário, não em um servidor.
   mg/dL ou mmol/L, histórico e última medida no Início. Permite cadastrar **remédios de uso
   diário** (pressão, glicemia ou outros) com um ou mais horários; no celular o app agenda
   **lembretes locais diários** (como o da injeção) e no Início destaca pressão/glicemia
-  acima da faixa pessoal configurada em Ajustes (sem diagnóstico).
+  acima da faixa pessoal configurada em Ajustes (sem diagnóstico). As faixas já vêm
+  ativadas com valores informativos do Ministério da Saúde (pressão até 140/90 mmHg;
+  glicemia 70–180 mg/dL; normal ≤120/80 e jejum <100 citados na própria tela) e podem
+  ser editadas; os alertas do Início podem ser dispensados e voltam com nova medição.
 - **Históricos profissionais**: listas longas (vitais, peso, medidas, composição, fotos,
   injeções, efeitos resolvidos e lotes arquivados) são agrupadas por mês, com filtros,
   contagem e paginação progressiva ("Mostrar mais"/"Recolher") em vez de uma lista infinita.
+- **Lembretes do dia (Ajustes)**: notificações locais opcionais para beber água, medir
+  pressão, medir glicemia, estoque acabando/validade e lembretes semanais de pesagem e
+  medidas (agendados no celular; no navegador não disparam).
 - **Insights**: correlações descritivas entre dose, efeitos, peso e diário, com a base de
   cálculo e sem linguagem de causa.
 - **Estoque e custo**: doses restantes, validade, preço, desconto automático na aplicação,

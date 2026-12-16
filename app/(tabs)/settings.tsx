@@ -4,9 +4,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
+import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, ToneIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, UserMedicationWithInfo } from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, useInventory, UserMedicationWithInfo } from '@/hooks';
+import { planStockReminder } from '@/utils/stockReminder';
 import { PHASE_DOSE_NOTICE, TREATMENT_PHASES, normalizePhase, phaseLabel, type TreatmentPhase } from '@/utils/treatmentPhase';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
@@ -20,6 +21,8 @@ import {
   describeReminderState,
   notificationsSupported,
   syncVitalMedicationReminders,
+  syncRoutineReminders,
+  describeRoutineReminderState,
 } from '@/services/notifications';
 import { themed, useTheme } from '@/theme';
 import { hashPin, isValidPin } from '@/utils/pin';
@@ -216,7 +219,9 @@ export default function SettingsScreen() {
 
   // ---- Lembretes do sistema ----
   const [reminderState, setReminderState] = useState('Verificando…');
+  const [routineReminderState, setRoutineReminderState] = useState('Verificando…');
   const primaryTreatment = activeTreatments[0];
+  const { data: inventory = [] } = useInventory(primaryTreatment?.id);
 
   // Próxima injeção pendente do tratamento principal: base do aviso único para
   // intervalos personalizados (5, 10, 15, 30 dias), que não são semanais.
@@ -297,6 +302,94 @@ export default function SettingsScreen() {
     nextPendingInjection?.id,
     nextPendingInjection?.scheduledAt,
   ]);
+  const stockReminderPlan = useMemo(
+    () =>
+      planStockReminder({
+        items: inventory,
+        reminderTime: String(settings?.stockReminderTime ?? '09:00'),
+        intervalDays: primaryTreatment?.intervalDays ?? null,
+        frequency: primaryTreatment?.frequency ?? null,
+        pendingTimes: allInjections
+          .filter((i) => i.status === 'pending' && i.userMedicationId === primaryTreatment?.id)
+          .map((i) => i.scheduledAt),
+        expiryDays: Number(settings?.expiryAlertDays) || 30,
+      }),
+    [
+      inventory,
+      primaryTreatment?.id,
+      primaryTreatment?.intervalDays,
+      primaryTreatment?.frequency,
+      allInjections,
+      settings?.stockReminderTime,
+      settings?.expiryAlertDays,
+    ]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const sync = async () => {
+      if (!notificationsSupported) {
+        if (!cancelled) setRoutineReminderState('No navegador os lembretes do sistema não disparam');
+        return;
+      }
+      try {
+        const result = await syncRoutineReminders({
+          water: {
+            enabled: !!settings?.waterReminderEnabled,
+            time: String(settings?.waterReminderTime ?? '10:00'),
+          },
+          pressure: {
+            enabled: !!settings?.pressureReminderEnabled,
+            time: String(settings?.pressureReminderTime ?? '08:00'),
+          },
+          glucose: {
+            enabled: !!settings?.glucoseReminderEnabled,
+            time: String(settings?.glucoseReminderTime ?? '08:00'),
+          },
+          stock:
+            settings?.stockReminderEnabled && stockReminderPlan
+              ? {
+                  enabled: true,
+                  at: new Date(stockReminderPlan.at),
+                  title: stockReminderPlan.title,
+                  body: stockReminderPlan.body,
+                }
+              : null,
+          weeklyWeight: { enabled: !!settings?.weeklyWeightReminderEnabled },
+          weeklyMeasures: { enabled: !!settings?.weeklyMeasuresReminderEnabled },
+        });
+        if (result.permissionDenied) {
+          if (!cancelled) setRoutineReminderState('Permissão de notificações não concedida');
+          return;
+        }
+        const described = await describeRoutineReminderState();
+        if (!cancelled) setRoutineReminderState(described);
+      } catch {
+        if (!cancelled) setRoutineReminderState('Não foi possível agendar os lembretes');
+      }
+    };
+    sync();
+    return () => {
+      cancelled = true;
+    };
+    // Dependências escalares de propósito (ver comentário do efeito de injeção).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    settings?.waterReminderEnabled,
+    settings?.waterReminderTime,
+    settings?.pressureReminderEnabled,
+    settings?.pressureReminderTime,
+    settings?.glucoseReminderEnabled,
+    settings?.glucoseReminderTime,
+    settings?.stockReminderEnabled,
+    settings?.stockReminderTime,
+    settings?.weeklyWeightReminderEnabled,
+    settings?.weeklyMeasuresReminderEnabled,
+    stockReminderPlan?.at,
+    stockReminderPlan?.title,
+    stockReminderPlan?.body,
+  ]);
+
   const customMeds = useMemo(() => allMeds.filter((m) => m.isCustom), [allMeds]);
 
   // Recolhido mostra só os personalizados (os que o usuário pode editar).
@@ -1069,6 +1162,7 @@ export default function SettingsScreen() {
     try {
       await resetApp.mutateAsync();
       await syncVitalMedicationReminders([]);
+      await syncRoutineReminders({});
       await cancelInjectionReminder();
       setResetVisible(false);
       AppAlert.alert('Concluído', 'Backup baixado e dados apagados.');
@@ -1458,7 +1552,7 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
               <Text style={styles.settingDesc}>
-                Opcional e desligado por padrão. Quando ativado, só colore os cards de pressão e glicemia com a sua faixa pessoal — não é diagnóstico.
+                Já vem ativado com valores informativos do Ministério da Saúde. Destaca pressão e glicemia acima ou abaixo da sua faixa no Início e nos registros. É editável e não é diagnóstico.
               </Text>
             </View>
             <Switch
@@ -1469,7 +1563,7 @@ export default function SettingsScreen() {
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Unidade preferida da glicemia</Text>
-              <Text style={styles.settingDesc}>Usada ao registrar e nos gráficos.</Text>
+              <Text style={styles.settingDesc}>Usada ao registrar e nos gráficos. A pressão é sempre em mmHg.</Text>
             </View>
             <View style={styles.themeOptions}>
               {(['mg/dL', 'mmol/L'] as const).map((unit) => {
@@ -1489,24 +1583,55 @@ export default function SettingsScreen() {
               })}
             </View>
           </View>
-          <View style={styles.rangesGrid}>
-            {([
-              ['pressureSystolicMin', 'Sistólica mín.'],
-              ['pressureSystolicMax', 'Sistólica máx.'],
-              ['pressureDiastolicMin', 'Diastólica mín.'],
-              ['pressureDiastolicMax', 'Diastólica máx.'],
-              ['glucoseMin', 'Glicemia mín. (mg/dL)'],
-              ['glucoseMax', 'Glicemia máx. (mg/dL)'],
-            ] as const).map(([key, label]) => (
-              <View key={key} style={styles.rangeField}>
-                <Text style={styles.rangeLabel}>{label}</Text>
-                <Input
-                  value={String(settings?.[key] ?? '')}
-                  onChangeText={(text) => saveNumberSetting(key, text)}
-                  keyboardType="decimal-pad"
-                />
-              </View>
-            ))}
+          <View style={styles.rangeGroup}>
+            <View style={styles.rangeGroupHeader}>
+              <ToneIcon name="pulse" tone="pressure" size={15} boxSize={28} />
+              <Text style={styles.rangeGroupTitle}>Pressão arterial (mmHg)</Text>
+            </View>
+            <View style={styles.rangeGroupGrid}>
+              {([
+                ['pressureSystolicMin', 'Sistólica mín.'],
+                ['pressureSystolicMax', 'Sistólica máx.'],
+                ['pressureDiastolicMin', 'Diastólica mín.'],
+                ['pressureDiastolicMax', 'Diastólica máx.'],
+              ] as const).map(([key, label]) => (
+                <View key={key} style={styles.rangeField}>
+                  <Text style={styles.rangeLabel}>{label}</Text>
+                  <Input
+                    value={String(settings?.[key] ?? '')}
+                    onChangeText={(text) => saveNumberSetting(key, text)}
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={styles.rangeReference}>
+              Referência Ministério da Saúde: normal até 120/80 mmHg; pré-hipertensão 121–139/81–89; hipertensão a partir de 140/90. O alerta de “acima da faixa” segue o limite máximo que você definir aqui.
+            </Text>
+          </View>
+          <View style={styles.rangeGroup}>
+            <View style={styles.rangeGroupHeader}>
+              <ToneIcon name="water" tone="glucose" size={15} boxSize={28} />
+              <Text style={styles.rangeGroupTitle}>Glicemia (mg/dL)</Text>
+            </View>
+            <View style={styles.rangeGroupGrid}>
+              {([
+                ['glucoseMin', 'Glicemia mínima'],
+                ['glucoseMax', 'Glicemia máxima'],
+              ] as const).map(([key, label]) => (
+                <View key={key} style={styles.rangeField}>
+                  <Text style={styles.rangeLabel}>{label}</Text>
+                  <Input
+                    value={String(settings?.[key] ?? '')}
+                    onChangeText={(text) => saveNumberSetting(key, text)}
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={styles.rangeReference}>
+              Referência Ministério da Saúde (PCDT Diabete Melito Tipo 2): hipoglicemia abaixo de 70 mg/dL; jejum normal abaixo de 100 mg/dL; alvo pós-prandial/aleatória abaixo de 180 mg/dL. Ajuste a faixa conforme sua orientação profissional.
+            </Text>
           </View>
         </Card>
       </View>
@@ -1546,29 +1671,163 @@ export default function SettingsScreen() {
             />
           </View>
           <Text style={styles.reminderNote}>
-            O app envia apenas o lembrete de injeção. “Mudança de dose” e “reabastecimento”
-            dependem de dados que ele ainda não acompanha, por isso não aparecem mais aqui.
+            Lembretes agendados localmente no aparelho. No navegador os alertas do sistema não disparam.
+            “Mudança de dose” e “reabastecimento” automáticos dependem de dados que o app não acompanha.
           </Text>
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Lembrete semanal de pesagem</Text>
-              <Text style={styles.settingDesc}>Preferência local (no app Android). Não substitui orientação profissional.</Text>
+              <Text style={styles.settingDesc}>Todo domingo às 09:00 no app Android. Não substitui orientação profissional.</Text>
             </View>
             <Switch
-              value={!!settings?.weeklyWeightReminderEnabled}
-              onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
+              value={notificationsSupported && !!settings?.weeklyWeightReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('weeklyWeightReminderEnabled', v);
+              }}
             />
           </View>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Lembrete semanal de medidas</Text>
-              <Text style={styles.settingDesc}>Preferência local (no app Android).</Text>
+              <Text style={styles.settingDesc}>Todo domingo às 09:10 no app Android.</Text>
             </View>
             <Switch
-              value={!!settings?.weeklyMeasuresReminderEnabled}
-              onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
+              value={notificationsSupported && !!settings?.weeklyMeasuresReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('weeklyMeasuresReminderEnabled', v);
+              }}
             />
           </View>
+        </Card>
+
+        <Card style={styles.settingsCard} tone="goal">
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Hora de tomar água</Text>
+              <Text style={styles.settingDesc}>Um lembrete diário para se hidratar no horário escolhido.</Text>
+            </View>
+            <Switch
+              value={notificationsSupported && !!settings?.waterReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('waterReminderEnabled', v);
+              }}
+            />
+          </View>
+          {notificationsSupported && settings?.waterReminderEnabled && (
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Horário da água</Text>
+              </View>
+              <TimeField
+                value={String(settings?.waterReminderTime ?? '10:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
+                step={30}
+                style={{ width: 130 }}
+              />
+            </View>
+          )}
+
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Hora de medir a pressão</Text>
+              <Text style={styles.settingDesc}>Aviso diário para registrar sua pressão, se quiser acompanhar.</Text>
+            </View>
+            <Switch
+              value={notificationsSupported && !!settings?.pressureReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('pressureReminderEnabled', v);
+              }}
+            />
+          </View>
+          {notificationsSupported && settings?.pressureReminderEnabled && (
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Horário da pressão</Text>
+              </View>
+              <TimeField
+                value={String(settings?.pressureReminderTime ?? '08:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
+                step={30}
+                style={{ width: 130 }}
+              />
+            </View>
+          )}
+
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Hora de medir a glicemia</Text>
+              <Text style={styles.settingDesc}>Aviso diário para registrar sua glicemia, se quiser acompanhar.</Text>
+            </View>
+            <Switch
+              value={notificationsSupported && !!settings?.glucoseReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('glucoseReminderEnabled', v);
+              }}
+            />
+          </View>
+          {notificationsSupported && settings?.glucoseReminderEnabled && (
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Horário da glicemia</Text>
+              </View>
+              <TimeField
+                value={String(settings?.glucoseReminderTime ?? '08:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
+                step={30}
+                style={{ width: 130 }}
+              />
+            </View>
+          )}
+
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Estoque acabando</Text>
+              <Text style={styles.settingDesc}>
+                Avisa quando o estoque estimado chega a 2 doses ou um lote se aproxima da validade.
+              </Text>
+            </View>
+            <Switch
+              value={notificationsSupported && !!settings?.stockReminderEnabled}
+              disabled={!notificationsSupported}
+              onValueChange={(v) => {
+                if (!notificationsSupported) return;
+                toggleSetting('stockReminderEnabled', v);
+              }}
+            />
+          </View>
+          {notificationsSupported && settings?.stockReminderEnabled && (
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingLabel}>Horário do aviso de estoque</Text>
+                <Text style={styles.settingDesc}>
+                  {stockReminderPlan
+                    ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Adicione itens no Estoque para calcular o aviso.'}
+                </Text>
+              </View>
+              <TimeField
+                value={String(settings?.stockReminderTime ?? '09:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
+                step={30}
+                style={{ width: 130 }}
+              />
+            </View>
+          )}
+          <Text style={styles.reminderNote}>
+            {notificationsSupported
+              ? routineReminderState
+              : 'No navegador os lembretes do sistema não disparam; use o app instalado no celular.'}
+          </Text>
         </Card>
       </View>
 
@@ -2623,6 +2882,11 @@ const styles = themed({
   settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
   settingDesc: { fontSize: 12, color: '#525252', marginTop: 2, lineHeight: 17 },
   rangesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  rangeGroup: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
+  rangeGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  rangeGroupTitle: { fontSize: 13.5, fontWeight: '700', color: '#18181b' },
+  rangeGroupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
+  rangeReference: { fontSize: 11.5, lineHeight: 16, color: '#525252', paddingHorizontal: 16, paddingBottom: 14 },
   rangeField: { flexBasis: '46%', flexGrow: 1, minWidth: 130, gap: 4 },
   rangeLabel: { fontSize: 12, fontWeight: '600', color: '#525252' },
 
