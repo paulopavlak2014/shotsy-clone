@@ -1,0 +1,32 @@
+# Configuração opcional do Caddy (HTTPS + autenticação básica).
+#
+# Ainda NÃO é aplicada automaticamente pelo docker-compose. Para usar:
+#   1. aponte o DNS do domínio para o IP do servidor;
+#   2. gere o hash da senha:  caddy hash-password --plaintext 'sua-senha'
+#   3. crie um .env FORA do git (ou exporte no shell) com:
+#        SHOTSY_DOMAIN=shotsy.seudominio.com
+#        SHOTSY_BASIC_AUTH_USER=admin
+#        SHOTSY_BASIC_AUTH_HASH=$2a$14$...   (hash gerado no passo 2)
+#        SHOTSY_UPSTREAM=127.0.0.1:8081      (onde o nginx do Shotsy escuta)
+#   4. rode:  caddy run --config Caddyfile --envfile /caminho/para/.env
+# O Caddy cuida do certificado (Let's Encrypt) e renova sozinho.
+# Os dados de saúde continuam apenas no dispositivo: o proxy só protege o app.
+
+{$SHOTSY_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Autenticação básica no proxy (usuário + hash bcrypt do Caddy).
+	basic_auth {
+		{$SHOTSY_BASIC_AUTH_USER:admin} {$SHOTSY_BASIC_AUTH_HASH}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy {$SHOTSY_UPSTREAM:127.0.0.1:8081}
+}
