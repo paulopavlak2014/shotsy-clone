@@ -1696,102 +1696,84 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={styles.settingsCard} tone="goal">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Hora de tomar água</Text>
-              <Text style={styles.settingDesc}>Um lembrete diário para se hidratar no horário escolhido.</Text>
+          <View style={styles.reminderInlineRow}>
+            <View style={styles.reminderInlineInfo}>
+              <Text style={styles.settingLabel}>Tomar água</Text>
+              <Text style={styles.settingDesc}>Um horário por dia para se hidratar.</Text>
             </View>
-            <Switch
-              value={!!settings?.waterReminderEnabled}
-              onValueChange={(v) => toggleSetting('waterReminderEnabled', v)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Horário da água</Text>
-              <Text style={styles.settingDesc}>Horário do lembrete diário de água.</Text>
+            <View style={styles.reminderInlineControls}>
+              <TimeField
+                value={String(settings?.waterReminderTime ?? '10:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
+                step={30}
+                style={{ width: 108 }}
+              />
+              <Switch
+                value={!!settings?.waterReminderEnabled}
+                onValueChange={(v) => toggleSetting('waterReminderEnabled', v)}
+              />
             </View>
-            <TimeField
-              value={String(settings?.waterReminderTime ?? '10:00')}
-              onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
-              step={30}
-              style={{ width: 130 }}
-            />
           </View>
 
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Hora de medir a pressão</Text>
-              <Text style={styles.settingDesc}>Aviso diário para registrar sua pressão, se quiser acompanhar.</Text>
+          <View style={styles.reminderInlineRow}>
+            <View style={styles.reminderInlineInfo}>
+              <Text style={styles.settingLabel}>Medir a pressão</Text>
+              <Text style={styles.settingDesc}>Um horário por dia para lembrar de medir.</Text>
             </View>
-            <Switch
-              value={!!settings?.pressureReminderEnabled}
-              onValueChange={(v) => toggleSetting('pressureReminderEnabled', v)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Horário da pressão</Text>
-              <Text style={styles.settingDesc}>Horário do lembrete diário de pressão.</Text>
+            <View style={styles.reminderInlineControls}>
+              <TimeField
+                value={String(settings?.pressureReminderTime ?? '08:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
+                step={30}
+                style={{ width: 108 }}
+              />
+              <Switch
+                value={!!settings?.pressureReminderEnabled}
+                onValueChange={(v) => toggleSetting('pressureReminderEnabled', v)}
+              />
             </View>
-            <TimeField
-              value={String(settings?.pressureReminderTime ?? '08:00')}
-              onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
-              step={30}
-              style={{ width: 130 }}
-            />
           </View>
 
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Hora de medir a glicemia</Text>
-              <Text style={styles.settingDesc}>Aviso diário para registrar sua glicemia, se quiser acompanhar.</Text>
+          <View style={styles.reminderInlineRow}>
+            <View style={styles.reminderInlineInfo}>
+              <Text style={styles.settingLabel}>Medir a glicemia</Text>
+              <Text style={styles.settingDesc}>Um horário por dia para lembrar de medir.</Text>
             </View>
-            <Switch
-              value={!!settings?.glucoseReminderEnabled}
-              onValueChange={(v) => toggleSetting('glucoseReminderEnabled', v)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Horário da glicemia</Text>
-              <Text style={styles.settingDesc}>Horário do lembrete diário de glicemia.</Text>
+            <View style={styles.reminderInlineControls}>
+              <TimeField
+                value={String(settings?.glucoseReminderTime ?? '08:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
+                step={30}
+                style={{ width: 108 }}
+              />
+              <Switch
+                value={!!settings?.glucoseReminderEnabled}
+                onValueChange={(v) => toggleSetting('glucoseReminderEnabled', v)}
+              />
             </View>
-            <TimeField
-              value={String(settings?.glucoseReminderTime ?? '08:00')}
-              onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
-              step={30}
-              style={{ width: 130 }}
-            />
           </View>
 
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
+          <View style={styles.reminderInlineRow}>
+            <View style={styles.reminderInlineInfo}>
               <Text style={styles.settingLabel}>Estoque acabando</Text>
-              <Text style={styles.settingDesc}>
-                Avisa quando o estoque estimado chega a 2 doses ou um lote se aproxima da validade.
-              </Text>
-            </View>
-            <Switch
-              value={!!settings?.stockReminderEnabled}
-              onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Horário do aviso de estoque</Text>
               <Text style={styles.settingDesc}>
                 {stockReminderPlan
                   ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Adicione itens no Estoque para calcular o aviso.'}
+                  : 'Avisa quando o estoque chega a 2 doses ou perto da validade.'}
               </Text>
             </View>
-            <TimeField
-              value={String(settings?.stockReminderTime ?? '09:00')}
-              onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
-              step={30}
-              style={{ width: 130 }}
-            />
+            <View style={styles.reminderInlineControls}>
+              <TimeField
+                value={String(settings?.stockReminderTime ?? '09:00')}
+                onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
+                step={30}
+                style={{ width: 108 }}
+              />
+              <Switch
+                value={!!settings?.stockReminderEnabled}
+                onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
+              />
+            </View>
           </View>
           <Text style={styles.reminderNote}>
             {notificationsSupported
@@ -2837,6 +2819,19 @@ const styles = themed({
   // Configurações genéricas
   settingsCard: { padding: 0 },
   cardFieldPadded: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  reminderInlineRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e4e9f0',
+  },
+  reminderInlineInfo: { flex: 1, minWidth: 150 },
+  reminderInlineControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
   pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {
