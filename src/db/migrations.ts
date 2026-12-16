@@ -205,4 +205,8 @@ export const migrations: string[] = [
   // Migration 006: dosagem por lote de estoque.
   `ALTER TABLE inventory_items ADD COLUMN dose_amount REAL;`,
   `ALTER TABLE inventory_items ADD COLUMN dose_unit TEXT;`,
+  // Migration 007: contexto opcional dos sinais vitais (glicemia, pulso, braco).
+  `ALTER TABLE vital_signs ADD COLUMN context TEXT;`,
+  `ALTER TABLE vital_signs ADD COLUMN pulse INTEGER;`,
+  `ALTER TABLE vital_signs ADD COLUMN arm TEXT;`,
 ];

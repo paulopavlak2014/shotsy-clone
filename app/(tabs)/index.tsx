@@ -376,8 +376,11 @@ export default function Dashboard() {
     glucoseMin: Number(settings?.glucoseMin) || undefined,
     glucoseMax: Number(settings?.glucoseMax) || undefined,
   });
-  const pStatus = pressureStatus(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic, vitalRanges);
-  const gStatus = latestVitals?.glucose
+  const rangesActive = settings?.vitalRangesEnabled === true;
+  const pStatus = rangesActive
+    ? pressureStatus(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic, vitalRanges)
+    : null;
+  const gStatus = rangesActive && latestVitals?.glucose
     ? glucoseStatus(
         latestVitals.glucose.glucose,
         (latestVitals.glucose.unit as 'mg/dL' | 'mmol/L') ?? 'mg/dL',

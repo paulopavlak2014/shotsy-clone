@@ -1136,12 +1136,39 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={styles.settingsCard}>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
+          <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
               <Text style={styles.settingDesc}>
-                Usadas apenas para colorir os cards de pressão e glicemia. Valores pessoais, não são diagnóstico.
+                Opcional e desligado por padrão. Quando ativado, só colore os cards de pressão e glicemia com a sua faixa pessoal — não é diagnóstico.
               </Text>
+            </View>
+            <Switch
+              value={settings?.vitalRangesEnabled === true}
+              onValueChange={(value) => toggleSetting('vitalRangesEnabled', value)}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Unidade preferida da glicemia</Text>
+              <Text style={styles.settingDesc}>Usada ao registrar e nos gráficos.</Text>
+            </View>
+            <View style={styles.themeOptions}>
+              {(['mg/dL', 'mmol/L'] as const).map((unit) => {
+                const active = ((settings?.glucosePreferredUnit as string) ?? 'mg/dL') === unit;
+                return (
+                  <TouchableOpacity
+                    key={unit}
+                    style={[styles.themeOption, active && styles.themeOptionSelected]}
+                    onPress={() => updateSetting.mutate({ key: 'glucosePreferredUnit', value: unit })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Usar ${unit}`}
+                  >
+                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{unit}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
           <View style={styles.rangesGrid}>

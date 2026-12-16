@@ -1,5 +1,6 @@
 import type { ReportData } from './export';
 import { formatDateOnly } from './format';
+import { formatGlucose, formatPressure, type GlucoseUnit } from './vitals';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -31,6 +32,15 @@ export interface ConsultationBodyMeasurement {
   thigh?: number | null;
 }
 
+export interface ConsultationVital {
+  measuredAt: number;
+  kind: 'pressure' | 'glucose';
+  systolic?: number | null;
+  diastolic?: number | null;
+  glucose?: number | null;
+  unit?: string | null;
+}
+
 export interface ConsultationNote {
   logDate: string;
   notes?: string | null;
@@ -45,6 +55,7 @@ export interface ConsultationInput {
   sideEffects: ConsultationEffect[];
   notes?: ConsultationNote[];
   bodyMeasurements?: ConsultationBodyMeasurement[];
+  vitals?: ConsultationVital[];
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -151,6 +162,20 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
             m.chest ?? '—',
             m.arm ?? '—',
             m.thigh ?? '—',
+          ]),
+      },
+      {
+        title: 'Press\u00e3o e glicemia',
+        columns: ['Data', 'Tipo', 'Valor'],
+        rows: (input.vitals ?? [])
+          .filter((v) => v.measuredAt >= cutoff)
+          .sort((a, b) => a.measuredAt - b.measuredAt)
+          .map((v) => [
+            formatDateOnly(v.measuredAt),
+            v.kind === 'pressure' ? 'Press\u00e3o' : 'Glicemia',
+            v.kind === 'pressure'
+              ? formatPressure(v.systolic, v.diastolic) ?? '\u2014'
+              : formatGlucose(v.glucose, (v.unit as GlucoseUnit) ?? 'mg/dL') ?? '\u2014',
           ]),
       },
       {

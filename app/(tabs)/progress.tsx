@@ -5,7 +5,8 @@ import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity 
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
 import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements } from '@/hooks';
+import { formatGlucose, formatPressure, type GlucoseUnit } from '@/utils/vitals';
+import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements, useVitalSigns } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { buildConsultationReport } from '@/utils/consultationReport';
 import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, resolveHalfLifeHours, type DoseEvent } from '@/utils/medicationLevel';
@@ -27,6 +28,7 @@ export default function ProgressScreen() {
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
   const { data: dailyLogs = [] } = useDailyLogs(180);
   const { data: bodyMeasurements = [] } = useBodyMeasurements();
+  const { data: vitalSigns = [] } = useVitalSigns();
   const createEntry = useCreateWeightEntry();
   const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
@@ -199,6 +201,20 @@ export default function ProgressScreen() {
           ]),
       },
       {
+        title: 'Press\u00e3o e glicemia',
+        columns: ['Data', 'Tipo', 'Valor', 'Observa\u00e7\u00f5es'],
+        rows: [...vitalSigns]
+          .sort((a, b) => a.measuredAt - b.measuredAt)
+          .map((v) => [
+            dateOnly(v.measuredAt),
+            v.kind === 'pressure' ? 'Press\u00e3o' : 'Glicemia',
+            v.kind === 'pressure'
+              ? formatPressure(v.systolic, v.diastolic) ?? '\u2014'
+              : formatGlucose(v.glucose, (v.unit as GlucoseUnit) ?? 'mg/dL') ?? '\u2014',
+            v.notes ?? '',
+          ]),
+      },
+      {
         title: 'Doses aplicadas',
         columns: ['Data', 'Dose', 'Local', 'Status', 'Observações'],
         rows: injections
@@ -231,6 +247,14 @@ export default function ProgressScreen() {
         })),
         sideEffects,
         notes: dailyLogs,
+        vitals: vitalSigns.map((v) => ({
+          measuredAt: v.measuredAt,
+          kind: v.kind as 'pressure' | 'glucose',
+          systolic: v.systolic,
+          diastolic: v.diastolic,
+          glucose: v.glucose,
+          unit: v.unit,
+        })),
         bodyMeasurements: bodyMeasurements.map((m) => ({
           measuredAt: m.measuredAt,
           waist: m.waist,

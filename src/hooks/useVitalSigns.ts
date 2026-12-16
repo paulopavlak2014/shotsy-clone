@@ -57,3 +57,14 @@ export function useDeleteVitalSign() {
     },
   });
 }
+
+export function useUpdateVitalSign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<typeof vitalSigns.$inferInsert> }) =>
+      db.update(vitalSigns).set(data).where(eq(vitalSigns.id, id)).run(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vitalSigns'] });
+    },
+  });
+}

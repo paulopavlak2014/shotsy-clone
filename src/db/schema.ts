@@ -176,6 +176,10 @@ export const vitalSigns = sqliteTable('vital_signs', {
   /** Glicemia no valor informado, na unidade escolhida (padrão mg/dL). */
   glucose: real('glucose'),
   unit: text('unit').notNull(), // 'mmHg' | 'mg/dL'
+  /** Contexto opcional: glicemia (jejum, pos-refeicao, aleatoria, deitar) ou braco da pressao (left/right). */
+  context: text('context'),
+  pulse: integer('pulse'),
+  arm: text('arm'),
   measuredAt: integer('measured_at').notNull(),
   notes: text('notes'),
   createdAt: integer('created_at').default(nowExpr),
