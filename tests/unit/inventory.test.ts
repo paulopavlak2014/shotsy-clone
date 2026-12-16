@@ -6,6 +6,7 @@ import {
   LOW_STOCK_THRESHOLD,
   pickItemToDecrement,
   pickItemToRestore,
+  restockAlerts,
   totalDoses,
   totalSpent,
   type InventoryItemLike,
@@ -88,4 +89,13 @@ test('devolve a dose ao item mais recente com espaco', () => {
   assert.equal(pickItemToRestore([full, withRoom])?.id, 'room');
   assert.equal(pickItemToRestore([full])?.id, 'full');
   assert.equal(pickItemToRestore([]), null);
+});
+
+test('alertas de reposicao consideram cobertura por intervalo', () => {
+  const items = [item({ id: 'a', dosesRemaining: 1, dosesTotal: 4, expiryDate: null })];
+  const alerts = restockAlerts(items, 7, NOW);
+  assert.ok(alerts.some((a) => a.kind === 'refill-soon'));
+  assert.ok(alerts.some((a) => a.kind === 'low-stock'));
+  const comfortable = [item({ id: 'b', dosesRemaining: 8, dosesTotal: 12, expiryDate: null })];
+  assert.equal(restockAlerts(comfortable, 7, NOW).filter((a) => a.kind === 'refill-soon').length, 0);
 });

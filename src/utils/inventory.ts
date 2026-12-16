@@ -124,3 +124,47 @@ export function pickItemToRestore(items: InventoryItemLike[]): InventoryItemLike
   if (withRoom[0]) return withRoom[0];
   return valid.sort((a, b) => b.purchaseDate - a.purchaseDate)[0] ?? null;
 }
+
+export const STOCK_COVERAGE_WARNING_DAYS = 7;
+
+export interface RestockAlert {
+  kind: 'low-stock' | 'expiring' | 'expired' | 'refill-soon';
+  message: string;
+  itemId?: string;
+}
+
+/**
+ * Alertas de reabastecimento e validade ligados ao consumo:
+ * - estoque zerado/baixo (<= 2 doses);
+ * - validade vencida ou em ate 30 dias;
+ * - cobertura curta: doses restantes x intervalo entre aplicacoes <= 7 dias
+ *   (usando o intervalo do tratamento ativo).
+ */
+export function restockAlerts(
+  items: InventoryItemLike[],
+  intervalDays?: number | null,
+  now = Date.now()
+): RestockAlert[] {
+  const alerts: RestockAlert[] = [];
+  const seen = new Set<string>();
+  for (const warning of inventoryWarnings(items, now)) {
+    const key = `${warning.itemId}-${warning.kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    alerts.push({ kind: warning.kind, message: warning.message, itemId: warning.itemId });
+  }
+  const interval = Number(intervalDays);
+  const total = totalDoses(items);
+  if (items.length > 0 && Number.isFinite(interval) && interval > 0 && total > 0) {
+    const coverageDays = total * interval;
+    if (coverageDays <= STOCK_COVERAGE_WARNING_DAYS) {
+      alerts.push({
+        kind: 'refill-soon',
+        message: `O estoque cobre cerca de ${coverageDays} dia(s) (${total} dose(s) a cada ${interval} dias). Considere repor.`,
+      });
+    }
+  } else if (items.length > 0 && total === 0) {
+    alerts.push({ kind: 'low-stock', message: 'Estoque zerado para este tratamento.' });
+  }
+  return alerts;
+}

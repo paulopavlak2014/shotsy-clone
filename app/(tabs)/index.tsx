@@ -31,7 +31,7 @@ import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, 
 import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
 import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
 import { normalizeToleranceDays, summarizeAdherence } from '@/utils/adherence';
-import { totalSpent } from '@/utils/inventory';
+import { restockAlerts, totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { dateKey } from '@/utils/dailyLog';
 import { themed, useTheme } from '@/theme';
@@ -272,6 +272,10 @@ export default function Dashboard() {
     ? 'Amanhã'
     : `em ${daysUntil} dias`;
   const spent = totalSpent(inventory);
+  const treatmentIntervalDays = activeMed
+    ? activeMed.intervalDays ?? (activeMed.frequency === 'weekly' ? 7 : activeMed.frequency === 'daily' ? 1 : null)
+    : null;
+  const stockAlerts = restockAlerts(inventory, treatmentIntervalDays);
   const dosesApplied = injections.filter((injection) => injection.status === 'administered').length;
   const moodPoints = [...dailyLogs]
     .filter((entry) => entry.mood != null)
@@ -585,6 +589,22 @@ export default function Dashboard() {
                 </Button>
               </View>
             )}
+          </Card>
+        )}
+
+        {stockAlerts.length > 0 && (
+          <Card padding={14} onPress={() => router.push('/inventory')} accessibilityLabel="Ver avisos de estoque">
+            <View style={styles.cardTitleRow}>
+              <View style={[styles.iconBox, { backgroundColor: `${category.effect}1f` }]}>
+                <Ionicons name="alert-circle" size={16} color={category.effect} />
+              </View>
+              <Text style={styles.cardTitle}>Estoque</Text>
+              <Badge variant="warning" size="small">{stockAlerts.length} aviso(s)</Badge>
+            </View>
+            {stockAlerts.slice(0, 2).map((alert, index) => (
+              <Text key={`${alert.kind}-${index}`} style={styles.alertText}>• {alert.message}</Text>
+            ))}
+            <Text style={styles.alertLink}>Ver estoque</Text>
           </Card>
         )}
 
@@ -1073,6 +1093,8 @@ const styles = themed({
   ringCard: { gap: 8 },
   ringWrap: { alignItems: 'center', paddingVertical: 4 },
   ringSubtitle: { fontSize: 12, color: '#737373', textAlign: 'center' },
+  alertText: { fontSize: 12.5, lineHeight: 18, color: '#525252', marginTop: 6 },
+  alertLink: { fontSize: 12.5, fontWeight: '700', color: '#0369a1', marginTop: 8 },
   waterCard: { gap: 10 },
   waterGoal: { fontSize: 11.5, fontWeight: '600', color: '#737373' },
   macroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

@@ -5,7 +5,8 @@ import { AppAlert, Badge, Button, Card, DateField, Input, ScreenHeader, AppIcon 
 import { formatCurrency, formatDateOnly } from '@/utils/format';
 import {
   costPerDose,
-  inventoryWarnings,
+  restockAlerts,
+  type RestockAlert,
   totalDoses,
   totalSpent,
   type InventoryWarning,
@@ -33,7 +34,10 @@ export default function InventoryScreen() {
   const [visible, setVisible] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
-  const warnings = useMemo(() => inventoryWarnings(items), [items]);
+  const intervalDays = activeMed
+    ? activeMed.intervalDays ?? (activeMed.frequency === 'weekly' ? 7 : activeMed.frequency === 'daily' ? 1 : null)
+    : null;
+  const warnings = useMemo(() => restockAlerts(items, intervalDays), [items, intervalDays]);
   const spent = totalSpent(items);
   const doses = totalDoses(items);
   const averageCost = doses > 0 && spent > 0 ? spent / doses : null;
@@ -113,8 +117,8 @@ export default function InventoryScreen() {
     ]);
   };
 
-  const warningLabel = (warning: InventoryWarning) =>
-    warning.kind === 'expired' ? 'Vencido' : warning.kind === 'expiring' ? 'Validade' : 'Estoque';
+  const warningLabel = (warning: RestockAlert) =>
+    warning.kind === 'expired' ? 'Vencido' : warning.kind === 'expiring' ? 'Validade' : warning.kind === 'refill-soon' ? 'Repor' : 'Estoque';
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
