@@ -5,7 +5,7 @@ import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity 
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
 import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
+import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs, useBodyMeasurements } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { buildConsultationReport } from '@/utils/consultationReport';
 import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, resolveHalfLifeHours, type DoseEvent } from '@/utils/medicationLevel';
@@ -26,6 +26,7 @@ export default function ProgressScreen() {
   const updateSetting = useUpdateSetting();
   const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
   const { data: dailyLogs = [] } = useDailyLogs(180);
+  const { data: bodyMeasurements = [] } = useBodyMeasurements();
   const createEntry = useCreateWeightEntry();
   const updateEntry = useUpdateWeightEntry();
   const deleteEntry = useDeleteWeightEntry();
@@ -183,6 +184,21 @@ export default function ProgressScreen() {
           ]),
       },
       {
+        title: 'Medidas corporais (cm)',
+        columns: ['Data', 'Cintura', 'Quadril', 'Toráx', 'Braço', 'Coxa', 'Observações'],
+        rows: [...bodyMeasurements]
+          .sort((a, b) => a.measuredAt - b.measuredAt)
+          .map((m) => [
+            dateOnly(m.measuredAt),
+            m.waist ?? '—',
+            m.hip ?? '—',
+            m.chest ?? '—',
+            m.arm ?? '—',
+            m.thigh ?? '—',
+            m.notes ?? '',
+          ]),
+      },
+      {
         title: 'Doses aplicadas',
         columns: ['Data', 'Dose', 'Local', 'Status', 'Observações'],
         rows: injections
@@ -215,6 +231,14 @@ export default function ProgressScreen() {
         })),
         sideEffects,
         notes: dailyLogs,
+        bodyMeasurements: bodyMeasurements.map((m) => ({
+          measuredAt: m.measuredAt,
+          waist: m.waist,
+          hip: m.hip,
+          chest: m.chest,
+          arm: m.arm,
+          thigh: m.thigh,
+        })),
       });
       await exportReportPdf(report);
     } catch (error) {

@@ -22,6 +22,15 @@ export interface ConsultationEffect {
   severity: 'mild' | 'moderate' | 'severe';
 }
 
+export interface ConsultationBodyMeasurement {
+  measuredAt: number;
+  waist?: number | null;
+  hip?: number | null;
+  chest?: number | null;
+  arm?: number | null;
+  thigh?: number | null;
+}
+
 export interface ConsultationNote {
   logDate: string;
   notes?: string | null;
@@ -35,6 +44,7 @@ export interface ConsultationInput {
   injections: ConsultationInjection[];
   sideEffects: ConsultationEffect[];
   notes?: ConsultationNote[];
+  bodyMeasurements?: ConsultationBodyMeasurement[];
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -127,6 +137,21 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
         title: 'Peso',
         columns: ['Data', 'Peso (kg)'],
         rows: weights.map((point) => [formatDateOnly(point.measuredAt), point.weight]),
+      },
+      {
+        title: 'Medidas corporais (cm)',
+        columns: ['Data', 'Cintura', 'Quadril', 'Toráx', 'Braço', 'Coxa'],
+        rows: (input.bodyMeasurements ?? [])
+          .filter((m) => m.measuredAt >= cutoff)
+          .sort((a, b) => a.measuredAt - b.measuredAt)
+          .map((m) => [
+            formatDateOnly(m.measuredAt),
+            m.waist ?? '—',
+            m.hip ?? '—',
+            m.chest ?? '—',
+            m.arm ?? '—',
+            m.thigh ?? '—',
+          ]),
       },
       {
         title: 'Aplicações',

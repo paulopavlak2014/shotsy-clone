@@ -379,6 +379,7 @@ export default function Dashboard() {
     { icon: 'book', title: 'Diário', to: '/daily-log', color: category.diary },
     { icon: 'cube', title: 'Estoque', to: '/inventory', color: category.stock },
     { icon: 'sync', title: 'Rotação', to: '/injection-sites', color: category.calendar },
+    { icon: 'body', title: 'Medidas', to: '/body-measurements', color: category.weight },
   ];
 
   const rawDateLabel = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });

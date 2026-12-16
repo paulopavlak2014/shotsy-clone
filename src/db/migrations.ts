@@ -187,4 +187,17 @@ export const migrations: string[] = [
     created_at INTEGER ${NOW_DEFAULT}
   );`,
   `CREATE INDEX IF NOT EXISTS idx_vital_signs_measured ON vital_signs(measured_at);`,
+  // Migration 004: medidas corporais (cintura, quadril, torax, braco, coxa).
+  `CREATE TABLE IF NOT EXISTS body_measurements (
+    id TEXT PRIMARY KEY,
+    measured_at INTEGER NOT NULL,
+    waist REAL,
+    hip REAL,
+    chest REAL,
+    arm REAL,
+    thigh REAL,
+    notes TEXT,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_body_measurements_measured ON body_measurements(measured_at);`,
 ];

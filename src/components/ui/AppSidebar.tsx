@@ -13,6 +13,7 @@ const MAIN = [
 ] as const;
 
 const TOOLS = [
+  { href: '/body-measurements', label: 'Medidas', icon: 'body-outline' },
   { href: '/inventory', label: 'Estoque', icon: 'cube-outline' },
   { href: '/daily-log', label: 'Diário', icon: 'book-outline' },
   { href: '/vitals', label: 'Pressão e glicemia', icon: 'pulse-outline' },

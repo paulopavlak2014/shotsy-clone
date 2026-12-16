@@ -178,6 +178,19 @@ export const vitalSigns = sqliteTable('vital_signs', {
   createdAt: integer('created_at').default(nowExpr),
 });
 
+/** Medidas corporais opcionais (cm), independentes do peso. */
+export const bodyMeasurements = sqliteTable('body_measurements', {
+  id: text('id').primaryKey(),
+  measuredAt: integer('measured_at').notNull(),
+  waist: real('waist'),
+  hip: real('hip'),
+  chest: real('chest'),
+  arm: real('arm'),
+  thigh: real('thigh'),
+  notes: text('notes'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
 export const reminders = sqliteTable('reminders', {  id: text('id').primaryKey(),
   userMedicationId: text('user_medication_id').notNull().references(() => userMedications.id),
   type: text('type', { enum: ['injection', 'dose_change', 'refill', 'appointment'] }).notNull(),
@@ -217,6 +230,8 @@ export type SideEffect = typeof sideEffects.$inferSelect;
 export type NewSideEffect = typeof sideEffects.$inferInsert;
 export type WeightEntry = typeof weightEntries.$inferSelect;
 export type NewWeightEntry = typeof weightEntries.$inferInsert;
+export type BodyMeasurement = typeof bodyMeasurements.$inferSelect;
+export type NewBodyMeasurement = typeof bodyMeasurements.$inferInsert;
 export type VitalSign = typeof vitalSigns.$inferSelect;
 export type NewVitalSign = typeof vitalSigns.$inferInsert;
 export type Setting = typeof settings.$inferSelect;
