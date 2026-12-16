@@ -159,6 +159,8 @@ export default function SettingsScreen() {
   const [importText, setImportText] = useState('');
   // Segurança / backup criptografado
   const [pinVisible, setPinVisible] = useState(false);
+  const [resetVisible, setResetVisible] = useState(false);
+  const [resetText, setResetText] = useState('');
   const [pinValue, setPinValue] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinError, setPinError] = useState('');
@@ -766,22 +768,52 @@ export default function SettingsScreen() {
     }
   };
 
+  const saveNumberSetting = (key: string, text: string, options: { allowZero?: boolean; max?: number } = {}) => {
+    const parsed = parseFloat(text.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed < 0 || (!options.allowZero && parsed === 0)) return;
+    const value = options.max != null ? Math.min(options.max, parsed) : parsed;
+    updateSetting.mutate({ key, value });
+  };
+
   const handleReset = () => {
-    AppAlert.alert('Resetar app', 'Isso apagará TODOS os dados (medicamentos, injeções, efeitos e pesos). Confirmar?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar tudo',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await resetApp.mutateAsync();
-            AppAlert.alert('Concluído', 'Todos os dados foram apagados.');
-          } catch {
-            AppAlert.alert('Erro', 'Não foi possível resetar o app.');
-          }
+    setResetText('');
+    setResetVisible(true);
+  };
+
+  const confirmReset = async () => {
+    if (resetText.trim().toUpperCase() !== 'RESETAR') return;
+    try {
+      // Backup automático antes de apagar (download na web / compartilhar no Android).
+      const backup = JSON.stringify(
+        {
+          exportedAt: new Date().toISOString(),
+          version: '1.1',
+          app: 'Shotsy',
+          medications: allMeds,
+          treatments: userMeds,
+          weights: weightEntries,
+          injections: allInjections,
+          sideEffects: allSideEffects,
         },
-      },
-    ]);
+        null,
+        2
+      );
+      await saveBackupFile(backup, `shotsy-backup-antes-do-reset-${Date.now()}.json`, 'application/json');
+    } catch (error) {
+      AppAlert.alert(
+        'Backup não foi salvo',
+        'Não foi possível baixar o backup automático; os dados não foram apagados. ' +
+          (error instanceof Error ? error.message : '')
+      );
+      return;
+    }
+    try {
+      await resetApp.mutateAsync();
+      setResetVisible(false);
+      AppAlert.alert('Concluído', 'Backup baixado e dados apagados.');
+    } catch {
+      AppAlert.alert('Erro', 'Não foi possível resetar o app.');
+    }
   };
 
   const toggleSetting = (key: string, value: boolean) => updateSetting.mutate({ key, value });
@@ -971,6 +1003,94 @@ export default function SettingsScreen() {
         </Text>
       </View>
 
+      {/* Adesão, faixas e meia-vida */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Adesão e referências</Text>
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Tolerância de adesão (dias)</Text>
+              <Text style={styles.settingDesc}>
+                Quantos dias após a data agendada a dose ainda conta como no prazo (0 a 14).
+              </Text>
+            </View>
+            <Input
+              value={String(settings?.adherenceToleranceDays ?? 2)}
+              onChangeText={(text) => {
+                const cleaned = text.replace(/\D/g, '').slice(0, 2);
+                const value = Number(cleaned || '0');
+                if (cleaned !== '') updateSetting.mutate({ key: 'adherenceToleranceDays', value: Math.min(14, value) });
+              }}
+              keyboardType="number-pad"
+              style={{ width: 72 }}
+              accessibilityLabel="Tolerância de adesão em dias"
+            />
+          </View>
+        </Card>
+
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Meia-vida do tratamento (horas)</Text>
+              <Text style={styles.settingDesc}>
+                {primaryTreatment
+                  ? `Usada para estimar o nível no corpo de ${primaryTreatment.name}. Em branco = automática do catálogo.`
+                  : 'Cadastre um tratamento ativo para ajustar a meia-vida.'}
+              </Text>
+            </View>
+          </View>
+          {primaryTreatment && (
+            <Input
+              value={String(
+                Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
+                  ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
+                  : ''
+              )}
+              onChangeText={(text) => {
+                const parsed = parseFloat(text.replace(',', '.'));
+                updateSetting.mutate({
+                  key: `halfLifeOverride:${primaryTreatment.id}`,
+                  value: Number.isFinite(parsed) && parsed > 0 && parsed <= 2000 ? parsed : 0,
+                });
+              }}
+              placeholder="Ex.: 168"
+              keyboardType="decimal-pad"
+              helperText="Estimativa matemática; não é medição nem orientação médica."
+            />
+          )}
+        </Card>
+
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
+              <Text style={styles.settingDesc}>
+                Usadas apenas para colorir os cards de pressão e glicemia. Valores pessoais, não são diagnóstico.
+              </Text>
+            </View>
+          </View>
+          <View style={styles.rangesGrid}>
+            {([
+              ['pressureSystolicMin', 'Sistólica mín.'],
+              ['pressureSystolicMax', 'Sistólica máx.'],
+              ['pressureDiastolicMin', 'Diastólica mín.'],
+              ['pressureDiastolicMax', 'Diastólica máx.'],
+              ['glucoseMin', 'Glicemia mín. (mg/dL)'],
+              ['glucoseMax', 'Glicemia máx. (mg/dL)'],
+            ] as const).map(([key, label]) => (
+              <View key={key} style={styles.rangeField}>
+                <Text style={styles.rangeLabel}>{label}</Text>
+                <Input
+                  value={String(settings?.[key] ?? '')}
+                  onChangeText={(text) => saveNumberSetting(key, text)}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            ))}
+          </View>
+        </Card>
+      </View>
+
       {/* Lembretes */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Lembretes</Text>
@@ -981,12 +1101,14 @@ export default function SettingsScreen() {
               <Text style={styles.settingDesc}>
                 {notificationsSupported
                   ? reminderState
-                  : 'No navegador não é possível agendar notificações do sistema'}
+                  : 'Indisponível no navegador: use o app Android para receber lembretes do sistema.'}
               </Text>
             </View>
             <Switch
-              value={!!settings?.injectionReminderEnabled}
+              value={notificationsSupported && !!settings?.injectionReminderEnabled}
+              disabled={!notificationsSupported}
               onValueChange={(v) => {
+                if (!notificationsSupported) return;
                 toggleSetting('injectionReminderEnabled', v);
               }}
             />
@@ -1110,7 +1232,7 @@ export default function SettingsScreen() {
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <Ionicons name="lock-closed-outline" size={18} color="#0284c7" />
             <Text style={[styles.settingDesc, { flex: 1 }]}>
-              Seus dados ficam apenas neste dispositivo. Nada é enviado para servidores.
+              Os dados de saúde ficam somente neste dispositivo (SQLite local no navegador ou no aparelho). O servidor hospeda apenas os arquivos do app e a área administrativa; nenhum registro de saúde é enviado.
             </Text>
           </View>
         </Card>
@@ -1308,6 +1430,47 @@ export default function SettingsScreen() {
               <Button variant="outline" onPress={() => setPinVisible(false)}>Cancelar</Button>
               <Button variant="primary" onPress={handleSavePin} loading={updateSetting.isPending}>
                 Salvar PIN
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={resetVisible} transparent animationType="fade" onRequestClose={() => setResetVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setResetVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Resetar app</Text>
+              <TouchableOpacity onPress={() => setResetVisible(false)} hitSlop={12} accessibilityLabel="Fechar">
+                <Ionicons name="close-outline" size={22} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+              <Text style={styles.settingDesc}>
+                Isso apaga TODOS os dados (medicamentos, injeções, efeitos, pesos, diário, estoque e vitais).
+                Um backup JSON será baixado automaticamente antes de apagar.
+              </Text>
+              <Input
+                label="Digite RESETAR para confirmar"
+                value={resetText}
+                onChangeText={setResetText}
+                autoCapitalize="characters"
+                placeholder="RESETAR"
+                accessibilityLabel="Digite RESETAR para confirmar"
+              />
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              <Button variant="outline" onPress={() => setResetVisible(false)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={confirmReset}
+                loading={resetApp.isPending}
+                disabled={resetText.trim().toUpperCase() !== 'RESETAR'}
+              >
+                Baixar backup e apagar
               </Button>
             </View>
           </View>
@@ -1855,7 +2018,10 @@ const styles = themed({
   },
   settingRowLast: { borderBottomWidth: 0 },
   settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  settingDesc: { fontSize: 12, color: '#71717a', marginTop: 2 },
+  settingDesc: { fontSize: 12, color: '#71717a', marginTop: 2, lineHeight: 17 },
+  rangesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  rangeField: { flexBasis: '46%', flexGrow: 1, minWidth: 130, gap: 4 },
+  rangeLabel: { fontSize: 12, fontWeight: '600', color: '#525252' },
 
   themeOptions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' },
   themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8 },

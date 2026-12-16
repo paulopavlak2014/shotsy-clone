@@ -3,12 +3,13 @@
 import { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, StatCard, Badge, WeightChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing } from '@/components/ui';
-import { formatDateOnly, formatDose } from '@/utils/format';
-import { useWeightEntries, useLatestWeight, useWeightStats, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
+import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
+import { formatDateOnly, formatDose, formatTimeAgo } from '@/utils/format';
+import { useWeightEntries, useLatestWeight, useCreateWeightEntry, useUpdateWeightEntry, useDeleteWeightEntry, useActiveMedication, useInjections, useSettings, useUpdateSetting, useSideEffects, useDailyLogs } from '@/hooks';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { buildConsultationReport } from '@/utils/consultationReport';
-import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, type DoseEvent } from '@/utils/medicationLevel';
+import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, resolveHalfLifeHours, type DoseEvent } from '@/utils/medicationLevel';
+import { filterWeightsByPeriod, pickReferenceWeight, previousWeightChange } from '@/utils/weight';
 import { forecastGoalDate, goalProgress, validateWeightGoal, weeklyTrend } from '@/utils/weightGoal';
 import { themed, useTheme } from '@/theme';
 
@@ -19,7 +20,6 @@ export default function ProgressScreen() {
 
   const { data: entries = [] } = useWeightEntries();
   const { data: latestWeight } = useLatestWeight();
-  const { data: stats } = useWeightStats();
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
   const { data: settings } = useSettings();
@@ -57,13 +57,43 @@ export default function ProgressScreen() {
   const [goalVisible, setGoalVisible] = useState(false);
   const [goalInput, setGoalInput] = useState('');
   const [goalDateInput, setGoalDateInput] = useState<number | null>(null);
+  const [weightPeriod, setWeightPeriod] = useState<7 | 30 | 90 | 0>(30);
+  const [refModalVisible, setRefModalVisible] = useState(false);
 
   const goalKgRaw = Number(settings?.weightGoalKg);
   const savedGoalKg = Number.isFinite(goalKgRaw) && goalKgRaw > 0 ? goalKgRaw : null;
   const goalDateRaw = Number(settings?.weightGoalDate);
   const savedGoalDate = Number.isFinite(goalDateRaw) && goalDateRaw > 0 ? goalDateRaw : null;
-  const goalPct = goalProgress(stats?.start ?? null, stats?.current ?? null, savedGoalKg);
-  const goalForecast = forecastGoalDate(stats?.current ?? null, savedGoalKg, weeklyTrend(entries));
+  // Peso de referência: escolha manual > mais próximo da startDate (±14d) > primeiro registro.
+  const manualRefId = typeof settings?.weightReferenceId === 'string' ? settings.weightReferenceId : '';
+  const referenceEntry = pickReferenceWeight(entries, activeMed?.startDate, manualRefId);
+  const referenceWeight = referenceEntry?.weight ?? null;
+  const currentWeightValue = latestWeight?.weight ?? null;
+  const totalLostKg =
+    referenceWeight != null && currentWeightValue != null
+      ? Math.round((referenceWeight - currentWeightValue) * 10) / 10
+      : null;
+  const totalLostPct =
+    referenceWeight != null && totalLostKg != null && referenceWeight > 0
+      ? Math.round((totalLostKg / referenceWeight) * 1000) / 10
+      : null;
+  const prevChange = previousWeightChange(entries);
+  const chartWeights = filterWeightsByPeriod(entries, weightPeriod === 0 ? null : weightPeriod).map((entry) => ({
+    measuredAt: entry.measuredAt,
+    weight: entry.weight,
+  }));
+
+  const goalPct = goalProgress(referenceWeight, currentWeightValue, savedGoalKg);
+  const goalForecast = forecastGoalDate(currentWeightValue, savedGoalKg, weeklyTrend(entries));
+
+  const saveReference = async (id: string) => {
+    try {
+      await updateSetting.mutateAsync({ key: 'weightReferenceId', value: id });
+      setRefModalVisible(false);
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
 
   const openGoalModal = () => {
     setGoalInput(savedGoalKg != null ? String(savedGoalKg).replace('.', ',') : '');
@@ -100,7 +130,12 @@ export default function ProgressScreen() {
   };
 
   const levelData = useMemo(() => {
-    const halfLife = activeMed?.halfLifeHours ?? null;
+    const overrideRaw = Number(settings?.[`halfLifeOverride:${activeMed?.id ?? ''}`]);
+    const halfLife = resolveHalfLifeHours({
+      override: Number.isFinite(overrideRaw) && overrideRaw > 0 ? overrideRaw : null,
+      medicationHalfLife: activeMed?.halfLifeHours ?? null,
+      catalogId: activeMed?.medicationId ?? null,
+    });
     const now = Date.now();
     const from = now - levelPeriod * DAY;
 
@@ -125,7 +160,7 @@ export default function ProgressScreen() {
       current: levelAt(doses, halfLife, now),
       peak: peakLevel(series),
     };
-  }, [activeMed, injections, levelPeriod]);
+  }, [activeMed, injections, levelPeriod, settings]);
 
   const reportData = () => ({
     title: 'Relatório de Progresso',
@@ -297,10 +332,6 @@ export default function ProgressScreen() {
     setShowModal(true);
   };
 
-  // Calculate weekly change
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  const weekEntry = entries.find(e => e.measuredAt <= weekAgo);
-  const weekChange = weekEntry && latestWeight ? latestWeight.weight - weekEntry.weight : 0;
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -322,10 +353,14 @@ export default function ProgressScreen() {
         <View style={styles.grid}>
           <StatCard
             title="Peso Atual"
-            value={latestWeight ? formatDose(latestWeight.weight, 'kg') : '—'}
-            delta={weekChange}
-            deltaLabel="vs 7 dias"
-            deltaColor={weekChange < 0 ? '#16a34a' : weekChange > 0 ? '#ef4444' : '#71717a'}
+            value={currentWeightValue != null ? formatDose(currentWeightValue, 'kg') : '—'}
+            delta={prevChange?.delta}
+            deltaLabel={
+              prevChange
+                ? `vs ${formatDateOnly(prevChange.previous.measuredAt).slice(0, 5)} (${formatTimeAgo(prevChange.previous.measuredAt)})`
+                : 'sem registro anterior'
+            }
+            deltaColor={prevChange == null ? '#71717a' : prevChange.delta < 0 ? '#15803d' : prevChange.delta > 0 ? '#dc2626' : '#71717a'}
             icon={<AppIcon name="scale" size={18} color="#3b82f6" />}
             color="#3b82f6"
           />
@@ -337,15 +372,17 @@ export default function ProgressScreen() {
           />
           <StatCard
             title="Total Perdido"
-            value={stats?.start != null ? formatDose(stats.totalLost, 'kg') : '—'}
-            delta={stats?.start != null ? stats.totalLostPercent : undefined}
-            deltaLabel="% do inicial"
-            icon={<AppIcon name="trending-down" size={18} color="#0284c7" />}
-            color="#0284c7"
+            value={totalLostKg != null ? `${formatDose(Math.abs(totalLostKg), 'kg')}${totalLostKg < 0 ? ' (ganho)' : ''}` : '—'}
+            delta={totalLostPct != null ? (totalLostKg != null && totalLostKg >= 0 ? -Math.abs(totalLostPct) : Math.abs(totalLostPct)) : undefined}
+            deltaLabel="% do peso de referência"
+            deltaColor={totalLostKg == null ? '#71717a' : totalLostKg > 0 ? '#15803d' : totalLostKg < 0 ? '#dc2626' : '#71717a'}
+            trend={totalLostKg != null && totalLostKg > 0 ? 'down' : totalLostKg != null && totalLostKg < 0 ? 'up' : 'neutral'}
+            icon={<AppIcon name="trending-down" size={18} color="#15803d" />}
+            color="#15803d"
           />
           <StatCard
             title="Registros"
-            value={stats?.entriesCount || 0}
+            value={entries.length}
             icon={<AppIcon name="create" size={18} color="#8b5cf6" />}
             color="#8b5cf6"
           />
@@ -353,24 +390,90 @@ export default function ProgressScreen() {
       </View>
 
       {/* Gráfico de Peso */}
+      {/* Evolução do peso */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Evolução do Peso</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Evolução do peso</Text>
+          <View style={styles.levelPeriods}>
+            {([7, 30, 90, 0] as const).map((days) => (
+              <TouchableOpacity
+                key={days}
+                style={[styles.levelPeriod, weightPeriod === days && styles.levelPeriodActive]}
+                onPress={() => setWeightPeriod(days)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: weightPeriod === days }}
+                accessibilityLabel={days === 0 ? 'Todo o período' : `Últimos ${days} dias`}
+              >
+                <Text style={[styles.levelPeriodText, weightPeriod === days && styles.levelPeriodTextActive]}>
+                  {days === 0 ? 'Tudo' : `${days}d`}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <Card style={styles.referenceCard}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.referenceLabel}>Peso de referência</Text>
+            <Text style={styles.referenceValue}>
+              {referenceEntry ? `${formatDose(referenceEntry.weight, 'kg')} · ${formatDateOnly(referenceEntry.measuredAt)}` : 'Sem registros'}
+            </Text>
+            <Text style={styles.referenceHint}>
+              {manualRefId
+                ? 'Escolhido manualmente'
+                : activeMed
+                ? `Mais próximo do início do tratamento (${formatDateOnly(activeMed.startDate)})`
+                : 'Primeiro registro'}
+            </Text>
+          </View>
+          {entries.length > 0 && (
+            <Button variant="ghost" size="small" onPress={() => setRefModalVisible(true)}>
+              Alterar
+            </Button>
+          )}
+        </Card>
+
         <Card style={styles.chartCard}>
-          {stats && stats.trend.length > 1 ? (
-            <WeightChart
-              points={stats.trend.map((p) => ({ date: p.date, weight: p.weight }))}
-              height={150}
-              goal={savedGoalKg}
+          {entries.length === 0 ? (
+            <EmptyState
+              icon="scale-outline"
+              title="Nenhuma pesagem ainda"
+              description="Registre seu peso para acompanhar a evolução."
+              actionLabel="Registrar peso"
+              onAction={() => setShowModal(true)}
+              tone="weight"
+            />
+          ) : entries.length === 1 ? (
+            <EmptyState
+              icon="analytics-outline"
+              title="Só há uma pesagem"
+              description="Adicione mais um registro para desenhar a linha de evolução."
+              actionLabel="Registrar peso"
+              onAction={() => setShowModal(true)}
+              tone="weight"
+            />
+          ) : chartWeights.length < 2 ? (
+            <EmptyState
+              icon="calendar-outline"
+              title="Poucos pontos neste período"
+              description="Amplie o filtro para ver a linha com seus registros."
+              actionLabel="Ver tudo"
+              onAction={() => setWeightPeriod(0)}
+              tone="weight"
             />
           ) : (
-            <View style={styles.emptyChart}>
-              <AppIcon name="stats-chart" size={32} color="#3b82f6" />
-              <Text style={styles.emptyChartText}>Adicione medições para ver o gráfico</Text>
-              <Text style={styles.emptyChartDesc}>Mínimo 2 pontos para tendência</Text>
-            </View>
+            <WeightTrendChart entries={chartWeights} height={200} goal={savedGoalKg} unit="kg" />
+          )}
+          {chartWeights.length > 1 && prevChange != null && (
+            <Text style={styles.chartFootnote}>
+              Última variação: {prevChange.delta > 0 ? '+' : ''}
+              {formatDose(prevChange.delta, 'kg')} vs {formatDateOnly(prevChange.previous.measuredAt)} (
+              {formatTimeAgo(prevChange.previous.measuredAt)})
+            </Text>
           )}
         </Card>
       </View>
+
       {/* Jornada: peso + doses */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
@@ -402,11 +505,18 @@ export default function ProgressScreen() {
               height={210}
             />
           ) : (
-            <View style={styles.emptyChart}>
-              <AppIcon name="trending-up" size={32} color="#0284c7" />
-              <Text style={styles.emptyChartText}>Sem dados no período</Text>
-              <Text style={styles.emptyChartDesc}>Registre peso para ver a jornada.</Text>
-            </View>
+            <EmptyState
+              icon="trending-up-outline"
+              title={entries.length >= 2 ? 'Sem dados neste período' : 'Ainda faltam pesagens'}
+              description={
+                entries.length >= 2
+                  ? 'Amplie o filtro para incluir registros mais antigos.'
+                  : 'Registre pelo menos duas pesagens para ver a jornada.'
+              }
+              actionLabel={entries.length >= 2 && journeyDays !== 0 ? 'Ver tudo' : entries.length < 2 ? 'Registrar peso' : undefined}
+              onAction={entries.length >= 2 && journeyDays !== 0 ? () => setJourneyDays(0) : entries.length < 2 ? () => setShowModal(true) : undefined}
+              tone="dose"
+            />
           )}
         </Card>
       </View>
@@ -448,8 +558,8 @@ export default function ProgressScreen() {
                   accessibilityLabel="Progresso da meta de peso"
                 />
                 <View style={styles.goalRingInfo}>
-                  <Text style={styles.goalMeta}>Peso inicial: {stats?.start != null ? formatDose(stats.start, 'kg') : '?'}</Text>
-                  <Text style={styles.goalMeta}>Peso atual: {stats?.current != null ? formatDose(stats.current, 'kg') : '?'}</Text>
+                  <Text style={styles.goalMeta}>Peso de referência: {referenceWeight != null ? formatDose(referenceWeight, 'kg') : '—'}</Text>
+                  <Text style={styles.goalMeta}>Peso atual: {currentWeightValue != null ? formatDose(currentWeightValue, 'kg') : '—'}</Text>
                   {goalForecast != null ? (
                     <Text style={styles.goalMeta}>Previsão: {formatDateOnly(goalForecast)}</Text>
                   ) : (
@@ -492,9 +602,7 @@ export default function ProgressScreen() {
               <AppIcon name="water" size={32} color="#3b82f6" />
               <Text style={styles.emptyChartText}>Curva indisponível</Text>
               <Text style={styles.emptyChartDesc}>
-                Cadastre a meia-vida do medicamento em Ajustes → Catálogo → medicamento
-                personalizado para estimar o nível no corpo. É uma estimativa, não uma medição.
-              </Text>
+                Este medicamento não tem meia-vida cadastrada. Você pode informar a meia-vida em Ajustes → Adesão e referências. É apenas uma estimativa, não uma medição.</Text>
             </View>
           ) : levelData.series.length === 0 || levelData.peak === 0 ? (
             <View style={styles.emptyChart}>
@@ -740,6 +848,59 @@ export default function ProgressScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={refModalVisible} animationType="slide" transparent onRequestClose={() => setRefModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setRefModalVisible(false)} />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Peso de referência</Text>
+              <TouchableOpacity onPress={() => setRefModalVisible(false)} accessibilityLabel="Fechar">
+                <Ionicons name="close-outline" size={22} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
+              <Text style={styles.goalNote}>
+                Escolha qual pesagem representa o início do seu acompanhamento. A variação total e a meta passam a usar esse registro.
+              </Text>
+              <TouchableOpacity
+                style={[styles.refOption, !manualRefId && styles.refOptionActive]}
+                onPress={() => saveReference('')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !manualRefId }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.refOptionTitle}>Automático</Text>
+                  <Text style={styles.refOptionHint}>
+                    Mais próximo do início do tratamento (±14 dias) ou o primeiro registro
+                  </Text>
+                </View>
+                {!manualRefId && <Ionicons name="checkmark-circle" size={20} color="#0284c7" />}
+              </TouchableOpacity>
+              {[...entries]
+                .sort((a, b) => a.measuredAt - b.measuredAt)
+                .map((entry) => {
+                  const active = manualRefId === entry.id;
+                  return (
+                    <TouchableOpacity
+                      key={entry.id}
+                      style={[styles.refOption, active && styles.refOptionActive]}
+                      onPress={() => saveReference(entry.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.refOptionTitle}>{formatDose(entry.weight, 'kg')}</Text>
+                        <Text style={styles.refOptionHint}>{formatDateOnly(entry.measuredAt)}</Text>
+                      </View>
+                      {active && <Ionicons name="checkmark-circle" size={20} color="#0284c7" />}
+                    </TouchableOpacity>
+                  );
+                })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -759,7 +920,25 @@ const styles = themed({
   levelPeriodTextActive: { color: '#16a34a', fontWeight: '700' },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  chartCard: { padding: 20 },
+  chartCard: { padding: 20, gap: 8 },
+  referenceCard: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  referenceLabel: { fontSize: 12, fontWeight: '600', color: '#737373' },
+  referenceValue: { fontSize: 15, fontWeight: '700', color: '#171717', marginTop: 2 },
+  referenceHint: { fontSize: 11.5, color: '#737373', marginTop: 2 },
+  chartFootnote: { fontSize: 12, color: '#737373', textAlign: 'center' },
+  refOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  refOptionActive: { borderColor: '#0284c7', backgroundColor: '#e0f2fe' },
+  refOptionTitle: { fontSize: 14, fontWeight: '700', color: '#171717' },
+  refOptionHint: { fontSize: 12, color: '#737373', marginTop: 2 },
   goalCard: { padding: 16, gap: 8 },
   goalHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   goalValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },

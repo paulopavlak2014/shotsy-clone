@@ -14,6 +14,9 @@ interface MetricCardProps {
   subtitle?: string;
   /** Selo/pílula curta abaixo do valor (ex.: "16% da meta"). */
   pill?: string;
+  /** Cor opcional para a pílula (ex.: status de vital). */
+  pillColor?: string;
+  pillBackground?: string;
   children?: React.ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -33,6 +36,8 @@ export function MetricCard({
   unit,
   subtitle,
   pill,
+  pillColor,
+  pillBackground,
   children,
   onPress,
   style,
@@ -62,8 +67,8 @@ export function MetricCard({
       ) : null}
 
       {pill ? (
-        <View style={[styles.pill, { backgroundColor: categorySoft(tone) }]}>
-          <Text style={[styles.pillText, { color }]}>{pill}</Text>
+        <View style={[styles.pill, { backgroundColor: pillBackground ?? categorySoft(tone) }]}>
+          <Text style={[styles.pillText, { color: pillColor ?? color }]}>{pill}</Text>
         </View>
       ) : null}
 

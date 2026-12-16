@@ -7,6 +7,17 @@ export const DEFAULT_SETTINGS = {
   // Meta de peso (opcionais): kg e data-alvo em ms.
   weightGoalKg: null,
   weightGoalDate: null,
+  /** Registro de peso escolhido manualmente como refer?ncia ('' = autom?tico). */
+  weightReferenceId: '',
+  /** Toler?ncia de ades?o: dias ap?s o dia agendado (0 a 14). */
+  adherenceToleranceDays: 2,
+  /** Faixas de refer?ncia pessoais para cor de status dos vitais. */
+  pressureSystolicMin: 100,
+  pressureSystolicMax: 140,
+  pressureDiastolicMin: 60,
+  pressureDiastolicMax: 90,
+  glucoseMin: 70,
+  glucoseMax: 180,
   // Segurança local (nunca sai do dispositivo).
   securityLockEnabled: false,
   securityPinHash: '',

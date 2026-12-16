@@ -345,7 +345,7 @@ export function useGenerateInjectionSchedule() {
         db.insert(injections).values(schedule).run();
       }
       
-      return { created: schedule.length, replaced };
+      return { created: schedule.length, replaced, firstPendingId: schedule[0]?.id ?? null };
     },
     // Sem invalidar, a lista de agendadas continuava vazia depois de gerar.
     onSuccess: () => {

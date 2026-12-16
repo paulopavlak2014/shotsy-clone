@@ -28,3 +28,4 @@ export * from './MetricCard';
 export * from './motion';
 export * from './WaterTracker';
 export * from './WeightJourneyChart';
+export * from './WeightTrendChart';

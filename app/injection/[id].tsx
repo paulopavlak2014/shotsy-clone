@@ -292,13 +292,27 @@ export default function InjectionDetailScreen() {
           <View style={styles.grid}>
             <Button variant="primary" onPress={() => setShowAdministerModal(true)} style={styles.actionBtn}>
               <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-              <Text> Registrar Aplicação</Text>
+              <Text> Apliqueição</Text>
             </Button>
             <Button variant="destructive" onPress={handleSkip} style={styles.actionBtn}>
               <Ionicons name="play-skip-forward-outline" size={18} color="#fff" />
-              <Text> Pular</Text>
+              <Text> Pulei</Text>
+            </Button>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/injections');
+              }}
+              style={styles.actionBtn}
+            >
+              <Ionicons name="help-circle-outline" size={18} color="#404040" />
+              <Text> Não sei</Text>
             </Button>
           </View>
+          <Text style={styles.unknownHint}>
+            “Não sei” deixa a dose como pendente (atrasada) sem descontar estoque.
+          </Text>
         </View>
       )}
 
@@ -543,6 +557,7 @@ const styles = themed({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
   grid: { flexDirection: 'row', gap: 12 },
   actionBtn: { flex: 1 },
+  unknownHint: { fontSize: 11.5, color: '#737373', marginTop: 8 },
   doseCard: { padding: 16, gap: 10 },
   doseHint: { fontSize: 11.5, color: '#71717a', lineHeight: 16 },
   emptyCard: { padding: 30, alignItems: 'center' },

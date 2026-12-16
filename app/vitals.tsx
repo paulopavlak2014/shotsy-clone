@@ -12,11 +12,15 @@ import {
   Input,
   ScreenHeader,
   TimeField,
+  Badge,
 } from '@/components/ui';
-import { formatDate, generateId } from '@/utils/format';
+import { formatDate, formatTimeAgo, generateId } from '@/utils/format';
 import {
   convertGlucose,
   formatGlucose,
+  glucoseStatus,
+  normalizeVitalRanges,
+  pressureStatus,
   formatPressure,
   parseDecimal,
   validateGlucose,
@@ -28,6 +32,7 @@ import {
   useDeleteVitalSign,
   useLatestVitalSigns,
   useVitalSigns,
+  useSettings,
 } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
@@ -60,6 +65,7 @@ export default function VitalsScreen() {
   const { data: latest } = useLatestVitalSigns();
   const createVital = useCreateVitalSign();
   const deleteVital = useDeleteVitalSign();
+  const { data: settings } = useSettings();
 
   const [visible, setVisible] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -78,6 +84,31 @@ export default function VitalsScreen() {
         : null,
     [latest]
   );
+
+  const ranges = normalizeVitalRanges({
+    pressureSystolicMin: Number(settings?.pressureSystolicMin) || undefined,
+    pressureSystolicMax: Number(settings?.pressureSystolicMax) || undefined,
+    pressureDiastolicMin: Number(settings?.pressureDiastolicMin) || undefined,
+    pressureDiastolicMax: Number(settings?.pressureDiastolicMax) || undefined,
+    glucoseMin: Number(settings?.glucoseMin) || undefined,
+    glucoseMax: Number(settings?.glucoseMax) || undefined,
+  });
+  const latestPressureStatus = pressureStatus(
+    latest?.pressure?.systolic,
+    latest?.pressure?.diastolic,
+    ranges
+  );
+  const latestGlucoseStatus = latest?.glucose
+    ? glucoseStatus(latest.glucose.glucose, (latest.glucose.unit as GlucoseUnit) ?? 'mg/dL', ranges)
+    : null;
+  const statusMeta = (status: 'low' | 'ok' | 'high' | null) =>
+    status == null
+      ? null
+      : status === 'ok'
+      ? { label: 'Na faixa', variant: 'success' as const }
+      : status === 'low'
+      ? { label: 'Abaixo da faixa', variant: 'info' as const }
+      : { label: 'Acima da faixa', variant: 'danger' as const };
 
   const openForm = (kind: Kind) => {
     setForm({ ...emptyForm, kind, measuredAt: Date.now() });
@@ -167,10 +198,9 @@ export default function VitalsScreen() {
               <Text style={styles.summaryLabel}>Última pressão</Text>
             </View>
             <Text style={styles.summaryValue}>{pressureText ?? '—'}</Text>
+            {statusMeta(latestPressureStatus) && (<Badge variant={statusMeta(latestPressureStatus)!.variant} size="small">{statusMeta(latestPressureStatus)!.label}</Badge>)}
             <Text style={styles.summaryHint}>
-              {latest?.pressure
-                ? formatDate(latest.pressure.measuredAt, true)
-                : 'Toque para registrar'}
+              {latest?.pressure ? formatTimeAgo(latest.pressure.measuredAt) : 'Toque para registrar'}
             </Text>
           </Card>
 
@@ -180,8 +210,9 @@ export default function VitalsScreen() {
               <Text style={styles.summaryLabel}>Última glicemia</Text>
             </View>
             <Text style={styles.summaryValue}>{glucoseText ?? '—'}</Text>
+            {statusMeta(latestGlucoseStatus) && (<Badge variant={statusMeta(latestGlucoseStatus)!.variant} size="small">{statusMeta(latestGlucoseStatus)!.label}</Badge>)}
             <Text style={styles.summaryHint}>
-              {latest?.glucose ? formatDate(latest.glucose.measuredAt, true) : 'Toque para registrar'}
+              {latest?.glucose ? formatTimeAgo(latest.glucose.measuredAt) : 'Toque para registrar'}
             </Text>
           </Card>
         </View>

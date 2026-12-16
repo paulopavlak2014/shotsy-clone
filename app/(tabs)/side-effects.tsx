@@ -8,6 +8,7 @@ import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
 import { formatDate, generateId } from '@/utils/format';
 import { useActiveMedication, useSideEffects, useActiveSideEffects, useCreateSideEffect, useUpdateSideEffect, useDeleteSideEffect, useResolveSideEffect, useCommonSideEffects } from '@/hooks';
 import { themed, useTheme } from '@/theme';
+import { averageEffectDuration, effectDurationHours, formatEffectDuration } from '@/utils/sideEffects';
 
 const SEVERITY_COLORS = {
   mild: { bg: '#dcfce7', text: '#166534', border: '#86efac', label: 'Leve' },
@@ -40,13 +41,7 @@ export default function SideEffectsScreen() {
 
   const resolvedEffects = sideEffects.filter(se => se.endedAt).sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
 
-  const durations = resolvedEffects
-    .map(se => se.durationHours)
-    .filter((hours): hours is number => hours != null && hours > 0);
-  const averageDuration =
-    durations.length > 0
-      ? durations.reduce((total, hours) => total + hours, 0) / durations.length
-      : null;
+  const averageDuration = averageEffectDuration(resolvedEffects);
 
   const resetForm = () => {
     setFormData({ name: '', severity: 'mild', notes: '' });
@@ -150,12 +145,7 @@ export default function SideEffectsScreen() {
           </View>
           <View>
             <Text style={styles.summaryValue}>
-              {averageDuration == null
-                ? '—'
-                : averageDuration >= 48
-                ? `${Math.round(averageDuration / 24)}d`
-                : `${Math.round(averageDuration)}h`}
-            </Text>
+              {formatEffectDuration(averageDuration)}</Text>
             <Text style={styles.summaryLabel}>Duração média</Text>
           </View>
         </Card>
@@ -281,7 +271,7 @@ export default function SideEffectsScreen() {
                     <Text style={styles.resolvedName}>{se.name}</Text>
                     <Text style={styles.resolvedMeta}>
                       {formatDate(se.startedAt)} → {formatDate(se.endedAt || 0)}
-                      {se.durationHours ? ` · ${se.durationHours}h` : ''}
+                      {effectDurationHours(se) != null ? ` · ${formatEffectDuration(effectDurationHours(se))}` : ''}
                     </Text>
                   </View>
                   <Badge

@@ -24,10 +24,13 @@ import {
   Skeleton,
   Badge,
   WaterTracker,
+  AppAlert,
 } from '@/components/ui';
-import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns } from '@/hooks';
-import { formatCurrency, formatDate, formatDateOnly, formatDose, frequencyLabel } from '@/utils/format';
-import { formatGlucose, formatPressure } from '@/utils/vitals';
+import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEffects, useWeightEntries, useInjections, useSideEffects, useDailyLogs, useSaveDailyLog, useSettings, useInventory, useLatestVitalSigns, useGenerateInjectionSchedule } from '@/hooks';
+import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
+import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
+import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
+import { normalizeToleranceDays, summarizeAdherence } from '@/utils/adherence';
 import { totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
 import { dateKey } from '@/utils/dailyLog';
@@ -35,6 +38,12 @@ import { themed, useTheme } from '@/theme';
 import { category } from '@/theme/tokens';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+function todayKeyStart(): number {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
 const PERIODS = [7, 30, 90] as const;
 type Period = (typeof PERIODS)[number];
 
@@ -66,6 +75,7 @@ export default function Dashboard() {
   const { data: inventory = [] } = useInventory(activeMed?.id);
   const { data: latestVitals } = useLatestVitalSigns();
   const saveDailyLog = useSaveDailyLog();
+  const generateSchedule = useGenerateInjectionSchedule();
 
   // Atualização real: invalida as consultas em vez de esperar 1 segundo fixo.
   const onRefresh = async () => {
@@ -190,8 +200,10 @@ export default function Dashboard() {
       : `em ${daysUntil} d ${hoursUntil % 24} h`;
 
   const sortedWeights = [...entries].sort((a, b) => a.measuredAt - b.measuredAt);
-  const startWeight = sortedWeights[0]?.weight ?? null;
-  const currentWeight = latestWeight?.weight ?? null;
+  const manualRefId = typeof settings?.weightReferenceId === 'string' ? settings.weightReferenceId : '';
+  const referenceEntry = pickReferenceWeight(entries, activeMed?.startDate, manualRefId);
+  const startWeight = referenceEntry?.weight ?? null;
+  const currentWeight = latestWeight?.weight ?? sortedWeights[sortedWeights.length - 1]?.weight ?? null;
   const totalLost =
     startWeight != null && currentWeight != null
       ? Math.round((startWeight - currentWeight) * 10) / 10
@@ -202,19 +214,43 @@ export default function Dashboard() {
     goalKg != null && currentWeight != null
       ? Math.round((currentWeight - goalKg) * 10) / 10
       : null;
-  const weekAgoTs = Date.now() - 7 * DAY;
-  const weekEntry = [...entries]
-    .filter((entry) => entry.measuredAt <= weekAgoTs)
-    .sort((a, b) => b.measuredAt - a.measuredAt)[0];
-  const weekChange =
-    weekEntry && currentWeight != null
-      ? Math.round((currentWeight - weekEntry.weight) * 10) / 10
-      : null;
-  const weekLabel = weekEntry
-    ? Date.now() - weekEntry.measuredAt > 10 * DAY
-      ? `desde ${formatDateOnly(weekEntry.measuredAt)}`
-      : 'na última semana'
-    : '';
+  const prevChange = previousWeightChange(entries);
+  const weekChange = prevChange?.delta ?? null;
+  const weekLabel = prevChange
+    ? `vs ${formatDateOnly(prevChange.previous.measuredAt).slice(0, 5)} (${formatTimeAgo(prevChange.previous.measuredAt)})`
+    : 'sem registro anterior';
+
+  // Adesão: aplicadas / previstas até hoje, com tolerância configurável.
+  const toleranceDays = normalizeToleranceDays(settings?.adherenceToleranceDays);
+  const adherenceSummary = summarizeAdherence(injections, { toleranceDays });
+  const hasAppliedDose = injections.some((injection) => injection.status === 'administered');
+  const treatmentStartedInPast = !!activeMed && activeMed.startDate < todayKeyStart();
+  const needsRetroactive = treatmentStartedInPast && !hasAppliedDose;
+
+  const handleRetroactive = async () => {
+    if (!activeMed) return;
+    try {
+      const result = await generateSchedule.mutateAsync({
+        userMedicationId: activeMed.id,
+        startDate: activeMed.startDate,
+        endDate: Date.now(),
+        frequency: activeMed.frequency,
+        injectionDay: activeMed.frequency === 'weekly' ? activeMed.injectionDay ?? undefined : undefined,
+        injectionTime: activeMed.injectionTime ?? '09:00',
+        dose: activeMed.currentDose,
+        doseUnit: activeMed.doseUnit,
+        titrationSteps: parseJson(activeMed.titrationSchedule, []),
+        intervalDays: activeMed.intervalDays,
+        holdDose: !!activeMed.holdDose,
+      });
+      if (result.firstPendingId) {
+        router.push(`/injection/${result.firstPendingId}` as never);
+      }
+    } catch (error) {
+      AppAlert.alert('Erro ao gerar agenda', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
   const treatmentDays = activeMed
     ? Math.max(0, Math.floor((Date.now() - activeMed.startDate) / DAY))
     : null;
@@ -309,6 +345,33 @@ export default function Dashboard() {
   const glucoseValue = glucoseMatch ? glucoseMatch[1] : '—';
   const glucoseUnit = glucoseMatch ? glucoseMatch[2] : undefined;
 
+  const vitalRanges = normalizeVitalRanges({
+    pressureSystolicMin: Number(settings?.pressureSystolicMin) || undefined,
+    pressureSystolicMax: Number(settings?.pressureSystolicMax) || undefined,
+    pressureDiastolicMin: Number(settings?.pressureDiastolicMin) || undefined,
+    pressureDiastolicMax: Number(settings?.pressureDiastolicMax) || undefined,
+    glucoseMin: Number(settings?.glucoseMin) || undefined,
+    glucoseMax: Number(settings?.glucoseMax) || undefined,
+  });
+  const pStatus = pressureStatus(latestVitals?.pressure?.systolic, latestVitals?.pressure?.diastolic, vitalRanges);
+  const gStatus = latestVitals?.glucose
+    ? glucoseStatus(
+        latestVitals.glucose.glucose,
+        (latestVitals.glucose.unit as 'mg/dL' | 'mmol/L') ?? 'mg/dL',
+        vitalRanges
+      )
+    : null;
+  const vitalStatusLabel = (status: 'low' | 'ok' | 'high' | null) =>
+    status == null ? undefined : status === 'low' ? 'Abaixo da faixa' : status === 'high' ? 'Acima da faixa' : 'Na faixa';
+  const vitalStatusColors = (status: 'low' | 'ok' | 'high' | null) =>
+    status == null
+      ? { color: undefined as string | undefined, background: undefined as string | undefined }
+      : status === 'ok'
+      ? { color: '#15803d', background: '#dcfce7' }
+      : status === 'low'
+      ? { color: '#1d4ed8', background: '#dbeafe' }
+      : { color: '#b91c1c', background: '#fee2e2' };
+
   const quickActions: { icon: AppIconName; title: string; to: string; color: string }[] = [
     { icon: 'water', title: 'Nova dose', to: '/injections', color: category.dose },
     { icon: 'scale', title: 'Novo peso', to: '/progress', color: category.weight },
@@ -395,8 +458,24 @@ export default function Dashboard() {
           </View>
         </View>
 
-        <Card padding={14}>
+        <Card padding={14} style={{ gap: 10 }}>
           <WeekStrip days={weekDays} color={colors.primaryBright} />
+          <View style={styles.weekLegend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDotDone, { backgroundColor: colors.primaryBright }]}>
+                <Ionicons name="checkmark" size={10} color="#ffffff" />
+              </View>
+              <Text style={styles.legendText}>Registrado</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendDotPending} />
+              <Text style={styles.legendText}>Pendente</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDotToday, { borderColor: colors.primaryBright }]} />
+              <Text style={styles.legendText}>Hoje</Text>
+            </View>
+          </View>
         </Card>
 
         {!activeMed && (
@@ -477,6 +556,23 @@ export default function Dashboard() {
                 <Text style={styles.noInjText}>Nenhuma injeção agendada</Text>
                 <Button variant="outline" size="small" onPress={() => router.push('/dose-planner')}>
                   Planejar doses
+                </Button>
+              </View>
+            )}
+
+            {needsRetroactive && activeMed && (
+              <View style={styles.retroBox}>
+                <Text style={styles.retroText}>
+                  O tratamento começou em {formatDateOnly(activeMed.startDate)} e ainda não há doses registradas.
+                  Gere as doses previstas desde o início e registre a mais antiga.
+                </Text>
+                <Button
+                  variant="outline"
+                  size="small"
+                  onPress={handleRetroactive}
+                  loading={generateSchedule.isPending}
+                >
+                  Registrar dose retroativa
                 </Button>
               </View>
             )}
@@ -573,15 +669,24 @@ export default function Dashboard() {
                 ) : null}
               </View>
               <View style={styles.ringWrap}>
-                <ProgressRing
-                  progress={(periodData.adherence ?? 0) / 100}
-                  size={128}
-                  strokeWidth={12}
-                  color={category.dose}
-                  value={periodData.adherence != null ? `${periodData.adherence}%` : '—'}
-                  caption={`últimos ${period} dias`}
-                  accessibilityLabel="Aderência ao tratamento no período"
-                />
+                {adherenceSummary.expected === 0 ? (
+                  <View style={styles.adherenceEmpty}>
+                    <Ionicons name="checkmark-circle-outline" size={28} color={colors.textMuted} />
+                    <Text style={styles.adherenceEmptyText}>
+                      Registre sua primeira dose para ver sua adesão
+                    </Text>
+                  </View>
+                ) : (
+                  <ProgressRing
+                    progress={(adherenceSummary.percent ?? 0) / 100}
+                    size={128}
+                    strokeWidth={12}
+                    color={category.dose}
+                    value={`${adherenceSummary.percent ?? 0}%`}
+                    caption={`no prazo: ${adherenceSummary.onTime}/${adherenceSummary.expected}`}
+                    accessibilityLabel={`Adesão ${adherenceSummary.percent ?? 0}%: ${adherenceSummary.onTime} de ${adherenceSummary.expected} doses no prazo`}
+                  />
+                )}
               </View>
               {treatmentLabel ? <Text style={styles.ringSubtitle}>{treatmentLabel}</Text> : null}
             </Card>
@@ -609,7 +714,10 @@ export default function Dashboard() {
               tone="pressure"
               value={pressureValue}
               unit={pressureMatch ? pressureUnit : undefined}
-              subtitle={latestVitals?.pressure ? formatDate(latestVitals.pressure.measuredAt, true) : 'toque para medir'}
+              pill={vitalStatusLabel(pStatus)}
+              pillColor={vitalStatusColors(pStatus).color}
+              pillBackground={vitalStatusColors(pStatus).background}
+              subtitle={latestVitals?.pressure ? formatTimeAgo(latestVitals.pressure.measuredAt) : 'toque para medir'}
               onPress={() => router.push('/vitals')}
             />
 
@@ -619,17 +727,25 @@ export default function Dashboard() {
               tone="glucose"
               value={glucoseValue}
               unit={glucoseMatch ? glucoseUnit : undefined}
-              subtitle={latestVitals?.glucose ? formatDate(latestVitals.glucose.measuredAt, true) : 'toque para medir'}
+              pill={vitalStatusLabel(gStatus)}
+              pillColor={vitalStatusColors(gStatus).color}
+              pillBackground={vitalStatusColors(gStatus).background}
+              subtitle={latestVitals?.glucose ? formatTimeAgo(latestVitals.glucose.measuredAt) : 'toque para medir'}
               onPress={() => router.push('/vitals')}
             />
 
             {spent > 0 && (
               <MetricCard
-                title="Investimento"
+                title="Investimento em estoque"
                 icon="card"
                 tone="money"
                 value={formatCurrency(spent)}
-                subtitle={`${dosesApplied} dose(s) aplicada(s) · base no estoque`}
+                pill="valor cadastrado no estoque"
+                subtitle={
+                  dosesApplied > 0
+                    ? `Custo por dose aplicada: ${formatCurrency(spent / dosesApplied)} · ${dosesApplied} aplicada(s) no histórico`
+                    : 'Nenhuma dose aplicada ainda · custo por dose indisponível'
+                }
                 onPress={() => router.push('/inventory')}
               />
             )}
@@ -834,6 +950,16 @@ const styles = themed({
   datePillText: { fontSize: 12.5, fontWeight: '600', color: '#404040' },
   streakPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 999 },
   streakText: { fontSize: 13, fontWeight: '700', color: '#171717' },
+  weekLegend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDotDone: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  legendDotPending: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#bdbdbd' },
+  legendDotToday: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
+  legendText: { fontSize: 11.5, color: '#737373', fontWeight: '600' },
+  retroBox: { backgroundColor: '#f5f5f5', borderRadius: 16, padding: 14, gap: 10 },
+  retroText: { fontSize: 12.5, lineHeight: 18, color: '#525252' },
+  adherenceEmpty: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 8 },
+  adherenceEmptyText: { fontSize: 12.5, color: '#737373', textAlign: 'center', lineHeight: 18 },
 
   mainCard: { gap: 14 },
   mainCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
