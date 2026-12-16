@@ -114,6 +114,15 @@ export const weightEntries = sqliteTable('weight_entries', {
   bmi: real('bmi'),
   bodyFat: real('body_fat'),
   muscleMass: real('muscle_mass'),
+  /** Composição corporal opcional (bioimpedância), na mesma data/hora do peso. */
+  fatMassKg: real('fat_mass_kg'),
+  leanMassKg: real('lean_mass_kg'),
+  skeletalMuscleKg: real('skeletal_muscle_kg'),
+  visceralFat: real('visceral_fat'),
+  bodyWaterPct: real('body_water_pct'),
+  boneMassKg: real('bone_mass_kg'),
+  bmrKcal: real('bmr_kcal'),
+  device: text('device'),
   measuredAt: integer('measured_at').notNull(),
   source: text('source', { enum: ['manual', 'healthkit', 'google_fit', 'scale'] }).default('manual'),
   notes: text('notes'),
@@ -241,6 +250,18 @@ export const foodPortions = sqliteTable('food_portions', {
   createdAt: integer('created_at').default(nowExpr),
 });
 
+export const progressPhotos = sqliteTable('progress_photos', {
+  id: text('id').primaryKey(),
+  takenAt: integer('taken_at').notNull(),
+  label: text('label'),
+  thumbnail: text('thumbnail'),
+  /** Fallback web: imagem comprimida em base64 (nunca carregada em listagens). */
+  dataUri: text('data_uri'),
+  /** Caminho local do arquivo (Android) fora do banco. */
+  fileUri: text('file_uri'),
+  createdAt: integer('created_at').default(nowExpr),
+});
+
 /** Medidas corporais opcionais (cm), independentes do peso. */
 export const bodyMeasurements = sqliteTable('body_measurements', {
   id: text('id').primaryKey(),
@@ -250,6 +271,8 @@ export const bodyMeasurements = sqliteTable('body_measurements', {
   chest: real('chest'),
   arm: real('arm'),
   thigh: real('thigh'),
+  abdomen: real('abdomen'),
+  neck: real('neck'),
   notes: text('notes'),
   createdAt: integer('created_at').default(nowExpr),
 });
@@ -291,6 +314,7 @@ export type Injection = typeof injections.$inferSelect;
 export type NewInjection = typeof injections.$inferInsert;
 export type SideEffect = typeof sideEffects.$inferSelect;
 export type NewSideEffect = typeof sideEffects.$inferInsert;
+export type ProgressPhoto = typeof progressPhotos.$inferSelect;
 export type WeightEntry = typeof weightEntries.$inferSelect;
 export type NewWeightEntry = typeof weightEntries.$inferInsert;
 export type FoodEntry = typeof foodEntries.$inferSelect;

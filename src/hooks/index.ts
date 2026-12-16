@@ -8,3 +8,4 @@ export * from './useInventory';
 export * from './useVitalSigns';
 export * from './useBodyMeasurements';
 export * from './useFood';
+export * from './useProgressPhotos';

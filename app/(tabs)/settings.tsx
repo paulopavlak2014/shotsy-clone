@@ -6,10 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
-import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, UserMedicationWithInfo } from '@/hooks';
+import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, UserMedicationWithInfo } from '@/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions } from '@/db/schema';
+import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos } from '@/db/schema';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
@@ -131,6 +131,8 @@ export default function SettingsScreen() {
   const { data: settings } = useSettings();
   const { data: weightEntries = [] } = useWeightEntries();
   const { data: dailyLogsData = [] } = useDailyLogs(5000);
+  const { data: bodyMeasurementsData = [] } = useBodyMeasurements();
+  const { data: progressPhotosData = [] } = useProgressPhotos();
   const { data: foodEntriesData = [] } = useFoodEntries(5000);
   const { data: customFoodsData = [] } = useCustomFoods();
   const { data: savedMealsData = [] } = useSavedMeals();
@@ -553,7 +555,7 @@ export default function SettingsScreen() {
   // -------------------------------------------------------------------------
   // Backup
   // -------------------------------------------------------------------------
-  const handleExport = async () => {
+  const runExport = async (includePhotos: boolean) => {
     try {
       const base = {
         exportedAt: new Date().toISOString(),
@@ -585,9 +587,11 @@ export default function SettingsScreen() {
       } else {
         // Backup completo: sem pesos/injeções/efeitos o "restaurar" perderia
         // justamente o histórico que o usuário quer preservar.
+        const photoRows = includePhotos ? db.select().from(progressPhotos).all() : [];
         content = JSON.stringify(
           {
             ...base,
+            photos: photoRows,
             medications: allMeds,
             treatments: userMeds,
             weights: weightEntries,
@@ -599,6 +603,7 @@ export default function SettingsScreen() {
             savedMeals: savedMealsData,
             foodFavorites: foodFavoritesData,
             foodPortions: foodPortionsData ?? [],
+            bodyMeasurements: bodyMeasurementsData,
           },
           null,
           2
@@ -631,6 +636,21 @@ export default function SettingsScreen() {
         error instanceof Error ? error.message : 'Tente novamente.'
       );
     }
+  };
+
+  const handleExport = () => {
+    if (exportType === 'json' && progressPhotosData.length > 0) {
+      AppAlert.alert(
+        'Incluir fotos no backup?',
+        'As fotos de progresso aumentam o tamanho do arquivo. Por padrão elas ficam de fora; medidas, peso e demais dados continuam no backup.',
+        [
+          { text: 'Não incluir (padrão)', onPress: () => { runExport(false); } },
+          { text: 'Incluir fotos', onPress: () => { runExport(true); } },
+        ]
+      );
+      return;
+    }
+    runExport(false);
   };
 
   const handleImport = async () => {
@@ -676,6 +696,8 @@ export default function SettingsScreen() {
     const importedSavedMeals = Array.isArray(data?.savedMeals) ? data.savedMeals : [];
     const importedFavorites = Array.isArray(data?.foodFavorites) ? data.foodFavorites : [];
     const importedPortions = Array.isArray(data?.foodPortions) ? data.foodPortions : [];
+    const importedBodyMeasurements = Array.isArray(data?.bodyMeasurements) ? data.bodyMeasurements : [];
+    const importedPhotos = Array.isArray(data?.photos) ? data.photos : [];
 
     if (!meds.length && !treatments.length && !weights.length) {
       AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
@@ -845,6 +867,27 @@ export default function SettingsScreen() {
         created++;
       }
       queryClient.invalidateQueries();
+      const knownMeasureIds = new Set(bodyMeasurementsData.map((m) => m.id));
+      for (const bm of importedBodyMeasurements) {
+        if (!bm?.id || !bm?.measuredAt || knownMeasureIds.has(String(bm.id))) continue;
+        db.insert(bodyMeasurements).values({
+          id: String(bm.id), measuredAt: Number(bm.measuredAt),
+          waist: bm.waist ?? null, hip: bm.hip ?? null, chest: bm.chest ?? null, arm: bm.arm ?? null,
+          thigh: bm.thigh ?? null, abdomen: bm.abdomen ?? null, neck: bm.neck ?? null,
+          notes: bm.notes ?? null, createdAt: Number(bm.createdAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
+      for (const ph of importedPhotos) {
+        if (!ph?.id || !ph?.takenAt) continue;
+        if (progressPhotosData.some((p) => p.id === ph.id)) { skipped++; continue; }
+        db.insert(progressPhotos).values({
+          id: String(ph.id), takenAt: Number(ph.takenAt), label: ph.label ?? null,
+          thumbnail: ph.thumbnail ?? null, dataUri: ph.dataUri ?? null, fileUri: ph.fileUri ?? null,
+          createdAt: Number(ph.createdAt ?? Date.now()),
+        }).onConflictDoNothing().run();
+        created++;
+      }
       setImportVisible(false);
       setImportText('');
       setImportPassword('');
@@ -1178,6 +1221,65 @@ export default function SettingsScreen() {
                 accessibilityLabel="Quantas próximas doses o estoque deve cobrir"
               />
             </View>
+          </View>
+        </Card>
+
+        <Card style={styles.settingsCard}>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Medidas e composição</Text>
+              <Text style={styles.settingDesc}>Unidade de exibição e quais medidas acompanhar na tela Medidas (valores são salvos em cm).</Text>
+            </View>
+          </View>
+          <View style={[styles.settingRow, { paddingTop: 0 }]}>
+            <Text style={styles.settingLabel}>Unidade</Text>
+            <View style={styles.themeOptions}>
+              {(['cm', 'in'] as const).map((u) => {
+                const active = ((settings?.measurementUnit as string) ?? 'cm') === u;
+                return (
+                  <TouchableOpacity
+                    key={u}
+                    style={[styles.themeOption, active && styles.themeOptionSelected]}
+                    onPress={() => updateSetting.mutate({ key: 'measurementUnit', value: u })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{u === 'cm' ? 'cm' : 'polegadas (in)'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.rangesGrid}>
+            {([
+              ['waist', 'Cintura'],
+              ['hip', 'Quadril'],
+              ['abdomen', 'Abdômen'],
+              ['chest', 'Tórax'],
+              ['arm', 'Braço'],
+              ['thigh', 'Coxa'],
+              ['neck', 'Pescoço'],
+            ] as const).map(([key, label]) => {
+              const current = Array.isArray(settings?.trackedMeasurements)
+                ? (settings.trackedMeasurements as string[])
+                : ['waist', 'hip', 'abdomen', 'chest', 'arm', 'thigh', 'neck'];
+              const active = current.includes(key);
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.themeOption, { flexBasis: '30%', flexGrow: 1, alignItems: 'center' }, active && styles.themeOptionSelected]}
+                  onPress={() => {
+                    const next = active ? current.filter((item) => item !== key) : [...current, key];
+                    if (next.length === 0) return;
+                    updateSetting.mutate({ key: 'trackedMeasurements', value: next });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{label}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </Card>
 

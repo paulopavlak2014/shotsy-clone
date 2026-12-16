@@ -89,6 +89,7 @@ export async function resetDatabase(): Promise<void> {
       'injections',
       'vital_signs',
       'body_measurements',
+      'progress_photos',
       'daily_logs',
       'inventory_items',
       'user_medications',

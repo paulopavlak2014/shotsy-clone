@@ -26,6 +26,11 @@ export const DEFAULT_SETTINGS = {
   autoBackupEnabled: false,
   autoBackupIntervalDays: 7,
   lastAutoBackupAt: 0,
+  /** Unidade de exibição das medidas (os valores são sempre salvos em cm). */
+  measurementUnit: 'cm',
+  /** Medidas acompanhadas na tela Medidas. */
+  trackedMeasurements: ['waist', 'hip', 'abdomen', 'chest', 'arm', 'thigh', 'neck'],
+  autoBackupIncludePhotos: false,
   /** Estoque: dias de antecedencia do aviso de validade e N proximas doses cobertas. */
   expiryAlertDays: 30,
   lowStockUpcomingDoses: 3,

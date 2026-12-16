@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, StatCard, Badge, WeightTrendChart, WeightJourneyChart, MedicationLevelChart, AppAlert, DateField, AppIcon, ProgressRing, EmptyState } from '@/components/ui';
@@ -19,6 +20,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export default function ProgressScreen() {
   useTheme(); // assina mudanças de tema — as cores vêm de themed()
 
+  const router = useRouter();
   const { data: entries = [] } = useWeightEntries();
   const { data: latestWeight } = useLatestWeight();
   const { data: activeMed } = useActiveMedication();
@@ -173,7 +175,7 @@ export default function ProgressScreen() {
     sections: [
       {
         title: 'Peso e composição corporal',
-        columns: ['Data', 'Peso (kg)', 'IMC', '% Gordura', 'Massa muscular (kg)', 'Observações'],
+        columns: ['Data', 'Peso (kg)', 'IMC', '% Gordura', 'Musc. aparelho (kg)', 'Massa gorda (kg)', 'Massa magra (kg)', 'Musc. esquelética (kg)', 'Aparelho', 'Observações'],
         rows: [...entries]
           .sort((a, b) => a.measuredAt - b.measuredAt)
           .map((e) => [
@@ -182,21 +184,27 @@ export default function ProgressScreen() {
             e.bmi ?? '—',
             e.bodyFat ?? '—',
             e.muscleMass ?? '—',
+            e.fatMassKg ?? '—',
+            e.leanMassKg ?? '—',
+            e.skeletalMuscleKg ?? '—',
+            e.device ?? '',
             e.notes ?? '',
           ]),
       },
       {
         title: 'Medidas corporais (cm)',
-        columns: ['Data', 'Cintura', 'Quadril', 'Toráx', 'Braço', 'Coxa', 'Observações'],
+        columns: ['Data', 'Cintura', 'Quadril', 'Abdômen', 'Tórax', 'Braço', 'Coxa', 'Pescoço', 'Observações'],
         rows: [...bodyMeasurements]
           .sort((a, b) => a.measuredAt - b.measuredAt)
           .map((m) => [
             dateOnly(m.measuredAt),
             m.waist ?? '—',
             m.hip ?? '—',
+            m.abdomen ?? '—',
             m.chest ?? '—',
             m.arm ?? '—',
             m.thigh ?? '—',
+            m.neck ?? '—',
             m.notes ?? '',
           ]),
       },
@@ -267,6 +275,8 @@ export default function ProgressScreen() {
           measuredAt: m.measuredAt,
           waist: m.waist,
           hip: m.hip,
+          abdomen: m.abdomen,
+          neck: m.neck,
           chest: m.chest,
           arm: m.arm,
           thigh: m.thigh,
@@ -465,7 +475,11 @@ export default function ProgressScreen() {
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+            
+          <Button variant="ghost" size="small" onPress={() => router.push('/measurements?tab=composicao')}>
+            Medidas e composição
+          </Button>
+        </View>
         </View>
 
         <Card style={styles.referenceCard}>

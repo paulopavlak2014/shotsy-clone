@@ -27,6 +27,8 @@ export interface ConsultationBodyMeasurement {
   measuredAt: number;
   waist?: number | null;
   hip?: number | null;
+  abdomen?: number | null;
+  neck?: number | null;
   chest?: number | null;
   arm?: number | null;
   thigh?: number | null;
@@ -154,7 +156,7 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
       },
       {
         title: 'Medidas corporais (cm)',
-        columns: ['Data', 'Cintura', 'Quadril', 'Toráx', 'Braço', 'Coxa'],
+        columns: ['Data', 'Cintura', 'Quadril', 'Abdômen', 'Tórax', 'Braço', 'Coxa', 'Pescoço'],
         rows: (input.bodyMeasurements ?? [])
           .filter((m) => m.measuredAt >= cutoff)
           .sort((a, b) => a.measuredAt - b.measuredAt)
@@ -162,9 +164,11 @@ export function buildConsultationReport(input: ConsultationInput): ReportData {
             formatDateOnly(m.measuredAt),
             m.waist ?? '—',
             m.hip ?? '—',
+            m.abdomen ?? '—',
             m.chest ?? '—',
             m.arm ?? '—',
             m.thigh ?? '—',
+            m.neck ?? '—',
           ]),
       },
       {

@@ -261,4 +261,25 @@ export const migrations: string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS idx_food_portions_food ON food_portions(food_id);`,
   `ALTER TABLE daily_logs ADD COLUMN protein_override INTEGER DEFAULT 0;`,
+  // Migration 010: medidas (abdomen/pescoco), composição corporal na pesagem e fotos de progresso.
+  `ALTER TABLE body_measurements ADD COLUMN abdomen REAL;`,
+  `ALTER TABLE body_measurements ADD COLUMN neck REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN fat_mass_kg REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN lean_mass_kg REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN skeletal_muscle_kg REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN visceral_fat REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN body_water_pct REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN bone_mass_kg REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN bmr_kcal REAL;`,
+  `ALTER TABLE weight_entries ADD COLUMN device TEXT;`,
+  `CREATE TABLE IF NOT EXISTS progress_photos (
+    id TEXT PRIMARY KEY,
+    taken_at INTEGER NOT NULL,
+    label TEXT,
+    thumbnail TEXT,
+    data_uri TEXT,
+    file_uri TEXT,
+    created_at INTEGER ${NOW_DEFAULT}
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_progress_photos_taken ON progress_photos(taken_at);`,
 ];

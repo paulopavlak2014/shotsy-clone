@@ -405,7 +405,7 @@ export default function Dashboard() {
     { icon: 'book', title: 'Diário', to: '/daily-log', color: category.diary },
     { icon: 'cube', title: 'Estoque', to: '/inventory', color: category.stock },
     { icon: 'sync', title: 'Rotação', to: '/injection-sites', color: category.calendar },
-    { icon: 'body', title: 'Medidas', to: '/body-measurements', color: category.weight },
+    { icon: 'body', title: 'Medidas', to: '/measurements', color: category.weight },
     { icon: 'restaurant', title: 'Alimentação', to: '/food', color: category.dose },
   ];
 

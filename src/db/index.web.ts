@@ -343,6 +343,7 @@ export function resetDatabase(): Promise<void> {
       'user_medications',
       'weight_entries',
       'body_measurements',
+      'progress_photos',
       'exports',
       'settings',
       'medications',

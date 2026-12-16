@@ -2,14 +2,16 @@
  * Medidas corporais opcionais (em cm). Funções puras para validação e séries.
  */
 
-export type BodyField = 'waist' | 'hip' | 'chest' | 'arm' | 'thigh';
+export type BodyField = 'waist' | 'hip' | 'abdomen' | 'chest' | 'arm' | 'thigh' | 'neck';
 
 export const BODY_FIELDS: { key: BodyField; label: string; color: string }[] = [
   { key: 'waist', label: 'Cintura', color: '#0284c7' },
   { key: 'hip', label: 'Quadril', color: '#a855f7' },
+  { key: 'abdomen', label: 'Abdômen', color: '#0ea5e9' },
   { key: 'chest', label: 'Tórax', color: '#14b8a6' },
   { key: 'arm', label: 'Braço', color: '#f97316' },
   { key: 'thigh', label: 'Coxa', color: '#ec4899' },
+  { key: 'neck', label: 'Pescoço', color: '#6366f1' },
 ];
 
 export interface BodyMeasurementLike {
@@ -20,6 +22,8 @@ export interface BodyMeasurementLike {
   chest?: number | null;
   arm?: number | null;
   thigh?: number | null;
+  abdomen?: number | null;
+  neck?: number | null;
 }
 
 export const MIN_BODY_CM = 10;
@@ -63,4 +67,22 @@ export function fieldDelta<T extends BodyMeasurementLike>(entries: T[], field: B
   if (series.length < 2) return null;
   const delta = series[series.length - 1].value - series[0].value;
   return Math.round(delta * 10) / 10;
+}
+
+export type MeasurementUnit = 'cm' | 'in';
+export const CM_PER_INCH = 2.54;
+
+/** Converte cm (armazenado) para a unidade de exibição. */
+export function cmToUnit(cm: number, unit: MeasurementUnit): number {
+  return unit === 'in' ? Math.round((cm / CM_PER_INCH) * 100) / 100 : Math.round(cm * 10) / 10;
+}
+
+/** Converte valor digitado na unidade de exibição para cm. */
+export function unitToCm(value: number, unit: MeasurementUnit): number {
+  return unit === 'in' ? Math.round(value * CM_PER_INCH * 10) / 10 : Math.round(value * 10) / 10;
+}
+
+export function formatMeasure(cm: number | null | undefined, unit: MeasurementUnit = 'cm'): string {
+  if (cm == null || !Number.isFinite(cm)) return '—';
+  return `${cmToUnit(cm, unit).toLocaleString('pt-BR', { maximumFractionDigits: unit === 'in' ? 2 : 1 })} ${unit}`;
 }
