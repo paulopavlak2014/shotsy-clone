@@ -276,9 +276,10 @@ export async function describeVitalReminderState(): Promise<string> {
 }
 
 export interface RoutineReminderOptions {
-  water?: { enabled: boolean; time?: string | null };
-  pressure?: { enabled: boolean; time?: string | null };
-  glucose?: { enabled: boolean; time?: string | null };
+  /** Lista com 1 a 3 horários diários (HH:mm). */
+  water?: { enabled: boolean; times?: string[] | string | null };
+  pressure?: { enabled: boolean; times?: string[] | string | null };
+  glucose?: { enabled: boolean; times?: string[] | string | null };
   stock?: { enabled: boolean; at?: Date | null; title?: string; body?: string } | null;
   weeklyWeight?: { enabled: boolean };
   weeklyMeasures?: { enabled: boolean };
@@ -326,29 +327,41 @@ export async function syncRoutineReminders(
     configureHandler();
     await cancelRoutineScheduled();
 
-    const daily: { key: string; enabled: boolean; time?: string | null; title: string; body: string }[] = [
+    const daily: { key: string; enabled: boolean; times?: string[] | string | null; title: string; body: string }[] = [
       {
         key: 'water',
         enabled: !!options.water?.enabled,
-        time: options.water?.time,
+        times: options.water?.times,
         title: 'Hora de beber água',
         body: 'Que tal um copo de água agora?',
       },
       {
         key: 'pressure',
         enabled: !!options.pressure?.enabled,
-        time: options.pressure?.time,
+        times: options.pressure?.times,
         title: 'Hora de medir a pressão',
         body: 'Registre sua pressão no Shotsy se quiser acompanhar.',
       },
       {
         key: 'glucose',
         enabled: !!options.glucose?.enabled,
-        time: options.glucose?.time,
+        times: options.glucose?.times,
         title: 'Hora de medir a glicemia',
         body: 'Registre sua glicemia no Shotsy se quiser acompanhar.',
       },
     ];
+
+    const normalizeTimes = (raw: string[] | string | null | undefined): string[] => {
+      const list = Array.isArray(raw)
+        ? raw
+        : typeof raw === 'string'
+        ? raw.split(',')
+        : [];
+      const valid = list
+        .map((value) => String(value).trim())
+        .filter((value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
+      return Array.from(new Set(valid)).sort().slice(0, 3);
+    };
     const weekly: { key: string; enabled: boolean; title: string; body: string; minute: number }[] = [
       {
         key: 'weekly-weight',
@@ -388,17 +401,20 @@ export async function syncRoutineReminders(
     let scheduled = 0;
     for (const item of daily) {
       if (!item.enabled) continue;
-      const { hour, minute } = parseHourMinute(item.time);
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: item.title,
-          body: item.body,
-          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
-          data: { kind: ROUTINE_KIND, routine: item.key },
-        },
-        trigger: { hour, minute, repeats: true } as any,
-      });
-      scheduled++;
+      const times = normalizeTimes(item.times);
+      for (const time of times.length ? times : ['09:00']) {
+        const { hour, minute } = parseHourMinute(time);
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: item.title,
+            body: item.body,
+            ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
+            data: { kind: ROUTINE_KIND, routine: item.key, time },
+          },
+          trigger: { hour, minute, repeats: true } as any,
+        });
+        scheduled++;
+      }
     }
     for (const item of weekly) {
       if (!item.enabled) continue;

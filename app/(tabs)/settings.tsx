@@ -130,6 +130,23 @@ const emptyCatalogForm = (): CatalogForm => ({
   icon: MED_ICONS[0],
 });
 
+type RoutineReminderBase = 'water' | 'pressure' | 'glucose';
+const DEFAULT_ROUTINE_TIMES: Record<RoutineReminderBase, string[]> = {
+  water: ['10:00'],
+  pressure: ['08:00'],
+  glucose: ['08:00'],
+};
+
+/** Lê 1–3 horários salvos (aceita também o formato antigo de horário único). */
+function routineReminderTimesFrom(
+  settings: Record<string, any> | undefined,
+  base: RoutineReminderBase
+): string[] {
+  const stored = settings?.[`${base}ReminderTimes`] ?? settings?.[`${base}ReminderTime`];
+  const parsed = parseMedTimes(stored).slice(0, 3);
+  return parsed.length ? parsed : DEFAULT_ROUTINE_TIMES[base];
+}
+
 export default function SettingsScreen() {
   const { scheme, setScheme } = useTheme();
   const { data: userMeds = [] } = useUserMedications();
@@ -302,6 +319,13 @@ export default function SettingsScreen() {
     nextPendingInjection?.id,
     nextPendingInjection?.scheduledAt,
   ]);
+  const waterReminderTimes = routineReminderTimesFrom(settings, 'water');
+  const pressureReminderTimes = routineReminderTimesFrom(settings, 'pressure');
+  const glucoseReminderTimes = routineReminderTimesFrom(settings, 'glucose');
+  const waterTimesKey = waterReminderTimes.join(',');
+  const pressureTimesKey = pressureReminderTimes.join(',');
+  const glucoseTimesKey = glucoseReminderTimes.join(',');
+
   const stockReminderPlan = useMemo(
     () =>
       planStockReminder({
@@ -336,15 +360,15 @@ export default function SettingsScreen() {
         const result = await syncRoutineReminders({
           water: {
             enabled: !!settings?.waterReminderEnabled,
-            time: String(settings?.waterReminderTime ?? '10:00'),
+            times: waterReminderTimes,
           },
           pressure: {
             enabled: !!settings?.pressureReminderEnabled,
-            time: String(settings?.pressureReminderTime ?? '08:00'),
+            times: pressureReminderTimes,
           },
           glucose: {
             enabled: !!settings?.glucoseReminderEnabled,
-            time: String(settings?.glucoseReminderTime ?? '08:00'),
+            times: glucoseReminderTimes,
           },
           stock:
             settings?.stockReminderEnabled && stockReminderPlan
@@ -376,11 +400,11 @@ export default function SettingsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     settings?.waterReminderEnabled,
-    settings?.waterReminderTime,
+    waterTimesKey,
     settings?.pressureReminderEnabled,
-    settings?.pressureReminderTime,
+    pressureTimesKey,
     settings?.glucoseReminderEnabled,
-    settings?.glucoseReminderTime,
+    glucoseTimesKey,
     settings?.stockReminderEnabled,
     settings?.stockReminderTime,
     settings?.weeklyWeightReminderEnabled,
@@ -1173,6 +1197,79 @@ export default function SettingsScreen() {
 
   const toggleSetting = (key: string, value: boolean) => updateSetting.mutate({ key, value });
 
+  const saveReminderTimes = (base: RoutineReminderBase, times: string[]) => {
+    updateSetting.mutate({ key: `${base}ReminderTimes`, value: parseMedTimes(times).slice(0, 3) });
+  };
+  const addReminderTime = (base: RoutineReminderBase, times: string[]) => {
+    if (times.length >= 3) return;
+    const candidate =
+      ['12:00', '08:00', '16:00', '20:00'].find((time) => !times.includes(time)) ?? '12:00';
+    saveReminderTimes(base, [...times, candidate]);
+  };
+  const removeReminderTime = (base: RoutineReminderBase, times: string[], time: string) => {
+    if (times.length <= 1) return;
+    saveReminderTimes(
+      base,
+      times.filter((item) => item !== time)
+    );
+  };
+  const changeReminderTime = (base: RoutineReminderBase, times: string[], index: number, time: string) => {
+    const next = [...times];
+    next[index] = time;
+    saveReminderTimes(base, next);
+  };
+
+  const renderMultiTimeReminder = (
+    base: RoutineReminderBase,
+    label: string,
+    description: string,
+    enabled: boolean,
+    times: string[]
+  ) => (
+    <View key={base} style={styles.reminderBlock}>
+      <View style={styles.reminderInlineRow}>
+        <View style={styles.reminderInlineInfo}>
+          <Text style={styles.settingLabel}>{label}</Text>
+          <Text style={styles.settingDesc}>{description}</Text>
+        </View>
+        <Switch value={enabled} onValueChange={(value) => toggleSetting(`${base}ReminderEnabled`, value)} />
+      </View>
+      <View style={styles.reminderTimesRow}>
+        {times.map((time, index) => (
+          <View key={`${base}-${index}`} style={styles.reminderTimeItem}>
+            <TimeField
+              value={time}
+              onChange={(value) => changeReminderTime(base, times, index, value)}
+              step={30}
+              style={{ width: 106 }}
+            />
+            {times.length > 1 ? (
+              <TouchableOpacity
+                onPress={() => removeReminderTime(base, times, time)}
+                style={styles.reminderTimeRemove}
+                accessibilityRole="button"
+                accessibilityLabel={`Remover horário ${time}`}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle" size={20} color="#dc2626" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ))}
+        {times.length < 3 ? (
+          <Button variant="outline" size="small" onPress={() => addReminderTime(base, times)}>
+            + Horário
+          </Button>
+        ) : null}
+      </View>
+      <Text style={styles.reminderTimesHint}>
+        {times.length === 3
+          ? 'Máximo de 3 horários por dia.'
+          : `${times.length} de 3 horários. Escolha até 3 horários por dia.`}
+      </Text>
+    </View>
+  );
+
   // -------------------------------------------------------------------------
   // Segurança local (PIN / biometria)
   // -------------------------------------------------------------------------
@@ -1696,83 +1793,50 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={styles.settingsCard} tone="goal">
-          <View style={styles.reminderInlineRow}>
-            <View style={styles.reminderInlineInfo}>
-              <Text style={styles.settingLabel}>Tomar água</Text>
-              <Text style={styles.settingDesc}>Um horário por dia para se hidratar.</Text>
-            </View>
-            <View style={styles.reminderInlineControls}>
-              <TimeField
-                value={String(settings?.waterReminderTime ?? '10:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
-                step={30}
-                style={{ width: 108 }}
-              />
-              <Switch
-                value={!!settings?.waterReminderEnabled}
-                onValueChange={(v) => toggleSetting('waterReminderEnabled', v)}
-              />
-            </View>
-          </View>
+          {renderMultiTimeReminder(
+            'water',
+            'Tomar água',
+            'Até 3 horários por dia para se hidratar.',
+            !!settings?.waterReminderEnabled,
+            waterReminderTimes
+          )}
+          {renderMultiTimeReminder(
+            'pressure',
+            'Medir a pressão',
+            'Até 3 horários por dia para lembrar de medir.',
+            !!settings?.pressureReminderEnabled,
+            pressureReminderTimes
+          )}
+          {renderMultiTimeReminder(
+            'glucose',
+            'Medir a glicemia',
+            'Até 3 horários por dia para lembrar de medir.',
+            !!settings?.glucoseReminderEnabled,
+            glucoseReminderTimes
+          )}
 
-          <View style={styles.reminderInlineRow}>
-            <View style={styles.reminderInlineInfo}>
-              <Text style={styles.settingLabel}>Medir a pressão</Text>
-              <Text style={styles.settingDesc}>Um horário por dia para lembrar de medir.</Text>
-            </View>
-            <View style={styles.reminderInlineControls}>
-              <TimeField
-                value={String(settings?.pressureReminderTime ?? '08:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
-                step={30}
-                style={{ width: 108 }}
-              />
-              <Switch
-                value={!!settings?.pressureReminderEnabled}
-                onValueChange={(v) => toggleSetting('pressureReminderEnabled', v)}
-              />
-            </View>
-          </View>
-
-          <View style={styles.reminderInlineRow}>
-            <View style={styles.reminderInlineInfo}>
-              <Text style={styles.settingLabel}>Medir a glicemia</Text>
-              <Text style={styles.settingDesc}>Um horário por dia para lembrar de medir.</Text>
-            </View>
-            <View style={styles.reminderInlineControls}>
-              <TimeField
-                value={String(settings?.glucoseReminderTime ?? '08:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
-                step={30}
-                style={{ width: 108 }}
-              />
-              <Switch
-                value={!!settings?.glucoseReminderEnabled}
-                onValueChange={(v) => toggleSetting('glucoseReminderEnabled', v)}
-              />
-            </View>
-          </View>
-
-          <View style={styles.reminderInlineRow}>
-            <View style={styles.reminderInlineInfo}>
-              <Text style={styles.settingLabel}>Estoque acabando</Text>
-              <Text style={styles.settingDesc}>
-                {stockReminderPlan
-                  ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Avisa quando o estoque chega a 2 doses ou perto da validade.'}
-              </Text>
-            </View>
-            <View style={styles.reminderInlineControls}>
-              <TimeField
-                value={String(settings?.stockReminderTime ?? '09:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
-                step={30}
-                style={{ width: 108 }}
-              />
-              <Switch
-                value={!!settings?.stockReminderEnabled}
-                onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
-              />
+          <View style={[styles.reminderBlock, styles.reminderBlockLast]}>
+            <View style={styles.reminderInlineRow}>
+              <View style={styles.reminderInlineInfo}>
+                <Text style={styles.settingLabel}>Estoque acabando</Text>
+                <Text style={styles.settingDesc}>
+                  {stockReminderPlan
+                    ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Avisa quando o estoque chega a 2 doses ou perto da validade.'}
+                </Text>
+              </View>
+              <View style={styles.reminderInlineControls}>
+                <TimeField
+                  value={String(settings?.stockReminderTime ?? '09:00')}
+                  onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
+                  step={30}
+                  style={{ width: 108 }}
+                />
+                <Switch
+                  value={!!settings?.stockReminderEnabled}
+                  onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
+                />
+              </View>
             </View>
           </View>
           <Text style={styles.reminderNote}>
@@ -2819,19 +2883,27 @@ const styles = themed({
   // Configurações genéricas
   settingsCard: { padding: 0 },
   cardFieldPadded: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+  reminderBlock: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e4e9f0',
+  },
+  reminderBlockLast: { borderBottomWidth: 0, paddingBottom: 8 },
   reminderInlineRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e4e9f0',
   },
   reminderInlineInfo: { flex: 1, minWidth: 150 },
   reminderInlineControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reminderTimesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  reminderTimeItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  reminderTimeRemove: { width: 26, height: 44, alignItems: 'center', justifyContent: 'center' },
+  reminderTimesHint: { fontSize: 11.5, color: '#6b6b6b', lineHeight: 15 },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
   pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {
