@@ -5,8 +5,9 @@ import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity 
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
-import { formatDate, generateId } from '@/utils/format';
-import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect, useUpdateInjection } from '@/hooks';
+import { formatDate, generateId, parseJson } from '@/utils/format';
+import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
+import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect, useUpdateInjection, useSettings } from '@/hooks';
 import { themed, useTheme } from '@/theme';
 
 const INJECTION_SITES = [
@@ -39,9 +40,31 @@ export default function InjectionDetailScreen() {
   const skipInjection = useSkipInjection();
   const deleteInjection = useDeleteInjection();
   const updateInjection = useUpdateInjection();
+  const { data: settings } = useSettings();
   const [savingDose, setSavingDose] = useState(false);
   const resolveSE = useResolveSideEffect();
   const createSE = useCreateSideEffect();
+
+  const rotationAllowed = (() => {
+    const fromCatalog = parseJson<string[]>(activeMed?.injectionSites ?? null, []);
+    const source = Array.isArray(fromCatalog) && fromCatalog.length > 0 ? fromCatalog : [...ALL_FRONT_SITE_IDS];
+    return source.filter((id) => (ALL_FRONT_SITE_IDS as readonly string[]).includes(id));
+  })();
+  const rotationCycle = resolveRotationCycle(
+    rotationAllowed,
+    Array.isArray(settings?.rotationCycle) ? (settings.rotationCycle as string[]) : null
+  );
+  const recommendedRotationSite = recommendedSiteId(
+    rotationCycle,
+    rotationCycle.map((id) => {
+      const used = injectionsList.filter((i) => i.status === 'administered' && i.site === id);
+      return {
+        id,
+        count: used.length,
+        lastUsed: used.reduce((max, i) => Math.max(max, i.administeredAt ?? 0), 0),
+      };
+    })
+  );
 
   const [injection, setInjection] = useState<typeof injectionsList[0] | null>(null);
   const [showAdministerModal, setShowAdministerModal] = useState(false);
@@ -69,7 +92,7 @@ export default function InjectionDetailScreen() {
       if (found.status === 'pending') {
         setFormData({
           dose: String(found.dose),
-          site: found.site || '',
+          site: found.site || recommendedRotationSite || '',
           notes: found.notes || '',
           administeredAt: Date.now(),
         });

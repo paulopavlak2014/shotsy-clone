@@ -10,6 +10,7 @@ import { useActiveMedication, useInjections, useSideEffects, useCreateSideEffect
 import { themed, useTheme } from '@/theme';
 import { averageEffectDuration, daysAfterLastDose, effectDurationHours, effectsByDaysAfterDose, filterEffectsByPeriod, formatEffectDuration } from '@/utils/sideEffects';
 import { category } from '@/theme/tokens';
+import { isInjectionSiteReaction } from '@/utils/rotation';
 
 const SEVERITY_COLORS = {
   mild: { bg: '#dcfce7', text: '#166534', border: '#86efac', label: 'Leve' },
@@ -77,10 +78,16 @@ export default function SideEffectsScreen() {
     if (editingSE) {
       await updateSE.mutateAsync({ id: editingSE.id, data: formData });
     } else {
+      const reaction = isInjectionSiteReaction(formData.name);
+      const lastApplied = reaction
+        ? [...injections]
+            .filter((injection) => injection.status === 'administered')
+            .sort((a, b) => (b.administeredAt ?? b.scheduledAt) - (a.administeredAt ?? a.scheduledAt))[0] ?? null
+        : null;
       await createSE.mutateAsync({
         id: generateId(),
         userMedicationId: activeMed.id,
-        injectionId: null,
+        injectionId: lastApplied?.id ?? null,
         name: formData.name.trim(),
         severity: formData.severity,
         startedAt: Date.now(),

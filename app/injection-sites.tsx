@@ -1,60 +1,138 @@
 'use client';
 
-import { useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Card, Button, Badge, ScreenHeader, BodySiteMap, AppIcon } from '@/components/ui';
-import { formatDate } from '@/utils/format';
-import { useActiveMedication, useInjections } from '@/hooks';
-import { themed, useTheme } from '@/theme';
-
-const INJECTION_SITES = [
-  { id: 'abdomen_left', label: 'Abdômen Esquerdo', position: { x: 38, y: 34 }, area: 'abdomen' },
-  { id: 'abdomen_right', label: 'Abdômen Direito', position: { x: 62, y: 34 }, area: 'abdomen' },
-  { id: 'thigh_left', label: 'Coxa Esquerda', position: { x: 41, y: 74 }, area: 'thigh' },
-  { id: 'thigh_right', label: 'Coxa Direita', position: { x: 59, y: 74 }, area: 'thigh' },
-  { id: 'arm_left', label: 'Braço Esquerdo', position: { x: 19, y: 30 }, area: 'arm' },
-  { id: 'arm_right', label: 'Braço Direito', position: { x: 81, y: 30 }, area: 'arm' },
-];
+import { Ionicons } from '@expo/vector-icons';
+import { Card, Button, Badge, ScreenHeader, BodySiteMap, BODY_SITES, BODY_SITES_BACK, AppIcon } from '@/components/ui';
+import { formatDate, formatDateOnly, formatTimeAgo, parseJson } from '@/utils/format';
+import {
+  ALL_FRONT_SITE_IDS,
+  BACK_SITE_IDS,
+  isInjectionSiteReaction,
+  moveInCycle,
+  reactionsBySite,
+  recommendedSiteId,
+  resolveRotationCycle,
+  rotationQueue,
+  toggleInCycle,
+} from '@/utils/rotation';
+import { useActiveMedication, useInjections, useSettings, useSideEffects, useUpdateSetting } from '@/hooks';
+import { themed } from '@/theme';
 
 const AREA_COLORS: Record<string, string> = {
-  abdomen: '#16a34a',
+  abdomen: '#0284c7',
   thigh: '#3b82f6',
   arm: '#f97316',
+  back: '#14b8a6',
 };
 
-export default function InjectionSitesScreen() {
-  useTheme(); // assina mudanças de tema — as cores vêm de themed()
+const AREA_LABELS: Record<string, string> = {
+  abdomen: 'Abdômen',
+  thigh: 'Coxa',
+  arm: 'Braço',
+  back: 'Costas',
+};
 
+const ALL_SITES = [...BODY_SITES, ...BODY_SITES_BACK];
+
+export default function InjectionSitesScreen() {
   const router = useRouter();
   const { data: activeMed } = useActiveMedication();
   const { data: injections = [] } = useInjections(activeMed?.id);
-  const [selectedSite, setSelectedSite] = useState<typeof INJECTION_SITES[0] | null>(null);
+  const { data: sideEffects = [] } = useSideEffects(activeMed?.id);
+  const { data: settings } = useSettings();
+  const updateSetting = useUpdateSetting();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<'front' | 'back'>('front');
 
-  // Calculate site usage stats
-  const administeredInjections = injections.filter(i => i.status === 'administered' && i.site);
-  const siteStats = INJECTION_SITES.map(site => {
-    const siteInjections = administeredInjections.filter(i => i.site === site.id);
-    const lastInjection = siteInjections.length > 0 
-      ? siteInjections.sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))[0]
-      : null;
-    return {
-      ...site,
-      count: siteInjections.length,
-      lastUsed: lastInjection?.administeredAt,
-      lastDose: lastInjection?.dose,
-    };
-  });
+  const allowedIds = useMemo(() => {
+    const fromCatalog = parseJson<string[]>(activeMed?.injectionSites ?? null, []);
+    const valid = Array.isArray(fromCatalog) && fromCatalog.length > 0 ? fromCatalog : [...ALL_FRONT_SITE_IDS];
+    return valid.filter((id) => ALL_SITES.some((site) => site.id === id));
+  }, [activeMed?.injectionSites]);
 
-  // Find least used site (recommended)
-  const recommendedSite = siteStats.reduce((min, site) => 
-    site.count < min.count ? site : min
-  , siteStats[0]);
+  const allowedFront = useMemo(
+    () => allowedIds.filter((id) => ALL_FRONT_SITE_IDS.includes(id as (typeof ALL_FRONT_SITE_IDS)[number])),
+    [allowedIds]
+  );
+  const allowedBack = useMemo(() => allowedIds.filter((id) => BACK_SITE_IDS.includes(id as (typeof BACK_SITE_IDS)[number])), [allowedIds]);
 
-  // Find last used site
-  const lastUsedSite = administeredInjections.length > 0
-    ? siteStats.find(s => s.id === administeredInjections[0].site)
-    : null;
+  const storedCycle = Array.isArray(settings?.rotationCycle) ? (settings.rotationCycle as string[]) : null;
+  const cycle = useMemo(() => resolveRotationCycle(allowedFront, storedCycle), [allowedFront, storedCycle]);
+
+  const administered = useMemo(
+    () => injections.filter((injection) => injection.status === 'administered'),
+    [injections]
+  );
+
+  const siteStats = useMemo(
+    () =>
+      ALL_SITES.map((site) => {
+        const siteInjections = administered
+          .filter((injection) => injection.site === site.id)
+          .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0));
+        return {
+          ...site,
+          count: siteInjections.length,
+          lastUsed: siteInjections[0]?.administeredAt ?? null,
+          injections: siteInjections,
+        };
+      }),
+    [administered]
+  );
+
+  const injectionSiteById = useMemo(() => {
+    const map = new Map<string, string | null | undefined>();
+    for (const injection of injections) map.set(injection.id, injection.site);
+    return map;
+  }, [injections]);
+
+  const reactionCounts = useMemo(
+    () => reactionsBySite(sideEffects, injectionSiteById),
+    [sideEffects, injectionSiteById]
+  );
+  const repeatedReactionIds = useMemo(
+    () => Object.entries(reactionCounts).filter(([, count]) => count >= 2).map(([id]) => id),
+    [reactionCounts]
+  );
+
+  const recommendedId = useMemo(
+    () =>
+      recommendedSiteId(
+        cycle,
+        siteStats.map((site) => ({ id: site.id, count: site.count, lastUsed: site.lastUsed }))
+      ) ?? allowedFront[0],
+    [cycle, siteStats, allowedFront]
+  );
+  const recommendedSite = ALL_SITES.find((site) => site.id === recommendedId) ?? BODY_SITES[0];
+  const recommendedStats = siteStats.find((site) => site.id === recommendedSite.id) ?? null;
+  const queue = useMemo(() => rotationQueue(cycle, recommendedId), [cycle, recommendedId]);
+
+  const lastUsedSite = useMemo(() => {
+    const latest = [...administered]
+      .filter((injection) => injection.site)
+      .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))[0];
+    return latest?.site ? ALL_SITES.find((site) => site.id === latest.site) ?? null : null;
+  }, [administered]);
+
+  const selectedSite = selectedId ? ALL_SITES.find((site) => site.id === selectedId) ?? null : null;
+  const selectedStats = selectedSite ? siteStats.find((site) => site.id === selectedSite.id) : null;
+
+  const saveCycle = (next: string[]) => {
+    updateSetting.mutate({ key: 'rotationCycle', value: next });
+  };
+
+  const toggleSite = (id: string) => {
+    saveCycle(toggleInCycle(cycle, id, allowedFront));
+  };
+
+  const moveSite = (id: string, delta: number) => {
+    saveCycle(moveInCycle(cycle, id, delta));
+  };
+
+  const selectedReactionCount = selectedSite ? reactionCounts[selectedSite.id] ?? 0 : 0;
+  const displaySites = view === 'back' ? BODY_SITES_BACK.filter((site) => allowedIds.includes(site.id)) : BODY_SITES.filter((site) => allowedIds.includes(site.id));
 
   if (!activeMed) {
     return (
@@ -71,74 +149,95 @@ export default function InjectionSitesScreen() {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      {/* Header */}
       <ScreenHeader
-        title="Rotação de Locais"
-        subtitle={`${activeMed.name} • Visualize e planeje seus locais`}
+        title="Rotação de locais"
+        subtitle={`${activeMed.name} · planeje e acompanhe os locais de aplicação`}
       />
 
       {/* Recomendação */}
       <Card style={styles.recommendCard}>
         <View style={styles.recommendHeader}>
           <View style={styles.recommendIcon}>
-            <AppIcon name="checkmark-circle" size={22} color="#0284c7" />
+            <Ionicons name="checkmark-circle" size={24} color="#0284c7" />
           </View>
           <View style={styles.recommendInfo}>
-            <Text style={styles.recommendTitle}>Local Recomendado</Text>
+            <Text style={styles.recommendTitle}>Local recomendado</Text>
             <Text style={styles.recommendSite}>{recommendedSite.label}</Text>
             <Text style={styles.recommendReason}>
-              {recommendedSite.count === 0 ? 'Nunca usado' : `Usado ${recommendedSite.count}x • Último: ${recommendedSite.lastUsed ? formatDate(recommendedSite.lastUsed, true) : 'há muito tempo'}`}
+              {queue.length <= 1
+                ? 'Ative mais locais no ciclo abaixo para alternar.'
+                : !recommendedStats || recommendedStats.count === 0
+                ? 'Ainda não usado · próximo do ciclo'
+                : `Usado ${recommendedStats.count}x · último ${recommendedStats.lastUsed ? formatTimeAgo(recommendedStats.lastUsed) : 'há muito tempo'}`}
             </Text>
           </View>
         </View>
         <View style={styles.recommendStats}>
           <View style={styles.recommendStat}>
-            <Text style={styles.recommendStatValue}>{recommendedSite.count}</Text>
+            <Text style={styles.recommendStatValue}>{recommendedStats?.count ?? 0}</Text>
             <Text style={styles.recommendStatLabel}>Aplicações</Text>
           </View>
           <View style={styles.recommendStat}>
-            <Text style={styles.recommendStatValue}>
-              {recommendedSite.lastUsed ? formatDate(recommendedSite.lastUsed, true) : 'Nunca'}
+            <Text style={styles.recommendStatValue} numberOfLines={1}>
+              {recommendedStats?.lastUsed ? formatDateOnly(recommendedStats.lastUsed) : 'Nunca'}
             </Text>
             <Text style={styles.recommendStatLabel}>Último uso</Text>
+          </View>
+          <View style={styles.recommendStat}>
+            <Text style={styles.recommendStatValue}>{cycle.length}</Text>
+            <Text style={styles.recommendStatLabel}>Locais ativos</Text>
           </View>
         </View>
       </Card>
 
-      {/* Mapa Corporal */}
+      {/* Mapa corporal */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Mapa Corporal</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Mapa corporal</Text>
+          {allowedBack.length > 0 && (
+            <View style={styles.viewToggle}>
+              {([
+                ['front', 'Frente'],
+                ['back', 'Costas'],
+              ] as const).map(([mode, label]) => {
+                const active = view === mode;
+                return (
+                  <TouchableOpacity
+                    key={mode}
+                    style={[styles.viewToggleBtn, active && styles.viewToggleBtnActive]}
+                    onPress={() => setView(mode)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.viewToggleText, active && styles.viewToggleTextActive]}>{label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+        </View>
         <Card style={styles.bodyMapCard}>
           <View style={styles.bodyMap}>
             <BodySiteMap
-              height={320}
-              selectedId={selectedSite?.id}
-              recommendedId={recommendedSite.id}
+              height={420}
+              sites={displaySites}
+              selectedId={selectedId}
+              recommendedId={recommendedId}
               lastUsedId={lastUsedSite?.id}
-              onSelect={(site) =>
-                setSelectedSite(INJECTION_SITES.find((item) => item.id === site.id) ?? null)
-              }
+              alertIds={repeatedReactionIds}
+              onSelect={(site) => setSelectedId(site.id)}
             />
           </View>
-
-          {/* Legenda */}
+          <Text style={styles.mapHint}>Toque em um ponto para ver o histórico e as reações daquele local.</Text>
           <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendColor, { backgroundColor: AREA_COLORS.abdomen }]} />
-              <Text style={styles.legendText}>Abdômen</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendColor, { backgroundColor: AREA_COLORS.thigh }]} />
-              <Text style={styles.legendText}>Coxas</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendColor, { backgroundColor: AREA_COLORS.arm }]} />
-              <Text style={styles.legendText}>Braços</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={styles.legendPin} />
-              <Text style={styles.legendText}>Locais</Text>
-            </View>
+            {(['abdomen', 'thigh', 'arm', 'back'] as const).map((area) =>
+              displaySites.some((site) => site.area === area) ? (
+                <View key={area} style={styles.legendItem}>
+                  <View style={[styles.legendColor, { backgroundColor: AREA_COLORS[area] }]} />
+                  <Text style={styles.legendText}>{AREA_LABELS[area]}</Text>
+                </View>
+              ) : null
+            )}
             <View style={styles.legendItem}>
               <View style={styles.legendPinRecommended} />
               <Text style={styles.legendText}>Recomendado</Text>
@@ -147,111 +246,212 @@ export default function InjectionSitesScreen() {
               <View style={styles.legendPinLastUsed} />
               <Text style={styles.legendText}>Último usado</Text>
             </View>
+            <View style={styles.legendItem}>
+              <View style={styles.legendPinAlert} />
+              <Text style={styles.legendText}>Reações repetidas</Text>
+            </View>
           </View>
         </Card>
       </View>
 
-      {/* Estatísticas por Local */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Estatísticas por Local</Text>
-        <View style={styles.grid}>
-          {siteStats.map(site => (
-            <Card key={site.id} style={[styles.siteStatCard, selectedSite?.id === site.id && styles.siteStatCardSelected]} onPress={() => { setSelectedSite(site); }}>
-              <View style={styles.siteStatHeader}>
-                <View style={[styles.siteStatIcon, { backgroundColor: AREA_COLORS[site.area] + '20' }]}>
-                  <AppIcon name="location" size={18} color={AREA_COLORS[site.area]} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.siteStatName} numberOfLines={2}>{site.label}</Text>
-                  <Text style={styles.siteStatArea}>{site.area === 'abdomen' ? 'Abdômen' : site.area === 'thigh' ? 'Coxa' : 'Braço'}</Text>
-                </View>
-              </View>
-              <View style={styles.siteStatStats}>
-                <View style={styles.siteStatItem}>
-                  <Text style={styles.siteStatValue}>{site.count}</Text>
-                  <Text style={styles.siteStatLabel}>Total</Text>
-                </View>
-                <View style={styles.siteStatItem}>
-                  <Text style={styles.siteStatValue} numberOfLines={1}>
-                    {site.lastUsed ? formatDate(site.lastUsed, true) : 'Nunca'}
-                  </Text>
-                  <Text style={styles.siteStatLabel}>Último</Text>
-                </View>
-              </View>
-              {site.id === recommendedSite.id && (
-                <Badge variant="success" size="small" style={styles.recommendedBadge}>Recomendado</Badge>
-              )}
-              {site.id === lastUsedSite?.id && (
-                <Badge variant="info" size="small" style={styles.recommendedBadge}>Último usado</Badge>
-              )}
-            </Card>
-          ))}
-        </View>
-      </View>
-
-      {/* Histórico do Local Selecionado */}
+      {/* Histórico do local selecionado */}
       {selectedSite && (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Histórico: {selectedSite.label}</Text>
-            <Button variant="ghost" size="small" onPress={() => { setSelectedSite(null); }}>
+            <Button variant="ghost" size="small" onPress={() => setSelectedId(null)}>
               Fechar
             </Button>
           </View>
-          <Card style={styles.historyCard}>
-            <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled>
-              {injections
-                .filter(i => i.site === selectedSite.id && i.status === 'administered')
-                .sort((a, b) => (b.administeredAt ?? 0) - (a.administeredAt ?? 0))
-                .map(inj => (
-                  <View key={inj.id} style={styles.historyItem}>
-                    <View style={styles.historyItemDate}>
-                      <Text style={styles.historyItemDay}>{new Date(inj.administeredAt!).getDate()}</Text>
-                      <Text style={styles.historyItemMonth}>{new Date(inj.administeredAt!).toLocaleDateString('pt-BR', { month: 'short' })}</Text>
+          <Card padding={12}>
+            {(selectedStats?.injections.length ?? 0) === 0 ? (
+              <Text style={styles.noHistory}>Nenhuma injeção registrada neste local ainda.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 300 }} nestedScrollEnabled>
+                {selectedStats!.injections.map((inj) => {
+                  const reactions = sideEffects.filter(
+                    (effect) => effect.injectionId === inj.id && isInjectionSiteReaction(effect.name)
+                  );
+                  return (
+                    <View key={inj.id} style={styles.historyItem}>
+                      <View style={styles.historyItemDate}>
+                        <Text style={styles.historyItemDay}>{new Date(inj.administeredAt ?? inj.scheduledAt).getDate()}</Text>
+                        <Text style={styles.historyItemMonth}>
+                          {new Date(inj.administeredAt ?? inj.scheduledAt).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.historyItemDose}>
+                          {String(inj.dose).replace('.', ',')} {inj.doseUnit}
+                        </Text>
+                        <Text style={styles.historyItemTime}>
+                          {formatDate(inj.administeredAt ?? inj.scheduledAt)} · {formatTimeAgo(inj.administeredAt ?? inj.scheduledAt)}
+                        </Text>
+                        {inj.notes ? <Text style={styles.historyItemNotes}>{inj.notes}</Text> : null}
+                        {reactions.length > 0 && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                            <Badge variant="warning" size="small">
+                              Reação no local ({reactions.length})
+                            </Badge>
+                          </View>
+                        )}
+                      </View>
                     </View>
-                    <View style={styles.historyItemInfo}>
-                      <Text style={styles.historyItemTime}>{new Date(inj.administeredAt!).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</Text>
-                      <Text style={styles.historyItemDose}>{inj.dose} {inj.doseUnit}</Text>
-                    </View>
-                    {inj.notes && <Text style={styles.historyItemNotes}>{inj.notes}</Text>}
-                  </View>
-                ))}
-              {injections.filter(i => i.site === selectedSite.id && i.status === 'administered').length === 0 && (
-                <Text style={styles.noHistory}>Nenhuma injeção neste local ainda</Text>
-              )}
-            </ScrollView>
+                  );
+                })}
+                {selectedReactionCount >= 2 && (
+                  <Text style={styles.reactionWarning}>
+                    Este local tem {selectedReactionCount} reações registradas. Considere alternar com outro local e falar com sua equipe de saúde.
+                  </Text>
+                )}
+              </ScrollView>
+            )}
           </Card>
         </View>
       )}
 
-      {/* Rotação Sugerida */}
+      {/* Estatísticas por local */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Próxima Rotação Sugerida</Text>
+        <Text style={styles.sectionTitle}>Estatísticas por local</Text>
+        <View style={styles.grid}>
+          {siteStats
+            .filter((site) => allowedIds.includes(site.id))
+            .map((site) => {
+              const reactions = reactionCounts[site.id] ?? 0;
+              const repeated = reactions >= 2;
+              const active = cycle.includes(site.id);
+              return (
+                <Card
+                  key={site.id}
+                  style={[
+                    styles.siteStatCard,
+                    selectedId === site.id && styles.siteStatCardSelected,
+                    repeated && styles.siteStatCardAlert,
+                    !active && styles.siteStatCardInactive,
+                  ]}
+                  onPress={() => setSelectedId(site.id)}
+                >
+                  <View style={styles.siteStatHeader}>
+                    <View style={[styles.siteStatIcon, { backgroundColor: `${AREA_COLORS[site.area]}1f` }]}>
+                      <AppIcon name="location" size={18} color={AREA_COLORS[site.area]} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.siteStatName} numberOfLines={2}>{site.label}</Text>
+                      <Text style={styles.siteStatArea}>
+                        {AREA_LABELS[site.area]}
+                        {!active ? ' · fora do ciclo' : ''}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.siteStatStats}>
+                    <View style={styles.siteStatItem}>
+                      <Text style={styles.siteStatValue}>{site.count}</Text>
+                      <Text style={styles.siteStatLabel}>Total</Text>
+                    </View>
+                    <View style={styles.siteStatItem}>
+                      <Text style={styles.siteStatValue} numberOfLines={1}>
+                        {site.lastUsed ? formatDateOnly(site.lastUsed) : 'Nunca'}
+                      </Text>
+                      <Text style={styles.siteStatLabel}>Último</Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {site.id === recommendedId && <Badge variant="brand" size="small">Recomendado</Badge>}
+                    {site.id === lastUsedSite?.id && <Badge variant="info" size="small">Último usado</Badge>}
+                    {reactions > 0 && (
+                      <Badge variant={repeated ? 'danger' : 'warning'} size="small">
+                        {repeated ? `Reações repetidas (${reactions})` : `1 reação no local`}
+                      </Badge>
+                    )}
+                  </View>
+                </Card>
+              );
+            })}
+        </View>
+      </View>
+
+      {/* Próxima rotação sugerida */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Próxima rotação sugerida</Text>
         <Card style={styles.rotationCard}>
-          <View style={styles.rotationSteps}>
-            {INJECTION_SITES.filter(s => s.area === recommendedSite.area).map((site, idx) => (
-              <View key={site.id} style={styles.rotationStep}>
-                <View style={[
-                  styles.rotationStepCircle,
-                  site.id === recommendedSite.id && styles.rotationStepCircleCurrent,
-                ]}>
-                  <Text
-                    style={[
-                      styles.rotationStepNumber,
-                      site.id === recommendedSite.id && styles.rotationStepNumberCurrent,
-                    ]}
-                  >
-                    {idx + 1}
-                  </Text>
-                </View>
-                <Text style={styles.rotationStepLabel}>{site.label}</Text>
-              </View>
-            ))}
-          </View>
+          {queue.length === 0 ? (
+            <Text style={styles.rotationNote}>Nenhum local ativo. Ative ao menos um local abaixo.</Text>
+          ) : (
+            <View style={styles.queueRow}>
+              {queue.map((id, index) => {
+                const site = ALL_SITES.find((item) => item.id === id);
+                if (!site) return null;
+                return (
+                  <View key={id} style={styles.queueStep}>
+                    <View style={[styles.queueCircle, index === 0 && styles.queueCircleCurrent, repeatedReactionIds.includes(id) && styles.queueCircleAlert]}>
+                      <Text style={[styles.queueNumber, index === 0 && styles.queueNumberCurrent]}>{index + 1}</Text>
+                    </View>
+                    <Text style={[styles.queueLabel, index === 0 && styles.queueLabelCurrent]} numberOfLines={2}>
+                      {site.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
           <Text style={styles.rotationNote}>
-            Alterne entre os locais da mesma área para evitar lipodistrofia. 
-            A rotação ideal é a cada aplicação.
+            O ciclo segue a ordem abaixo. A sugestão prioriza o local menos usado e nunca usados. Ajuste conforme a orientação da sua equipe de saúde.
           </Text>
+
+          <View style={styles.cycleEditor}>
+            <Text style={styles.cycleTitle}>Locais do ciclo (ordem e regiões)</Text>
+            {BODY_SITES.filter((site) => allowedIds.includes(site.id)).map((site) => {
+              const active = cycle.includes(site.id);
+              const index = cycle.indexOf(site.id);
+              return (
+                <View key={site.id} style={styles.cycleRow}>
+                  <TouchableOpacity
+                    style={styles.cycleCheck}
+                    onPress={() => toggleSite(site.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={`${active ? 'Desativar' : 'Ativar'} ${site.label} no ciclo`}
+                    hitSlop={4}
+                  >
+                    <Ionicons name={active ? 'checkbox' : 'square-outline'} size={22} color={active ? '#0284c7' : '#a3a3a3'} />
+                  </TouchableOpacity>
+                  <Text style={[styles.cycleLabel, !active && styles.cycleLabelOff]} numberOfLines={1}>
+                    {site.label}
+                    {active && index >= 0 ? ` · ${index + 1}º` : ''}
+                  </Text>
+                  {active && (
+                    <>
+                      <TouchableOpacity
+                        style={styles.cycleArrow}
+                        onPress={() => moveSite(site.id, -1)}
+                        disabled={index <= 0}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Subir ${site.label} no ciclo`}
+                        hitSlop={4}
+                      >
+                        <Ionicons name="chevron-up" size={18} color={index <= 0 ? '#d4d4d4' : '#0369a1'} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.cycleArrow}
+                        onPress={() => moveSite(site.id, 1)}
+                        disabled={index >= cycle.length - 1}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Descer ${site.label} no ciclo`}
+                        hitSlop={4}
+                      >
+                        <Ionicons name="chevron-down" size={18} color={index >= cycle.length - 1 ? '#d4d4d4' : '#0369a1'} />
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
+              );
+            })}
+            {storedCycle != null && (
+              <Button variant="ghost" size="small" onPress={() => saveCycle([])}>
+                Restaurar ordem padrão (todos os locais)
+              </Button>
+            )}
+          </View>
         </Card>
       </View>
     </ScrollView>
@@ -259,83 +459,79 @@ export default function InjectionSitesScreen() {
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 40, gap: 20 },
-  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#f2f5f9' },
-  emptyIcon: { fontSize: 64, marginBottom: 16 },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#18181b', marginBottom: 8 },
-  emptyDesc: { fontSize: 14, color: '#71717a', textAlign: 'center', marginBottom: 24 },
-  header: { gap: 4 },
-  pageTitle: { fontSize: 28, fontWeight: '700', color: '#18181b' },
-  pageSubtitle: { fontSize: 14, color: '#71717a' },
-  section: { gap: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  recommendCard: { padding: 16, backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 1 },
-  recommendHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 },
-  recommendIcon: { width: 48, height: 48, borderRadius: 12, backgroundColor: '#16a34a20', justifyContent: 'center', alignItems: 'center' },
-  recommendIconText: { fontSize: 24 },
+  scroll: { flex: 1, backgroundColor: '#ffffff' },
+  content: { padding: 20, paddingBottom: 80, gap: 18 },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, backgroundColor: '#ffffff' },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#171717', marginBottom: 8 },
+  emptyDesc: { fontSize: 14, color: '#6b6b6b', textAlign: 'center', marginBottom: 24 },
+  section: { gap: 10 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#171717' },
+  recommendCard: { padding: 16, gap: 14, backgroundColor: '#e0f2fe' },
+  recommendHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  recommendIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#ffffff', justifyContent: 'center', alignItems: 'center' },
   recommendInfo: { flex: 1 },
-  recommendTitle: { fontSize: 14, color: '#71717a', marginBottom: 2 },
-  recommendSite: { fontSize: 20, fontWeight: '700', color: '#16a34a' },
-  recommendReason: { fontSize: 13, color: '#166534', marginTop: 2 },
-  recommendStats: { flexDirection: 'row', gap: 24 },
-  recommendStat: { flex: 1, alignItems: 'center', paddingVertical: 12, backgroundColor: '#fff', borderRadius: 8 },
-  recommendStatValue: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  recommendStatLabel: { fontSize: 11, color: '#71717a', marginTop: 2 },
+  recommendTitle: { fontSize: 12.5, color: '#075985', fontWeight: '600' },
+  recommendSite: { fontSize: 19, fontWeight: '700', color: '#0c4a6e' },
+  recommendReason: { fontSize: 12.5, color: '#075985', marginTop: 2, lineHeight: 17 },
+  recommendStats: { flexDirection: 'row', gap: 8 },
+  recommendStat: { flex: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: '#ffffff', borderRadius: 12 },
+  recommendStatValue: { fontSize: 16, fontWeight: '700', color: '#171717' },
+  recommendStatLabel: { fontSize: 10.5, color: '#6b6b6b', marginTop: 2, textTransform: 'uppercase' },
+  viewToggle: { flexDirection: 'row', backgroundColor: '#f0f0f0', borderRadius: 999, padding: 3, gap: 2 },
+  viewToggleBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  viewToggleBtnActive: { backgroundColor: '#ffffff' },
+  viewToggleText: { fontSize: 12.5, fontWeight: '600', color: '#6b6b6b' },
+  viewToggleTextActive: { color: '#0369a1', fontWeight: '700' },
   bodyMapCard: { padding: 0, overflow: 'hidden' },
-  bodyMap: { height: 400, position: 'relative' },
-  bodyOutline: { flex: 1, position: 'relative' },
-  head: { position: 'absolute', top: '2%', left: '50%', marginLeft: -22, width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  armLeft: { position: 'absolute', top: '17%', left: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  armRight: { position: 'absolute', top: '17%', right: '12%', width: '10%', height: '28%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  torso: { position: 'absolute', top: '17%', left: '28%', width: '44%', height: '40%', borderRadius: 20, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  legLeft: { position: 'absolute', top: '58%', left: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  legRight: { position: 'absolute', top: '58%', right: '30%', width: '17%', height: '32%', borderRadius: 16, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0' },
-  sitePin: { position: 'absolute', transform: [{ translateX: -12 }, { translateY: -12 }], zIndex: 10 },
-  sitePinSelected: { zIndex: 20, transform: [{ translateX: -12 }, { translateY: -12 }, { scale: 1.3 }] },
-  sitePinRecommended: { zIndex: 15, transform: [{ translateX: -12 }, { translateY: -12 }] },
-  sitePinLastUsed: { zIndex: 15 },
-  sitePinDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },
-  sitePinLabel: { fontSize: 10 },
-  sitePinRecommended_dot: { borderColor: '#f97316', backgroundColor: '#fff7ed' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legendColor: { width: 16, height: 16, borderRadius: 4 },
-  legendPin: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff', borderWidth: 2, borderColor: '#16a34a' },
-  legendPinRecommended: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff7ed', borderWidth: 2, borderColor: '#f97316' },
-  legendPinLastUsed: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#dbeafe', borderWidth: 2, borderColor: '#3b82f6' },
+  bodyMap: { paddingVertical: 12, alignItems: 'center' },
+  mapHint: { fontSize: 12, color: '#6b6b6b', textAlign: 'center', paddingHorizontal: 16 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, padding: 16, borderTopWidth: 1, borderTopColor: '#ececec', justifyContent: 'center' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendColor: { width: 14, height: 14, borderRadius: 4 },
+  legendPin: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#ffffff', borderWidth: 2, borderColor: '#0284c7' },
+  legendPinRecommended: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#0284c7', borderWidth: 2, borderColor: '#0284c7' },
+  legendPinLastUsed: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#e0f2fe', borderWidth: 2, borderColor: '#0284c7' },
+  legendPinAlert: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#ffffff', borderWidth: 2, borderColor: '#dc2626' },
   legendText: { fontSize: 12, color: '#52525b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  siteStatCard: { flexBasis: '47%', flexGrow: 1, minWidth: 160, padding: 14, borderWidth: 1 },
-  siteStatCardSelected: { borderColor: '#16a34a', borderWidth: 2, backgroundColor: '#f0fdf4' },
-  siteStatHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  siteStatIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  siteStatIconText: { fontSize: 18 },
-  siteStatName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  siteStatArea: { fontSize: 11, color: '#71717a' },
-  siteStatStats: { flexDirection: 'row', gap: 12 },
+  siteStatCard: { flexBasis: '47%', flexGrow: 1, minWidth: 150, padding: 14 },
+  siteStatCardSelected: { borderWidth: 2, borderColor: '#0284c7' },
+  siteStatCardAlert: { backgroundColor: '#fef2f2' },
+  siteStatCardInactive: { opacity: 0.6 },
+  siteStatHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  siteStatIcon: { width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  siteStatName: { fontSize: 14.5, fontWeight: '600', color: '#171717' },
+  siteStatArea: { fontSize: 11, color: '#6b6b6b' },
+  siteStatStats: { flexDirection: 'row', gap: 10 },
   siteStatItem: { flex: 1, minWidth: 0 },
-  siteStatValue: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  siteStatLabel: { fontSize: 11, color: '#71717a', marginTop: 2 },
-  recommendedBadge: { marginTop: 12, alignSelf: 'flex-start' },
-  historyCard: { padding: 16, maxHeight: 300 },
-  historyItem: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eef2f7' },
-  historyItemDate: { alignItems: 'center', minWidth: 50 },
-  historyItemDay: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  historyItemMonth: { fontSize: 10, color: '#71717a', textTransform: 'uppercase' },
-  historyItemInfo: { flex: 1 },
-  historyItemTime: { fontSize: 13, color: '#71717a' },
-  historyItemDose: { fontSize: 16, fontWeight: '600', color: '#18181b', marginTop: 2 },
-  historyItemNotes: { fontSize: 12, color: '#71717a', marginTop: 4, fontStyle: 'italic' },
-  noHistory: { textAlign: 'center', color: '#a1a1aa', padding: 20 },
-  rotationCard: { padding: 16 },
-  rotationSteps: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', marginBottom: 16 },
-  rotationStep: { alignItems: 'center', gap: 8 },
-  rotationStepCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#eef2f7', borderWidth: 2, borderColor: '#e4e9f0', justifyContent: 'center', alignItems: 'center' },
-  rotationStepCircleCurrent: { backgroundColor: '#16a34a', borderColor: '#16a34a' },
-  rotationStepNumber: { fontSize: 18, fontWeight: '700', color: '#71717a' },
-  rotationStepNumberCurrent: { color: '#fff' },
-  rotationStepLabel: { fontSize: 11, color: '#52525b', textAlign: 'center', maxWidth: 80 },
-  rotationNote: { fontSize: 13, color: '#71717a', textAlign: 'center', lineHeight: 20 },
+  siteStatValue: { fontSize: 16, fontWeight: '700', color: '#171717' },
+  siteStatLabel: { fontSize: 10.5, color: '#6b6b6b', marginTop: 2, textTransform: 'uppercase' },
+  historyItem: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#ececec' },
+  historyItemDate: { alignItems: 'center', minWidth: 40 },
+  historyItemDay: { fontSize: 18, fontWeight: '700', color: '#171717' },
+  historyItemMonth: { fontSize: 10, color: '#6b6b6b', textTransform: 'uppercase' },
+  historyItemDose: { fontSize: 15, fontWeight: '700', color: '#171717' },
+  historyItemTime: { fontSize: 12, color: '#6b6b6b', marginTop: 2 },
+  historyItemNotes: { fontSize: 12, color: '#6b6b6b', marginTop: 4, fontStyle: 'italic' },
+  reactionWarning: { fontSize: 12, color: '#991b1b', backgroundColor: '#fef2f2', borderRadius: 10, padding: 10, marginTop: 8, lineHeight: 17 },
+  noHistory: { textAlign: 'center', color: '#6b6b6b', padding: 20 },
+  rotationCard: { padding: 16, gap: 12 },
+  queueRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' },
+  queueStep: { alignItems: 'center', gap: 6, width: 76 },
+  queueCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#f0f0f0', borderWidth: 2, borderColor: '#e0e0e0', justifyContent: 'center', alignItems: 'center' },
+  queueCircleCurrent: { backgroundColor: '#0284c7', borderColor: '#0284c7' },
+  queueCircleAlert: { borderColor: '#dc2626' },
+  queueNumber: { fontSize: 16, fontWeight: '700', color: '#6b6b6b' },
+  queueNumberCurrent: { color: '#ffffff' },
+  queueLabel: { fontSize: 11.5, color: '#52525b', textAlign: 'center' },
+  queueLabelCurrent: { color: '#0369a1', fontWeight: '700' },
+  rotationNote: { fontSize: 12, color: '#6b6b6b', textAlign: 'center', lineHeight: 17 },
+  cycleEditor: { gap: 6, borderTopWidth: 1, borderTopColor: '#ececec', paddingTop: 10 },
+  cycleTitle: { fontSize: 13, fontWeight: '700', color: '#404040', marginBottom: 2 },
+  cycleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  cycleCheck: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cycleLabel: { flex: 1, fontSize: 13.5, fontWeight: '600', color: '#171717' },
+  cycleLabelOff: { color: '#a3a3a3', textDecorationLine: 'line-through' },
+  cycleArrow: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

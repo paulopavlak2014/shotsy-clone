@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon } from '@/components/ui';
 import { formatDose, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
+import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
 import { dateKey, monthLabel, monthMatrix } from '@/utils/dailyLog';
 import { isAppliedLate, normalizeToleranceDays } from '@/utils/adherence';
 import { inventoryWarnings } from '@/utils/inventory';
@@ -216,11 +217,29 @@ export default function InjectionsScreen() {
     }
   };
 
+  const rotationAllowed = (() => {
+    const fromCatalog = parseJson<string[]>(activeMed?.injectionSites ?? null, []);
+    const source = Array.isArray(fromCatalog) && fromCatalog.length > 0 ? fromCatalog : [...ALL_FRONT_SITE_IDS];
+    return source.filter((id) => (ALL_FRONT_SITE_IDS as readonly string[]).includes(id));
+  })();
+  const rotationCycle = resolveRotationCycle(
+    rotationAllowed,
+    Array.isArray(settings?.rotationCycle) ? (settings.rotationCycle as string[]) : null
+  );
+  const recommendedRotationSite = recommendedSiteId(
+    rotationCycle,
+    rotationCycle.map((id) => {
+      const used = injections.filter((i) => i.status === 'administered' && i.site === id);
+      const lastUsed = used.reduce((max, i) => Math.max(max, i.administeredAt ?? 0), 0);
+      return { id, count: used.length, lastUsed };
+    })
+  );
+
   const openAdministerModal = (inj: typeof injections[0]) => {
     setEditingInjection(inj);
     setFormData({
       dose: String(activeMed?.currentDose || ''),
-      site: '',
+      site: recommendedRotationSite ?? '',
       notes: '',
       scheduledAt: inj.scheduledAt,
     });

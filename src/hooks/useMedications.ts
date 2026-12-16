@@ -42,6 +42,8 @@ export interface UserMedicationWithInfo {
   /** Meia-vida (horas) para a curva estimada de nível. Nulo = indisponível. */
   halfLifeHours: number | null;
   minIntervalDays: number | null;
+  /** JSON do catálogo com os locais permitidos (ex.: ["abdomen_left",...]). */
+  injectionSites: string | null;
   description: string | null;
   labelSource: string | null;
   isCustom: boolean | null;
@@ -83,6 +85,7 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     titrationSchedule: med?.titrationSchedule ?? null,
     halfLifeHours: med?.halfLifeHours ?? null,
     minIntervalDays: med?.minIntervalDays ?? null,
+    injectionSites: med?.injectionSites ?? null,
     description: med?.description ?? null,
     labelSource: med?.labelSource ?? null,
     isCustom: med?.isCustom ?? false,

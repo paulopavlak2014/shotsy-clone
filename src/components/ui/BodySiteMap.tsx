@@ -3,7 +3,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useTheme } from '@/theme';
 import { BODY_PATH, HEAD_PATH } from './bodySilhouette';
 
-export type BodyArea = 'abdomen' | 'thigh' | 'arm';
+export type BodyArea = 'abdomen' | 'thigh' | 'arm' | 'back';
 
 export interface BodySite {
   id: string;
@@ -27,12 +27,22 @@ export const BODY_SITES: BodySite[] = [
   { id: 'arm_right', label: 'Braço direito', area: 'arm', cx: 151, cy: 118 },
 ];
 
+/** Locais de costas (opcionais): só exibidos se o catálogo do medicamento listar. */
+export const BODY_SITES_BACK: BodySite[] = [
+  { id: 'back_left', label: 'Costas esquerda', area: 'back', cx: 72, cy: 176 },
+  { id: 'back_right', label: 'Costas direita', area: 'back', cx: 128, cy: 176 },
+];
+
 interface Props {
   height?: number;
   selectedId?: string | null;
   recommendedId?: string | null;
   lastUsedId?: string | null;
   onSelect?: (site: BodySite) => void;
+  /** Locais exibidos (padrão: frente). Use BODY_SITES_BACK para a vista de costas. */
+  sites?: BodySite[];
+  /** Destaque para locais com reações repetidas. */
+  alertIds?: string[];
 }
 
 /**
@@ -48,6 +58,8 @@ export function BodySiteMap({
   recommendedId,
   lastUsedId,
   onSelect,
+  sites = BODY_SITES,
+  alertIds = [],
 }: Props) {
   const { colors, isDark } = useTheme();
   const width = Math.round(height * 0.56);
@@ -69,8 +81,9 @@ export function BodySiteMap({
         {/* umbigo: referência do abdômen */}
         <Circle cx={100} cy={136} r={2.2} fill={detail} />
 
-        {BODY_SITES.map((site) => {
+        {sites.map((site) => {
           const isRecommended = site.id === recommendedId;
+          const hasAlert = alertIds.includes(site.id);
           const isSelected = site.id === selectedId;
           const isLastUsed = site.id === lastUsedId;
           const filled = isRecommended || isSelected;
@@ -90,7 +103,7 @@ export function BodySiteMap({
                 cy={site.cy}
                 r={isRecommended ? 10 : 8.5}
                 fill={filled ? colors.primary : isLastUsed ? colors.primarySoft : colors.surface}
-                stroke={filled || isLastUsed ? colors.primary : colors.textMuted}
+                stroke={hasAlert ? '#dc2626' : filled || isLastUsed ? colors.primary : colors.textMuted}
                 strokeWidth={isSelected ? 3.2 : 2}
                 onPress={() => onSelect?.(site)}
               />
