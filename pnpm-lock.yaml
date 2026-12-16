@@ -224,6 +224,9 @@ importers:
       expo-constants:
         specifier: ~15.4.0
         version: 15.4.6(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      expo-document-picker:
+        specifier: ~11.10.1
+        version: 11.10.1(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))
       expo-file-system:
         specifier: ~16.0.0
         version: 16.0.9(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))
@@ -3360,6 +3363,11 @@ packages:
 
   expo-constants@15.4.6:
     resolution: {integrity: sha512-vizE69dww2Vl0PTWWvDmK0Jo2/J+WzdcMZlA05YEnEYofQuhKxTVsiuipf79mSOmFavt4UQYC1UnzptzKyfmiQ==}
+    peerDependencies:
+      expo: '*'
+
+  expo-document-picker@11.10.1:
+    resolution: {integrity: sha512-A1MiLfyXQ+KxanRO5lYxYQy3ryV+25JHe5Ai/BLV+FJU0QXByUF+Y/dn35WVPx5gpdZXC8UJ4ejg5SKSoeconw==}
     peerDependencies:
       expo: '*'
 
@@ -9795,6 +9803,10 @@ snapshots:
       expo: 50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  expo-document-picker@11.10.1(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)):
+    dependencies:
+      expo: 50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)
 
   expo-file-system@16.0.9(expo@50.0.21(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/babel-preset@0.73.21(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.73.6(@babel/core@7.29.19(supports-color@8.1.1))(@babel/preset-env@7.29.17(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1))(react@18.2.0)(supports-color@8.1.1)):
     dependencies:

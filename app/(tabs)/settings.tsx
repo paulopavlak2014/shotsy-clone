@@ -15,6 +15,7 @@ import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPor
 import { normalizeMedKind, parseMedTimes, vitalMedicationKindInfo } from '@/utils/vitalMedications';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
 import {
   scheduleInjectionReminder,
   cancelInjectionReminder,
@@ -193,6 +194,7 @@ export default function SettingsScreen() {
   const [importVisible, setImportVisible] = useState(false);
   const [exportType, setExportType] = useState<'json' | 'csv'>('json');
   const [importText, setImportText] = useState('');
+  const [importFileName, setImportFileName] = useState('');
   // Segurança / backup criptografado
   const [pinVisible, setPinVisible] = useState(false);
   const [resetVisible, setResetVisible] = useState(false);
@@ -851,6 +853,39 @@ export default function SettingsScreen() {
     runExport(false);
   };
 
+  const handlePickBackupFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      let content = '';
+      if (Platform.OS === 'web' && asset.file) {
+        content = await asset.file.text();
+      } else if (Platform.OS === 'web') {
+        const response = await fetch(asset.uri);
+        content = await response.text();
+      } else {
+        content = await FileSystem.readAsStringAsync(asset.uri);
+      }
+      const trimmed = content.trim();
+      if (!trimmed) {
+        AppAlert.alert('Arquivo vazio', 'O arquivo escolhido não tem conteúdo.');
+        return;
+      }
+      setImportText(trimmed);
+      setImportFileName(asset.name || 'arquivo de backup');
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível ler o arquivo',
+        error instanceof Error ? error.message : 'Escolha um arquivo .json ou .shotsy.json exportado pelo Shotsy.'
+      );
+    }
+  };
+
   const handleImport = async () => {
     const text = importText.trim();
     if (!text) {
@@ -1137,9 +1172,10 @@ export default function SettingsScreen() {
       }
       setImportVisible(false);
       setImportText('');
+      setImportFileName('');
       setImportPassword('');
       AppAlert.alert(
-        'Importação concluída',
+        'Backup restaurado',
         `${created} registro(s) importado(s).${skipped ? ` ${skipped} já existiam e foram mantidos.` : ''}`
       );
     } catch (error) {
@@ -1898,9 +1934,9 @@ export default function SettingsScreen() {
             </Button>
           </View>
           <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Button variant="outline" fullWidth onPress={() => setImportVisible(true)}>
+            <Button variant="outline" fullWidth onPress={() => { setImportFileName(''); setImportVisible(true); }}>
               <Ionicons name="cloud-upload-outline" size={18} color="#3b82f6" />
-              <Text style={{ color: '#3b82f6', fontWeight: '600' }}> Importar Backup</Text>
+              <Text style={{ color: '#3b82f6', fontWeight: '600' }}> Restaurar Backup</Text>
             </Button>
           </View>
         </Card>
@@ -2197,13 +2233,24 @@ export default function SettingsScreen() {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setImportVisible(false)} />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Importar Backup</Text>
+              <Text style={styles.modalTitle}>Restaurar Backup</Text>
               <TouchableOpacity onPress={() => setImportVisible(false)} hitSlop={12}>
                 <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <Text style={styles.modalSectionTitle}>Cole o conteúdo do arquivo .json exportado</Text>
+              <Text style={styles.settingDesc}>
+                Escolha o arquivo de backup exportado pelo Shotsy (.json ou .shotsy.json, inclusive com senha) ou cole o
+                conteúdo abaixo. Nada é enviado para servidores.
+              </Text>
+              <Button variant="outline" fullWidth onPress={handlePickBackupFile}>
+                <Ionicons name="document-attach-outline" size={18} color="#3b82f6" />
+                <Text style={{ color: '#3b82f6', fontWeight: '700' }}> Escolher arquivo de backup</Text>
+              </Button>
+              {importFileName ? (
+                <Text style={styles.importFileHint}>Arquivo selecionado: {importFileName}</Text>
+              ) : null}
+              <Text style={styles.modalSectionTitle}>Ou cole o conteúdo do arquivo .json exportado</Text>
               <Input
                 value={importText}
                 onChangeText={setImportText}
@@ -2222,7 +2269,7 @@ export default function SettingsScreen() {
             </ScrollView>
             <View style={styles.modalFooter}>
               <Button variant="outline" onPress={() => setImportVisible(false)}>Cancelar</Button>
-              <Button variant="primary" onPress={handleImport}>Importar</Button>
+              <Button variant="primary" onPress={handleImport}>Restaurar</Button>
             </View>
           </View>
         </View>
@@ -2950,6 +2997,7 @@ const styles = themed({
   stepperBtnDisabled: { opacity: 0.4 },
   stepperValue: { minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: '800', color: '#18181b' },
   reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
+  importFileHint: { fontSize: 12.5, fontWeight: '600', color: '#166534', lineHeight: 18 },
   pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
   settingRow: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 {
   "name": "shotsy-clone",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "main": "expo-router/entry",
   "scripts": {
     "dev": "expo start",
@@ -36,6 +36,7 @@
     "expo": "~50.0.0",
     "expo-asset": "~9.0.2",
     "expo-constants": "~15.4.0",
+    "expo-document-picker": "~11.10.1",
     "expo-file-system": "~16.0.0",
     "expo-font": "~11.10.0",
     "expo-image-manipulator": "11.8.0",

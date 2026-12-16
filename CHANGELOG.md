@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.3] ? 2026-12-17
+
+### Backup e restaura??o
+- **Ajustes ? Backup & Dados ? Restaurar Backup**: agora ? poss?vel escolher o **arquivo de backup** exportado pelo Shotsy (`.json` ou `.shotsy.json`, inclusive criptografado) usando o seletor de arquivos do celular/navegador (`expo-document-picker`), sem precisar copiar e colar o conte?do.
+- O campo de colar JSON continua dispon?vel como alternativa; backups protegidos pedem a senha no pr?prio modal antes de restaurar.
+- Depend?ncia nativa adicionada: `expo-document-picker` (requer este novo APK).
+
 ## [1.11.2] ? 2026-12-16
 
 ### Corre??es mobile
