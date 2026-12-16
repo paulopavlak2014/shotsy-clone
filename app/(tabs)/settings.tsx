@@ -5,7 +5,7 @@ import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, Touchable
 import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
 import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
-import { formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
+import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
 import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useDeactivateUserMedication, useReactivateUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, UserMedicationWithInfo } from '@/hooks';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -19,6 +19,7 @@ import { themed, useTheme } from '@/theme';
 import { hashPin, isValidPin } from '@/utils/pin';
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encryptedBackup';
 import { biometricsAvailable } from '@/services/biometrics';
+import { AUTO_BACKUP_INTERVAL_DAYS, persistentStorageStatus, requestPersistentStorage, type PersistResult } from '@/utils/autoBackup';
 
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal' },
@@ -160,6 +161,11 @@ export default function SettingsScreen() {
   // Segurança / backup criptografado
   const [pinVisible, setPinVisible] = useState(false);
   const [resetVisible, setResetVisible] = useState(false);
+  const [persistStatus, setPersistStatus] = useState<PersistResult>('unsupported');
+
+  useEffect(() => {
+    persistentStorageStatus().then(setPersistStatus).catch(() => {});
+  }, []);
   const [resetText, setResetText] = useState('');
   const [pinValue, setPinValue] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
@@ -1178,6 +1184,82 @@ export default function SettingsScreen() {
               <Ionicons name="cloud-upload-outline" size={18} color="#3b82f6" />
               <Text style={{ color: '#3b82f6', fontWeight: '600' }}> Importar Backup</Text>
             </Button>
+          </View>
+        </Card>
+      </View>
+
+      {/* Backup automático e armazenamento */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Backup automático</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Backup periódico</Text>
+              <Text style={styles.settingDesc}>
+                Baixa um JSON completo no aparelho a cada intervalo. Nada é enviado para servidores.
+              </Text>
+            </View>
+            <Switch
+              value={!!settings?.autoBackupEnabled}
+              onValueChange={(value) => toggleSetting('autoBackupEnabled', value)}
+            />
+          </View>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Intervalo</Text>
+              <Text style={styles.settingDesc}>
+                {Number(settings?.lastAutoBackupAt) > 0
+                  ? `Último backup automático: ${formatDate(Number(settings?.lastAutoBackupAt))}`
+                  : 'Ainda não executado'}
+              </Text>
+            </View>
+            <View style={styles.themeOptions}>
+              {AUTO_BACKUP_INTERVAL_DAYS.map((days) => {
+                const active = Number(settings?.autoBackupIntervalDays ?? 7) === days;
+                return (
+                  <TouchableOpacity
+                    key={days}
+                    style={[styles.themeOption, active && styles.themeOptionSelected]}
+                    onPress={() => updateSetting.mutate({ key: 'autoBackupIntervalDays', value: days })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Backup a cada ${days} dias`}
+                  >
+                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{days}d</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+          <View style={[styles.settingRow, styles.settingRowLast]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Armazenamento persistente</Text>
+              <Text style={styles.settingDesc}>
+                {persistStatus === 'granted'
+                  ? 'Concedido: o navegador não deve limpar os dados automaticamente.'
+                  : persistStatus === 'denied'
+                  ? 'Não concedido: o navegador pode remover os dados se faltar espaço. Use backup.'
+                  : 'Disponível apenas na versão web (navegador).'}
+              </Text>
+            </View>
+            {persistStatus !== 'unsupported' && (
+              <Button
+                variant="outline"
+                size="small"
+                onPress={async () => {
+                  const result = await requestPersistentStorage();
+                  setPersistStatus(result);
+                  AppAlert.alert(
+                    'Armazenamento',
+                    result === 'granted'
+                      ? 'Armazenamento persistente concedido.'
+                      : 'O navegador não concedeu armazenamento persistente. Continue exportando backups.'
+                  );
+                }}
+              >
+                Solicitar
+              </Button>
+            )}
           </View>
         </Card>
       </View>

@@ -6,6 +6,7 @@ import { Providers } from '@/providers';
 import { ThemeProvider, useTheme } from '@/theme';
 import { DialogHost, WebShell, ErrorBoundary } from '@/components/ui';
 import { SecurityGate } from '@/components/security/SecurityGate';
+import { AutoBackup } from '@/components/AutoBackup';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 
@@ -49,6 +50,7 @@ function AppShell() {
         </Stack>
       </WebShell>
       <DialogHost />
+      <AutoBackup />
     </NavThemeProvider>
   );
 }

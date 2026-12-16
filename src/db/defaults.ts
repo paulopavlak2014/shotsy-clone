@@ -21,6 +21,10 @@ export const DEFAULT_SETTINGS = {
   /** Metas diarias opcionais (0 = sem meta). */
   dailyProteinGoalG: 0,
   dailyCalorieGoalKcal: 0,
+  /** Backup automatico periodico (JSON baixado no aparelho). */
+  autoBackupEnabled: false,
+  autoBackupIntervalDays: 7,
+  lastAutoBackupAt: 0,
   // Segurança local (nunca sai do dispositivo).
   securityLockEnabled: false,
   securityPinHash: '',
