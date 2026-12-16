@@ -1639,6 +1639,9 @@ export default function SettingsScreen() {
       {/* Lembretes */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Lembretes</Text>
+        <Text style={styles.sectionHint}>
+          Escolha o que quer lembrar e o horário ao lado de cada opção. No celular o alerta toca no aparelho; no navegador as preferências ficam salvas, mas o alerta do sistema não dispara.
+        </Text>
         <Card style={styles.settingsCard} tone="diary">
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
@@ -1646,16 +1649,12 @@ export default function SettingsScreen() {
               <Text style={styles.settingDesc}>
                 {notificationsSupported
                   ? reminderState
-                  : 'Indisponível no navegador: use o app Android para receber lembretes do sistema.'}
+                  : 'No navegador o alerta não dispara; no celular usa o horário escolhido.'}
               </Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.injectionReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('injectionReminderEnabled', v);
-              }}
+              value={!!settings?.injectionReminderEnabled}
+              onValueChange={(v) => toggleSetting('injectionReminderEnabled', v)}
             />
           </View>
           <View style={[styles.settingRow, styles.settingRowLast]}>
@@ -1671,35 +1670,27 @@ export default function SettingsScreen() {
             />
           </View>
           <Text style={styles.reminderNote}>
-            Lembretes agendados localmente no aparelho. No navegador os alertas do sistema não disparam.
-            “Mudança de dose” e “reabastecimento” automáticos dependem de dados que o app não acompanha.
+            Lembretes agendados localmente no aparelho. No navegador os alertas do sistema não disparam,
+            mas as preferências e horários ficam salvos para quando usar o app no celular.
           </Text>
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Lembrete semanal de pesagem</Text>
-              <Text style={styles.settingDesc}>Todo domingo às 09:00 no app Android. Não substitui orientação profissional.</Text>
+              <Text style={styles.settingDesc}>Todo domingo às 09:00 no app do celular. Não substitui orientação profissional.</Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.weeklyWeightReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('weeklyWeightReminderEnabled', v);
-              }}
+              value={!!settings?.weeklyWeightReminderEnabled}
+              onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
             />
           </View>
           <View style={[styles.settingRow, styles.settingRowLast]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.settingLabel}>Lembrete semanal de medidas</Text>
-              <Text style={styles.settingDesc}>Todo domingo às 09:10 no app Android.</Text>
+              <Text style={styles.settingDesc}>Todo domingo às 09:10 no app do celular.</Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.weeklyMeasuresReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('weeklyMeasuresReminderEnabled', v);
-              }}
+              value={!!settings?.weeklyMeasuresReminderEnabled}
+              onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
             />
           </View>
         </Card>
@@ -1711,27 +1702,22 @@ export default function SettingsScreen() {
               <Text style={styles.settingDesc}>Um lembrete diário para se hidratar no horário escolhido.</Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.waterReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('waterReminderEnabled', v);
-              }}
+              value={!!settings?.waterReminderEnabled}
+              onValueChange={(v) => toggleSetting('waterReminderEnabled', v)}
             />
           </View>
-          {notificationsSupported && settings?.waterReminderEnabled && (
-            <View style={styles.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>Horário da água</Text>
-              </View>
-              <TimeField
-                value={String(settings?.waterReminderTime ?? '10:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
-                step={30}
-                style={{ width: 130 }}
-              />
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Horário da água</Text>
+              <Text style={styles.settingDesc}>Horário do lembrete diário de água.</Text>
             </View>
-          )}
+            <TimeField
+              value={String(settings?.waterReminderTime ?? '10:00')}
+              onChange={(time) => updateSetting.mutate({ key: 'waterReminderTime', value: time })}
+              step={30}
+              style={{ width: 130 }}
+            />
+          </View>
 
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
@@ -1739,27 +1725,22 @@ export default function SettingsScreen() {
               <Text style={styles.settingDesc}>Aviso diário para registrar sua pressão, se quiser acompanhar.</Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.pressureReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('pressureReminderEnabled', v);
-              }}
+              value={!!settings?.pressureReminderEnabled}
+              onValueChange={(v) => toggleSetting('pressureReminderEnabled', v)}
             />
           </View>
-          {notificationsSupported && settings?.pressureReminderEnabled && (
-            <View style={styles.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>Horário da pressão</Text>
-              </View>
-              <TimeField
-                value={String(settings?.pressureReminderTime ?? '08:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
-                step={30}
-                style={{ width: 130 }}
-              />
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Horário da pressão</Text>
+              <Text style={styles.settingDesc}>Horário do lembrete diário de pressão.</Text>
             </View>
-          )}
+            <TimeField
+              value={String(settings?.pressureReminderTime ?? '08:00')}
+              onChange={(time) => updateSetting.mutate({ key: 'pressureReminderTime', value: time })}
+              step={30}
+              style={{ width: 130 }}
+            />
+          </View>
 
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
@@ -1767,27 +1748,22 @@ export default function SettingsScreen() {
               <Text style={styles.settingDesc}>Aviso diário para registrar sua glicemia, se quiser acompanhar.</Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.glucoseReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('glucoseReminderEnabled', v);
-              }}
+              value={!!settings?.glucoseReminderEnabled}
+              onValueChange={(v) => toggleSetting('glucoseReminderEnabled', v)}
             />
           </View>
-          {notificationsSupported && settings?.glucoseReminderEnabled && (
-            <View style={styles.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>Horário da glicemia</Text>
-              </View>
-              <TimeField
-                value={String(settings?.glucoseReminderTime ?? '08:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
-                step={30}
-                style={{ width: 130 }}
-              />
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Horário da glicemia</Text>
+              <Text style={styles.settingDesc}>Horário do lembrete diário de glicemia.</Text>
             </View>
-          )}
+            <TimeField
+              value={String(settings?.glucoseReminderTime ?? '08:00')}
+              onChange={(time) => updateSetting.mutate({ key: 'glucoseReminderTime', value: time })}
+              step={30}
+              style={{ width: 130 }}
+            />
+          </View>
 
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
@@ -1797,36 +1773,30 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Switch
-              value={notificationsSupported && !!settings?.stockReminderEnabled}
-              disabled={!notificationsSupported}
-              onValueChange={(v) => {
-                if (!notificationsSupported) return;
-                toggleSetting('stockReminderEnabled', v);
-              }}
+              value={!!settings?.stockReminderEnabled}
+              onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
             />
           </View>
-          {notificationsSupported && settings?.stockReminderEnabled && (
-            <View style={styles.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>Horário do aviso de estoque</Text>
-                <Text style={styles.settingDesc}>
-                  {stockReminderPlan
-                    ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                    : 'Adicione itens no Estoque para calcular o aviso.'}
-                </Text>
-              </View>
-              <TimeField
-                value={String(settings?.stockReminderTime ?? '09:00')}
-                onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
-                step={30}
-                style={{ width: 130 }}
-              />
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingLabel}>Horário do aviso de estoque</Text>
+              <Text style={styles.settingDesc}>
+                {stockReminderPlan
+                  ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Adicione itens no Estoque para calcular o aviso.'}
+              </Text>
             </View>
-          )}
+            <TimeField
+              value={String(settings?.stockReminderTime ?? '09:00')}
+              onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
+              step={30}
+              style={{ width: 130 }}
+            />
+          </View>
           <Text style={styles.reminderNote}>
             {notificationsSupported
               ? routineReminderState
-              : 'No navegador os lembretes do sistema não disparam; use o app instalado no celular.'}
+              : 'No navegador os lembretes do sistema não disparam; no app do celular eles são agendados automaticamente.'}
           </Text>
         </Card>
       </View>
