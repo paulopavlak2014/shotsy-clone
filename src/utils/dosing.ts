@@ -83,3 +83,15 @@ export function titrationIndexAtTime(
   });
   return index;
 }
+
+/** True quando o intervalo escolhido é menor que o mínimo cadastrado no catálogo. */
+export function isIntervalBelowMinimum(
+  intervalDays: number | null | undefined,
+  minIntervalDays: number | null | undefined
+): boolean {
+  const interval = Number(intervalDays);
+  const min = Number(minIntervalDays);
+  if (!Number.isFinite(interval) || interval <= 0) return false;
+  if (!Number.isFinite(min) || min <= 0) return false;
+  return interval < min;
+}

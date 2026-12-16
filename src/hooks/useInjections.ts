@@ -251,6 +251,7 @@ export function useGenerateInjectionSchedule() {
       titrationSteps,
       intervalDays,
       holdDose,
+      skipExisting,
     }: { 
       userMedicationId: string; 
       startDate: number; 
@@ -266,6 +267,8 @@ export function useGenerateInjectionSchedule() {
       intervalDays?: number | null;
       /** Mantém a dose atual sem aumentar. */
       holdDose?: boolean;
+      /** Se true, não apaga pendentes e ignora doses já agendadas no mesmo horário. */
+      skipExisting?: boolean;
     }) => {
       // Usa a dose do tratamento quando ela não é informada explicitamente.
       let resolvedDose = dose;
@@ -294,7 +297,7 @@ export function useGenerateInjectionSchedule() {
       const push = (when: Date) => {
         const at = when.getTime();
         schedule.push({
-          id: `inj_${at}_${schedule.length}`,
+          id: `inj_${at}_${Math.random().toString(36).slice(2, 7)}`,
           userMedicationId,
           scheduledAt: at,
           dose: steps.length ? doseAtTime(steps, start.getTime(), at, resolvedDose) : resolvedDose,
@@ -329,6 +332,23 @@ export function useGenerateInjectionSchedule() {
       }
       
       let replaced = 0;
+      const createdIds: string[] = [];
+      let ignored = 0;
+      if (skipExisting) {
+        const existing = db
+          .select()
+          .from(injections)
+          .where(and(eq(injections.userMedicationId, userMedicationId), eq(injections.status, 'pending')))
+          .all();
+        const existingTimes = new Set(existing.map((row) => row.scheduledAt));
+        const fresh = schedule.filter((item) => !existingTimes.has(item.scheduledAt));
+        ignored = schedule.length - fresh.length;
+        if (fresh.length > 0) {
+          db.insert(injections).values(fresh).run();
+          createdIds.push(...fresh.map((item) => item.id));
+        }
+        return { created: fresh.length, ignored, replaced: 0, firstPendingId: fresh[0]?.id ?? null, createdIds };
+      }
       if (schedule.length > 0) {
         // Substitui a agenda pendente em vez de acumular: gerar duas vezes
         // criava doses duplicadas no mesmo dia.
@@ -343,9 +363,10 @@ export function useGenerateInjectionSchedule() {
           replaced++;
         }
         db.insert(injections).values(schedule).run();
+        createdIds.push(...schedule.map((item) => item.id));
       }
-      
-      return { created: schedule.length, replaced, firstPendingId: schedule[0]?.id ?? null };
+
+      return { created: schedule.length, ignored, replaced, firstPendingId: schedule[0]?.id ?? null, createdIds };
     },
     // Sem invalidar, a lista de agendadas continuava vazia depois de gerar.
     onSuccess: () => {

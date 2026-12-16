@@ -40,6 +40,8 @@ export const medications = sqliteTable('medications', {
   maxDose: real('max_dose'),
   /** Meia-vida em horas, usada apenas para estimar o nível no corpo. Opcional. */
   halfLifeHours: real('half_life_hours'),
+  /** Intervalo minimo entre aplicacoes (dias), opcional e cadastrado pelo usuario no catalogo. */
+  minIntervalDays: integer('min_interval_days'),
   titrationSchedule: text('titration_schedule'), // JSON string
   injectionSites: text('injection_sites'), // JSON array
   color: text('color').default('#16a34a'),

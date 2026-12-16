@@ -99,6 +99,7 @@ interface CatalogForm {
   maxDose: string;
   /** Meia-vida em horas (opcional), para a curva estimada. */
   halfLifeHours: string;
+  minIntervalDays: string;
   frequency: string;
   color: string;
   icon: string;
@@ -114,6 +115,7 @@ const emptyCatalogForm = (): CatalogForm => ({
   doseUnit: 'mg',
   maxDose: '',
   halfLifeHours: '',
+  minIntervalDays: '',
   frequency: 'weekly',
   color: MED_COLORS[0],
   icon: MED_ICONS[0],
@@ -425,6 +427,7 @@ export default function SettingsScreen() {
       doseUnit: med.doseUnit ?? 'mg',
       maxDose: String(med.maxDose ?? ''),
       halfLifeHours: med.halfLifeHours != null ? String(med.halfLifeHours) : '',
+      minIntervalDays: med.minIntervalDays != null ? String(med.minIntervalDays) : '',
       frequency: med.frequency,
       color: med.color ?? MED_COLORS[0],
       icon: med.icon ?? MED_ICONS[0],
@@ -462,6 +465,13 @@ export default function SettingsScreen() {
       return;
     }
     const halfLifeHours = halfLifeParsed != null && Number.isFinite(halfLifeParsed) ? halfLifeParsed : null;
+    const minIntervalRaw = catalogForm.minIntervalDays.trim();
+    const minIntervalParsed = minIntervalRaw ? Number(minIntervalRaw.replace(',', '.')) : null;
+    if (minIntervalRaw && (minIntervalParsed == null || !Number.isFinite(minIntervalParsed) || minIntervalParsed <= 0 || minIntervalParsed > 365)) {
+      AppAlert.alert('Intervalo inv\u00e1lido', 'Informe o intervalo m\u00ednimo em dias (1 a 365) ou deixe em branco.');
+      return;
+    }
+    const minIntervalDays = minIntervalParsed != null && Number.isFinite(minIntervalParsed) ? Math.round(minIntervalParsed) : null;
 
     const payload = {
       name,
@@ -474,6 +484,7 @@ export default function SettingsScreen() {
       doseUnit: catalogForm.doseUnit || 'mg',
       maxDose,
       halfLifeHours,
+      minIntervalDays,
       color: catalogForm.color,
       icon: catalogForm.icon,
     };
@@ -2044,6 +2055,15 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
               placeholder="Opcional — ex.: 168"
               keyboardType="decimal-pad"
               helperText="Usada apenas para estimar o nível no corpo. Em branco = curva indisponível."
+            />
+
+            <Input
+              label="Intervalo m\u00ednimo entre aplica\u00e7\u00f5es (dias)"
+              value={String(form.minIntervalDays ?? '')}
+              onChangeText={(v) => setForm({ ...form, minIntervalDays: v })}
+              placeholder="Opcional \u2014 ex.: 7"
+              keyboardType="number-pad"
+              helperText="Usado no Planejador para avisar quando o intervalo escolhido for menor que o m\u00ednimo cadastrado."
             />
 
             <Text style={styles.modalSectionTitle}>Frequência</Text>

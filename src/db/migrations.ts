@@ -209,4 +209,6 @@ export const migrations: string[] = [
   `ALTER TABLE vital_signs ADD COLUMN context TEXT;`,
   `ALTER TABLE vital_signs ADD COLUMN pulse INTEGER;`,
   `ALTER TABLE vital_signs ADD COLUMN arm TEXT;`,
+  // Migration 008: intervalo minimo entre aplicacoes cadastrado no catalogo.
+  `ALTER TABLE medications ADD COLUMN min_interval_days INTEGER;`,
 ];

@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { intervalDaysFor, normalizeSteps, doseAtTime, stepStartDays } from '../../src/utils/dosing';
+import {
+  intervalDaysFor,
+  normalizeSteps,
+  doseAtTime,
+  stepStartDays,
+  isIntervalBelowMinimum,
+} from '../../src/utils/dosing';
 
 const DAY = 24 * 60 * 60 * 1000;
 const start = new Date(2026, 0, 1, 9, 0, 0, 0).getTime();
@@ -42,4 +48,11 @@ test('doseAtTime respeita a etapa vigente', () => {
 test('sem plano de titulação usa a dose base', () => {
   assert.equal(doseAtTime([], start, start + 100 * DAY, 1.25), 1.25);
   assert.equal(doseAtTime(null, start, start, 3), 3);
+});
+
+test('intervalo menor que o minimo do catalogo exige aviso', () => {
+  assert.equal(isIntervalBelowMinimum(5, 7), true);
+  assert.equal(isIntervalBelowMinimum(7, 7), false);
+  assert.equal(isIntervalBelowMinimum(5, null), false);
+  assert.equal(isIntervalBelowMinimum(0, 7), false);
 });
