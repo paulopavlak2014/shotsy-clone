@@ -72,11 +72,42 @@ export function Button({
   };
   const v = variantStyles[variant];
 
-  const isPlainString = typeof children === 'string' || typeof children === 'number';
   const focusStyle =
     focused && Platform.OS === 'web'
       ? ({ outlineWidth: 2, outlineColor: colors.primary, outlineStyle: 'solid', outlineOffset: 2 } as any)
       : null;
+
+  const computedTextStyle = [styles.text, { color: v.textColor, fontSize: s.fontSize }, textStyle];
+  // No Android, texto solto fora de <Text> derruba o app. Aqui qualquer
+  // sequência de strings/números (inclusive "Adicionar em {refeição}") é
+  // envolvida em um único <Text>; elementos (ícones, <Text> próprios) ficam
+  // como estão.
+  const renderChildren = () => {
+    if (typeof children === 'string' || typeof children === 'number') {
+      return <Text style={computedTextStyle}>{children}</Text>;
+    }
+    if (Array.isArray(children)) {
+      const meaningful = children.filter(
+        (child) => child !== null && child !== undefined && typeof child !== 'boolean'
+      );
+      if (
+        meaningful.length > 0 &&
+        meaningful.every((child) => typeof child === 'string' || typeof child === 'number')
+      ) {
+        return <Text style={computedTextStyle}>{meaningful.join('')}</Text>;
+      }
+      return meaningful.map((child, index) =>
+        typeof child === 'string' || typeof child === 'number' ? (
+          <Text key={`button-text-${index}`} style={computedTextStyle}>
+            {child}
+          </Text>
+        ) : (
+          child
+        )
+      );
+    }
+    return children;
+  };
 
   return (
     <Pressable
@@ -111,11 +142,7 @@ export function Button({
       ) : (
         <>
           {leftIcon}
-          {isPlainString ? (
-            <Text style={[styles.text, { color: v.textColor, fontSize: s.fontSize }, textStyle]}>{children}</Text>
-          ) : (
-            children
-          )}
+          {renderChildren()}
           {rightIcon}
         </>
       )}

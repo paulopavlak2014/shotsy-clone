@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.5] ? 2026-12-17
+
+### Corre??o ? erro ao adicionar alimentos no Android
+- Corrige **?Text strings must be rendered within a <Text> component?** ao escolher/adicionar um alimento (bot?es ?Adicionar em {refei??o}? e ?Adicionar {g} g em {refei??o}?).
+- Causa raiz: o componente base `Button` s? envolvia em `<Text>` quando o filho era uma ?nica string; com texto + valor din?mico (ex.: ?Adicionar em Almo?o?) os peda?os viravam texto solto dentro do `Pressable`.
+- `Button` agora agrupa qualquer sequ?ncia de strings/n?meros em um ?nico `<Text>` (ou envolve cada segmento quando h? ?cones/outros elementos), corrigindo todos os bot?es do app de uma vez ? inclusive ?Mostrar mais (N)? dos hist?ricos e ?Ver todos (N)?.
+
 ## [1.11.4] ? 2026-12-17
 
 ### In?cio
