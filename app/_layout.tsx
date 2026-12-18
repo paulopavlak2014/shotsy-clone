@@ -4,7 +4,7 @@ import { View, Text, ActivityIndicator, StyleSheet, Platform, Pressable } from '
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { Providers } from '@/providers';
 import { ThemeProvider, useTheme } from '@/theme';
-import { DialogHost, WebShell, ErrorBoundary } from '@/components/ui';
+import { DialogHost, WebShell, ErrorBoundary, BrandMark } from '@/components/ui';
 import { SecurityGate } from '@/components/security/SecurityGate';
 import { AutoBackup } from '@/components/AutoBackup';
 import { useEffect, useState } from 'react';
@@ -103,7 +103,8 @@ export default function RootLayout() {
   if (!ready) {
     return (
       <View style={styles.splash}>
-        <ActivityIndicator size="large" color="#0284c7" />
+        <BrandMark height={64} />
+        <ActivityIndicator size="large" color="#2e86eb" />
       </View>
     );
   }
@@ -144,10 +145,10 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f2f5f9', padding: 24, gap: 16 },
+  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f4f5f7', padding: 24, gap: 16 },
   errorCard: { backgroundColor: '#fef2f2', borderColor: '#fecaca', borderWidth: 1, borderRadius: 12, padding: 16, gap: 6, maxWidth: 520 },
   errorTitle: { fontSize: 15, fontWeight: '700', color: '#991b1b' },
   errorText: { fontSize: 13, color: '#7f1d1d' },
-  retryButton: { backgroundColor: '#16a34a', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 },
+  retryButton: { backgroundColor: '#2e86eb', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 },
   retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
 });

@@ -686,7 +686,7 @@ export default function VitalsScreen() {
             </Button>
           </View>
           <Text style={[styles.medHint, { color: colors.textBody }]}>
-            Cadastre os remédios que você toma para pressão ou glicemia e os horários. No celular, o Shotsy
+            Cadastre os remédios que você toma para pressão ou glicemia e os horários. No celular, o VITRACK
             envia um lembrete diário em cada horário, como o da injeção. No navegador o alerta do sistema não dispara.
           </Text>
           <View style={styles.reminderStateRow}>

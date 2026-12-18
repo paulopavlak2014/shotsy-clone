@@ -82,7 +82,7 @@ export function buildReportHtml(data: ReportData): string {
   <h1>${escapeHtml(data.title)}</h1>
   ${data.subtitle ? `<p class="sub">${escapeHtml(data.subtitle)}</p>` : ''}
   ${sections}
-  <footer>Gerado pelo Shotsy em ${new Date().toLocaleString('pt-BR')}. Documento de acompanhamento — não substitui avaliação médica.</footer>
+  <footer>Gerado pelo VITRACK em ${new Date().toLocaleString('pt-BR')}. Documento de acompanhamento — não substitui avaliação médica.</footer>
 </body>
 </html>`;
 }

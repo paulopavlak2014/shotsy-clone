@@ -242,7 +242,7 @@ function startPersistence() {
     if (event.key !== STORAGE_KEY || !event.newValue || warnedAboutOtherTab) return;
     warnedAboutOtherTab = true;
     const reload = window.confirm(
-      'Outra aba do Shotsy alterou os dados.\n\n' +
+      'Outra aba do VITRACK alterou os dados.\n\n' +
         'Para evitar conflito, use uma aba por vez. Recarregar agora para ver a versão mais recente?\n\n' +
         '(Este aviso aparece uma única vez.)'
     );

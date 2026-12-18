@@ -31,7 +31,7 @@ export async function authenticateBiometric(): Promise<boolean> {
   if (!module) return false;
   try {
     const result = await module.authenticateAsync({
-      promptMessage: 'Desbloquear o Shotsy',
+      promptMessage: 'Desbloquear o VITRACK',
       cancelLabel: 'Usar PIN',
       disableDeviceFallback: false,
     });

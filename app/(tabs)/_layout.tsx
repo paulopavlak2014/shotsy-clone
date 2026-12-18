@@ -1,12 +1,15 @@
-import type { ComponentProps } from 'react';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { View, useWindowDimensions } from 'react-native';
+import { Image, ImageSourcePropType, View, useWindowDimensions } from 'react-native';
 import { AppSidebar } from '@/components/ui';
 import { useTheme } from '@/theme';
-import { categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 
-type IonName = ComponentProps<typeof Ionicons>['name'];
+const TAB_ICONS: Record<string, ImageSourcePropType> = {
+  index: require('../../assets/flaticon/home.png'),
+  injections: require('../../assets/flaticon/syringe.png'),
+  'side-effects': require('../../assets/flaticon/effects.png'),
+  progress: require('../../assets/flaticon/progress.png'),
+  settings: require('../../assets/flaticon/settings.png'),
+};
 
 export default function TabsLayout() {
   const { colors, isDark } = useTheme();
@@ -14,35 +17,35 @@ export default function TabsLayout() {
   // Em telas grandes a navegação vira sidebar e a barra inferior some.
   const showSidebar = width >= 960;
 
-  /** Cada aba tem um tom próprio (um de cada cor), ativo ou não. */
-  const iconFor = (focused: boolean, active: IonName, inactive: IonName, tone: CategoryTone) => {
-    const ink = categoryInk[tone];
-    return (
-      <View
-        style={{
-          width: 40,
-          height: 28,
-          borderRadius: 10,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: focused ? ink : categoryTintFor(tone, isDark),
-        }}
-      >
-        <Ionicons name={focused ? active : inactive} size={19} color={focused ? '#ffffff' : ink} />
-      </View>
-    );
-  };
+  const iconFor = (name: keyof typeof TAB_ICONS, focused: boolean) => (
+    <View
+      style={{
+        width: 38,
+        height: 28,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: focused ? (isDark ? colors.primarySoft : '#eaf3ff') : 'transparent',
+      }}
+    >
+      <Image
+        source={TAB_ICONS[name]}
+        style={{ width: 23, height: 23, opacity: focused ? 1 : 0.7 }}
+        resizeMode="contain"
+      />
+    </View>
+  );
 
   const tabs = (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: isDark ? colors.primaryDark : '#1b5fc0',
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 68,
+          height: 70,
           paddingTop: 8,
           paddingBottom: 8,
           elevation: 0,
@@ -57,40 +60,35 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Início',
-          tabBarActiveTintColor: categoryInk.dose,
-          tabBarIcon: ({ focused }) => iconFor(focused, 'home', 'home-outline', 'dose'),
+          tabBarIcon: ({ focused }) => iconFor('index', focused),
         }}
       />
       <Tabs.Screen
         name="injections"
         options={{
           title: 'Injeções',
-          tabBarActiveTintColor: categoryInk.mood,
-          tabBarIcon: ({ focused }) => iconFor(focused, 'medkit', 'medkit-outline', 'mood'),
+          tabBarIcon: ({ focused }) => iconFor('injections', focused),
         }}
       />
       <Tabs.Screen
         name="side-effects"
         options={{
           title: 'Efeitos',
-          tabBarActiveTintColor: categoryInk.effect,
-          tabBarIcon: ({ focused }) => iconFor(focused, 'warning', 'warning-outline', 'effect'),
+          tabBarIcon: ({ focused }) => iconFor('side-effects', focused),
         }}
       />
       <Tabs.Screen
         name="progress"
         options={{
           title: 'Progresso',
-          tabBarActiveTintColor: categoryInk.stock,
-          tabBarIcon: ({ focused }) => iconFor(focused, 'trending-up', 'trending-up-outline', 'stock'),
+          tabBarIcon: ({ focused }) => iconFor('progress', focused),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarActiveTintColor: categoryInk.pressure,
-          tabBarIcon: ({ focused }) => iconFor(focused, 'settings', 'settings-outline', 'pressure'),
+          tabBarIcon: ({ focused }) => iconFor('settings', focused),
         }}
       />
     </Tabs>

@@ -31,7 +31,7 @@ async function saveFile(content: string, fileName: string) {
   const uri = `${FileSystem.cacheDirectory}${fileName}`;
   await FileSystem.writeAsStringAsync(uri, content);
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Backup automático do Shotsy' });
+    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Backup automático do VITRACK' });
   }
 }
 

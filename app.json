@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "Shotsy",
+    "name": "VITRACK",
     "slug": "shotsy-clone",
     "scheme": "shotsy",
-    "version": "1.11.6",
+    "version": "1.12.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#38bdf8"
+      "backgroundColor": "#0B1F4B"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -19,16 +19,16 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.shotsy.app",
       "infoPlist": {
-        "NSUserNotificationsUsageDescription": "Shotsy precisa enviar lembretes para suas injeções e medicamentos"
+        "NSUserNotificationsUsageDescription": "VITRACK precisa enviar lembretes para suas inje??es e medicamentos"
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#38bdf8"
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.shotsy.app",
-      "versionCode": 38,
+      "versionCode": 39,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
@@ -49,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Permitir que o Shotsy acesse suas fotos para registrar fotos de progresso localmente."
+          "photosPermission": "Permitir que o VITRACK acesse suas fotos para registrar fotos de progresso localmente."
         }
       ]
     ],

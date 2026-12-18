@@ -2,7 +2,24 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
-## [1.11.6] ? 2026-12-17
+## [1.12.0] — 2026-12-18
+
+### Marca e identidade VITRACK
+- App renomeado para **VITRACK** no nome exibido, splash, notificações, PDFs/CSV, rodapé e Sobre — mantendo o pacote `com.shotsy.app`, a assinatura e os dados locais de quem atualiza.
+- Novo ícone, ícone adaptativo Android, splash e favicon com o símbolo VITRACK; splash em azul-marinho com o slogan.
+- Nova paleta azul/neutra, tokens de tema claro/escuro, cartões neutros com ícones coloridos por categoria e componentes base (Card, MetricCard, ToneIcon, FAB, WaterTracker) alinhados ao novo estilo.
+- Sidebar e barra inferior com ícones Flaticon coloridos; logo VITRACK em vetor (`BrandMark`) na sidebar, no carregamento e no bloqueio por PIN.
+- Créditos dos ícones Flaticon (Flat Icons, Magnific, Flat-icons-com, bqlqn e Royyan Wijaya) no Sobre e em `assets/flaticon/CREDITS.md`.
+- Cores de sucesso/erro/aviso ajustadas para contraste AA; testes unitários de contraste atualizados.
+
+### Telas redesenhadas (conforme protótipos aprovados)
+- **Início:** cabeçalho com data, cartão de próxima aplicação em destaque (seringa colorida), anel de adesão, cards neutros de Peso, Glicemia, Proteína e Pressão com ícones Flaticon, “Onde aplicar” + “Água” interativos, resumo do dia, atalhos rápidos, atividade recente, alertas dispensáveis de estoque/pressão/glicemia preservados e seção **Insights** mantida (correlações com base de cálculo, não diagnóstico).
+- **Injeções:** semana com hoje em azul e status, cartão “Dose de hoje” com registrar/desfazer, abas Calendário/Lista/Planejar, histórico, próximo local de rotação, atalhos e informações de estoque/fase.
+- **Efeitos:** humores, sintomas e intensidade, observações, resumo (ativos/resolvidos/duração média), filtros por período e efeitos comuns preservados, com a nota de registro pessoal e “não é diagnóstico”.
+- **Progresso:** seletor de período, gráfico de Peso, peso de referência, meta com barra, estatísticas (peso atual, perda total, média semanal, IMC), outras visões (Medidas, Pressão, Glicemia, Alimentação, Doses), fases/linha do tempo, exportar PDF/CSV e relatório de consulta preservados.
+- **Ajustes:** perfil local opcional (nome local em `settings.localName`), resumo de privacidade, ajuda/FAQ, grupos com ícones Flaticon — medicamentos e tratamento, metas e faixas pessoais, rotina e tema, privacidade/bloqueio, backup e restauração, sobre/créditos e “Apagar dados deste dispositivo” — com todos os modais e fluxos preservados.
+
+## [1.11.6] — 2026-12-17
 
 ### Desempenho ? Alimenta??o
 - Adicionar, excluir, editar e desfazer refei??es agora atualizam **diretamente o cache** de refei??es e do Di?rio, sem invalidar e refazer todas as consultas ativas (`foodEntries`, `dailyLogs` de at? 5000 registros usados pelo backup autom?tico e `settings`).

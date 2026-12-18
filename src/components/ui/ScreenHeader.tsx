@@ -73,6 +73,6 @@ const styles = themed({
   },
   texts: { flex: 1, gap: 3 },
   action: { marginLeft: 'auto' },
-  title: { fontSize: 25, fontWeight: '700', letterSpacing: -0.4 },
+  title: { fontSize: 26, fontWeight: '800', letterSpacing: -0.6 },
   subtitle: { fontSize: 13, lineHeight: 18 },
 });

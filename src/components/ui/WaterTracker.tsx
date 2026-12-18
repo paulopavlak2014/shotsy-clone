@@ -50,8 +50,8 @@ export function WaterTracker({ value, goal = 2000, step = 250, onChange, saving 
               <Path d={GLASS_INNER} />
             </ClipPath>
             <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#7dd3fc" />
-              <Stop offset="1" stopColor="#0284c7" />
+              <Stop offset="0" stopColor="#7dbcff" />
+              <Stop offset="1" stopColor="#2e86eb" />
             </LinearGradient>
           </Defs>
 
@@ -59,7 +59,7 @@ export function WaterTracker({ value, goal = 2000, step = 250, onChange, saving 
           <Path
             d={GLASS_OUTER}
             fill={isDark ? colors.surface : '#ffffff'}
-            stroke={colors.primaryBright}
+            stroke={colors.primary}
             strokeWidth={3}
             strokeLinejoin="round"
           />
@@ -91,8 +91,8 @@ export function WaterTracker({ value, goal = 2000, step = 250, onChange, saving 
             width={74}
             height={11}
             rx={5.5}
-            fill={isDark ? colors.cardAlt : '#e0f2fe'}
-            stroke={colors.primaryBright}
+            fill={isDark ? colors.cardAlt : '#eaf3ff'}
+            stroke={colors.primary}
             strokeWidth={2.5}
           />
 
@@ -132,7 +132,7 @@ export function WaterTracker({ value, goal = 2000, step = 250, onChange, saving 
           disabled={saving}
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: isDark ? colors.primarySoft : '#0ea5e9' },
+            { backgroundColor: isDark ? colors.primarySoft : colors.primary },
             saving && styles.disabled,
             pressed && !saving && styles.pressed,
           ]}

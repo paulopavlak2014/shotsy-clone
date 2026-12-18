@@ -39,9 +39,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no"
         />
-        <meta name="description" content="Acompanhamento de terapia GLP-1: injeções, doses, efeitos colaterais e progresso." />
-        <meta name="theme-color" content="#38bdf8" />
-        <title>Shotsy</title>
+        <meta name="description" content="VITRACK: acompanhamento pessoal de tratamento GLP-1 — injeções, doses, efeitos e progresso, com dados só no dispositivo." />
+        <meta name="theme-color" content="#2e86eb" />
+        <title>VITRACK</title>
         <link rel="preload" href="/fonts/PlusJakartaSans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <style id="app-fonts">{FONT_FACES}</style>
         <style id="app-reset">{`
@@ -53,7 +53,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
-            background-color: #f2f5f9;
+            background-color: #f4f5f7;
           }
           #root { display: flex; height: 100%; flex: 1; }
           * { -webkit-tap-highlight-color: transparent; }

@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform } from 'react-native';
+import { useMemo, useState, useEffect, type ComponentProps, type ReactNode } from 'react';
+import { View, Text, ScrollView, StyleSheet, Modal, Pressable, Switch, TouchableOpacity, Platform, Image, ImageSourcePropType, useWindowDimensions, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import appConfig from '../../app.json';
-import { Card, Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, ToneIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
+import { Button, Input, Badge, AppAlert, DateField, TimeField, AppIcon, medIconName, MED_ICON_CHOICES } from '@/components/ui';
 import { formatDate, formatDateOnly, formatDose, frequencyLabel, generateId, parseJson, titrationStepLabel } from '@/utils/format';
 import { useUserMedications, useMedications, useCreateUserMedication, useUpdateUserMedication, useDeleteUserMedication, useCreateMedication, useUpdateMedication, useDeleteMedication, useSettings, useUpdateSetting, useResetApp, useWeightEntries, useAllInjections, useAllSideEffects, useCreateWeightEntry, useCreateInjection, useCreateSideEffect, useDailyLogs, useFoodEntries, useCustomFoods, useSavedMeals, useFoodFavorites, useFoodPortions, useBodyMeasurements, useProgressPhotos, useSetTreatmentPhase, useInventory, UserMedicationWithInfo } from '@/hooks';
 import { planStockReminder } from '@/utils/stockReminder';
@@ -25,7 +25,8 @@ import {
   syncRoutineReminders,
   describeRoutineReminderState,
 } from '@/services/notifications';
-import { themed, useTheme } from '@/theme';
+import { themed, useTheme, type ThemeColors, type ThemeScheme } from '@/theme';
+import { categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 import { hashPin, isValidPin } from '@/utils/pin';
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encryptedBackup';
 import { biometricsAvailable } from '@/services/biometrics';
@@ -149,7 +150,10 @@ function routineReminderTimesFrom(
 }
 
 export default function SettingsScreen() {
-  const { scheme, setScheme } = useTheme();
+  const { colors, isDark, scheme, setScheme } = useTheme();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 1200;
+  const isNarrow = width < 600;
   const { data: userMeds = [] } = useUserMedications();
   const { data: allMeds = [] } = useMedications();
   const { data: settings } = useSettings();
@@ -232,6 +236,11 @@ export default function SettingsScreen() {
       cancelled = true;
     };
   }, []);
+
+  // ---- perfil local (nome opcional salvo nas configurações deste dispositivo) ----
+  const savedLocalName = typeof settings?.localName === 'string' ? settings.localName.trim() : '';
+  const [localNameDraft, setLocalNameDraft] = useState<string | null>(null);
+  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
 
   const activeTreatments = useMemo(() => userMeds.filter((m) => m.isActive), [userMeds]);
   const inactiveTreatments = useMemo(() => userMeds.filter((m) => !m.isActive), [userMeds]);
@@ -881,7 +890,7 @@ export default function SettingsScreen() {
     } catch (error) {
       AppAlert.alert(
         'Não foi possível ler o arquivo',
-        error instanceof Error ? error.message : 'Escolha um arquivo .json ou .shotsy.json exportado pelo Shotsy.'
+        error instanceof Error ? error.message : 'Escolha um arquivo .json ou .shotsy.json exportado pelo VITRACK.'
       );
     }
   };
@@ -1271,13 +1280,23 @@ export default function SettingsScreen() {
     label: string,
     description: string,
     enabled: boolean,
-    times: string[]
+    times: string[],
+    icon: ImageSourcePropType,
+    tone: CategoryTone
   ) => (
-    <View key={base} style={styles.reminderBlock}>
-      <View style={styles.reminderInlineRow}>
-        <View style={styles.reminderInlineInfo}>
-          <Text style={styles.settingLabel}>{label}</Text>
-          <Text style={styles.settingDesc}>{description}</Text>
+    <View
+      key={base}
+      style={[
+        styles.switchRow,
+        styles.switchRowColumn,
+        { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.switchRowTop}>
+        <IconTile source={icon} tone={tone} size={30} />
+        <View style={styles.flex1}>
+          <Text style={[styles.switchTitle, { color: colors.text }]}>{label}</Text>
+          <Text style={[styles.switchDesc, { color: colors.textMuted }]}>{description}</Text>
         </View>
         <Switch value={enabled} onValueChange={(value) => toggleSetting(`${base}ReminderEnabled`, value)} />
       </View>
@@ -1288,7 +1307,7 @@ export default function SettingsScreen() {
               value={time}
               onChange={(value) => changeReminderTime(base, times, index, value)}
               step={30}
-              style={{ width: 106 }}
+              style={{ width: 110 }}
             />
             {times.length > 1 ? (
               <TouchableOpacity
@@ -1298,7 +1317,7 @@ export default function SettingsScreen() {
                 accessibilityLabel={`Remover horário ${time}`}
                 hitSlop={8}
               >
-                <Ionicons name="close-circle" size={20} color="#dc2626" />
+                <Ionicons name="close-circle" size={22} color={toneInk('alert', colors, isDark)} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -1309,7 +1328,7 @@ export default function SettingsScreen() {
           </Button>
         ) : null}
       </View>
-      <Text style={styles.reminderTimesHint}>
+      <Text style={[styles.reminderTimesHint, { color: colors.textMuted }]}>
         {times.length === 3
           ? 'Máximo de 3 horários por dia.'
           : `${times.length} de 3 horários. Escolha até 3 horários por dia.`}
@@ -1359,1086 +1378,2007 @@ export default function SettingsScreen() {
     await updateSetting.mutateAsync({ key: 'securityBiometricEnabled', value: false });
   };
 
+  const handleSaveLocalName = async () => {
+    const name = (localNameDraft ?? savedLocalName).trim().slice(0, 40);
+    try {
+      await updateSetting.mutateAsync({ key: 'localName', value: name });
+      setLocalNameDraft(null);
+      setProfileFeedback(name ? `Nome salvo neste dispositivo: ${name}.` : 'Nome removido. O perfil fica sem nome.');
+    } catch (error) {
+      AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
+    }
+  };
+
+  const avatarLetter = (savedLocalName || 'V').charAt(0).toLocaleUpperCase('pt-BR');
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      {/* Meus tratamentos */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Meus Medicamentos</Text>
-          <Button variant="primary" size="small" onPress={openNewTreatment}>
-            <Ionicons name="add" size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontWeight: '600' }}> Adicionar</Text>
-          </Button>
-        </View>
-
-        {activeTreatments.length === 0 && inactiveTreatments.length === 0 ? (
-          <Card style={styles.addMedCard} onPress={openNewTreatment}>
-            <AppIcon name="medkit" size={26} color="#0284c7" />
-            <Text style={styles.addMedTitle}>Nenhum medicamento ainda</Text>
-            <Text style={styles.addMedText}>Toque aqui para adicionar seu primeiro medicamento</Text>
-          </Card>
-        ) : (
-          <>
-            {activeTreatments.map((med) => (
-              <TreatmentCard
-                key={med.id}
-                med={med}
-                onEdit={() => openEditTreatment(med)}
-                onDelete={() => confirmDeleteTreatment(med)}
-                onToggle={() => toggleTreatmentActive(med)}
-                onPhase={() => openPhaseModal(med)}
-              />
-            ))}
-            {inactiveTreatments.map((med) => (
-              <TreatmentCard
-                key={med.id}
-                med={med}
-                onEdit={() => openEditTreatment(med)}
-                onDelete={() => confirmDeleteTreatment(med)}
-                onToggle={() => toggleTreatmentActive(med)}
-                onPhase={() => openPhaseModal(med)}
-              />
-            ))}
-          </>
-        )}
-      </View>
-
-      {/* Catálogo de medicamentos */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Catálogo</Text>
-          <View style={styles.catalogActions}>
-            <Button variant="outline" size="small" onPress={openNewCatalog}>
-              <Ionicons name="add-outline" size={16} color="#0284c7" />
-              <Text style={{ color: '#16a34a', fontWeight: '600' }}> Criar</Text>
-            </Button>
-            <Button
-              variant="ghost"
-              size="small"
-              onPress={() => {
-                setCatalogOpen((open) => !open);
-                setCatalogQuery('');
-              }}
-            >
-              {catalogOpen ? 'Recolher' : `Ver catálogo (${allMeds.length})`}
-            </Button>
+    <ScrollView
+      style={[styles.scroll, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.scrollContent}
+    >
+      <View
+        style={[
+          styles.page,
+          { maxWidth: isWide ? 1120 : 760, paddingHorizontal: isNarrow ? 16 : 24, paddingTop: isNarrow ? 20 : 28 },
+        ]}
+      >
+        {/* Cabeçalho */}
+        <View style={[styles.pageHead, isNarrow && styles.pageHeadNarrow]}>
+          <View style={styles.pageHeadCopy}>
+            <Text style={[styles.pageTitle, { color: colors.text }]} accessibilityRole="header">
+              Ajustes
+            </Text>
+            <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
+              Preferências e dados do app neste dispositivo.
+            </Text>
+          </View>
+          <View style={[styles.headChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Ionicons name="shield-checkmark-outline" size={15} color={toneInk('stock', colors, isDark)} />
+            <Text style={[styles.headChipText, { color: colors.textBody }]}>Sem conta · sem nuvem</Text>
           </View>
         </View>
-        <Text style={styles.sectionHint}>
-          {catalogOpen
-            ? 'Doses e titulações conferidas na bula (FDA). Os padrões têm cadeado; os personalizados podem ser editados.'
-            : 'Mostrando só os seus medicamentos personalizados. Use "Ver catálogo" para consultar os padrões.'}
-        </Text>
 
-        {catalogOpen && (
-          <Input
-            value={catalogQuery}
-            onChangeText={setCatalogQuery}
-            placeholder="Buscar por nome ou princípio ativo"
-            leftIcon={<Ionicons name="search-outline" size={18} color="#71717a" />}
-          />
-        )}
-
-        <Card style={styles.catalogCard} tone="calendar">
-          {catalogList.length === 0 ? (
-            <Text style={styles.emptyCatalog}>
-              {catalogOpen ? 'Nenhum medicamento encontrado.' : 'Nenhum medicamento personalizado ainda.'}
-            </Text>
-          ) : (
-            catalogList.map((med, idx) => (
-            <View
-              key={med.id}
-              style={[styles.catalogRow, idx === catalogList.length - 1 && styles.catalogRowLast]}
-            >
-              <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
-                <AppIcon name={medIconName(med.icon)} size={22} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Text style={styles.catalogName}>{med.name}</Text>
-                  <Badge variant={med.form === 'oral' ? 'info' : 'success'} size="small">
-                    {med.form === 'oral' ? 'Oral' : 'Injetável'}
-                  </Badge>
-                  <Badge variant="default" size="small">{frequencyLabel(med.frequency)}</Badge>
-                  {med.isCustom ? (
-                    <Badge variant="warning" size="small">Personalizado</Badge>
-                  ) : (
-                    <Badge variant="default" size="small">Padrão</Badge>
-                  )}
-                </View>
-                <Text style={styles.catalogDetail}>
-                  {med.activeIngredient} • {med.concentration}
-                </Text>
-                <Text style={styles.catalogDetail}>
-                  {med.defaultDose ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
-                  {med.maxDose ? ` • Máximo ${formatDose(med.maxDose, med.doseUnit)}` : ''}
-                </Text>
-                {med.labelSource ? (
-                  <Text style={styles.catalogSource}>
-                    <Ionicons name="book-outline" size={11} color="#71717a" /> {med.labelSource}
+        <View style={[styles.grid, !isWide && styles.gridStack]}>
+          {/* Coluna lateral: perfil, privacidade e ajuda */}
+          <View style={[styles.colSide, isWide && styles.colSideWide]}>
+            {/* Perfil local */}
+            <SurfaceCard>
+              <View style={styles.profileTop}>
+                <View
+                  style={[
+                    styles.avatar,
+                    { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
+                  ]}
+                >
+                  <Text
+                    style={[styles.avatarLetter, { color: toneInk('dose', colors, isDark) }]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  >
+                    {avatarLetter}
                   </Text>
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+                    Perfil local
+                  </Text>
+                  <Text style={[styles.profileText, { color: colors.textMuted }]}>
+                    O nome fica só neste dispositivo. Não há conta nem sincronização.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.profileForm}>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  Nome local <Text style={[styles.optional, { color: colors.textMuted }]}>(opcional)</Text>
+                </Text>
+                <View style={styles.nameRow}>
+                  <Input
+                    value={localNameDraft ?? savedLocalName}
+                    onChangeText={(text) => {
+                      setLocalNameDraft(text.slice(0, 40));
+                      if (profileFeedback) setProfileFeedback(null);
+                    }}
+                    placeholder="Como quer ser chamado(a)?"
+                    maxLength={40}
+                    autoCapitalize="words"
+                    style={styles.nameInput}
+                    accessibilityLabel="Nome local (opcional)"
+                  />
+                  <Button
+                    variant="primary"
+                    onPress={handleSaveLocalName}
+                    loading={updateSetting.isPending}
+                    accessibilityLabel="Salvar nome local"
+                  >
+                    Salvar
+                  </Button>
+                </View>
+                <Text style={[styles.fieldHint, { color: colors.textMuted }]}>
+                  Usado apenas para exibir seu nome no app.
+                </Text>
+                {profileFeedback ? (
+                  <View style={styles.fieldFeedback} accessibilityLiveRegion="polite" role="status">
+                    <Ionicons name="checkmark-circle" size={15} color={toneInk('stock', colors, isDark)} />
+                    <Text style={[styles.fieldFeedbackText, { color: toneInk('stock', colors, isDark) }]}>
+                      {profileFeedback}
+                    </Text>
+                  </View>
                 ) : null}
               </View>
-              <View style={styles.medActions}>
-                {med.isCustom ? (
-                  <>
-                    <IconButton icon="create-outline" color="#3b82f6" onPress={() => openEditCatalog(med)} label={`Editar ${med.name}`} />
-                    <IconButton icon="trash-outline" color="#ef4444" onPress={() => confirmDeleteCatalog(med)} label={`Excluir ${med.name}`} />
-                  </>
-                ) : (
-                  // Os padrões são reescritos pelo seed a cada abertura: editar
-                  // não adiantaria (a alteração sumiria). Melhor bloquear.
-                  <Ionicons name="lock-closed-outline" size={16} color="#a1a1aa" />
-                )}
-              </View>
-            </View>
-            ))
-          )}
-        </Card>
-        <Text style={styles.catalogSource}>
-          Referência de dose, não prescrição. Siga sempre a receita do seu médico — as bulas citadas
-          são da FDA e as apresentações podem variar no Brasil.
-        </Text>
-      </View>
+            </SurfaceCard>
 
-      {/* Adesão, faixas e meia-vida */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Adesão e referências</Text>
-        <Card style={styles.settingsCard} tone="dose">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Tolerância de adesão (dias)</Text>
-              <Text style={styles.settingDesc}>
-                Quantos dias após a data agendada a dose ainda conta como no prazo (0 a 14).
-              </Text>
-            </View>
-            <Input
-              value={String(settings?.adherenceToleranceDays ?? 2)}
-              onChangeText={(text) => {
-                const cleaned = text.replace(/\D/g, '').slice(0, 2);
-                const value = Number(cleaned || '0');
-                if (cleaned !== '') updateSetting.mutate({ key: 'adherenceToleranceDays', value: Math.min(14, value) });
-              }}
-              keyboardType="number-pad"
-              style={{ width: 72 }}
-              accessibilityLabel="Tolerância de adesão em dias"
-            />
-          </View>
-        </Card>
-
-        <Card style={styles.settingsCard} tone="pressure">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Meia-vida do tratamento (horas)</Text>
-              <Text style={styles.settingDesc}>
-                {primaryTreatment
-                  ? `Usada para estimar o nível no corpo de ${primaryTreatment.name}. Em branco = automática do catálogo.`
-                  : 'Cadastre um tratamento ativo para ajustar a meia-vida.'}
-              </Text>
-            </View>
-          </View>
-          {primaryTreatment && (
-            <View style={styles.cardFieldPadded}>
-              <Input
-                value={String(
-                  Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
-                    ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
-                    : ''
-                )}
-                onChangeText={(text) => {
-                  const parsed = parseFloat(text.replace(',', '.'));
-                  updateSetting.mutate({
-                    key: `halfLifeOverride:${primaryTreatment.id}`,
-                    value: Number.isFinite(parsed) && parsed > 0 && parsed <= 2000 ? parsed : 0,
-                  });
-                }}
-                placeholder="Ex.: 168"
-                keyboardType="decimal-pad"
-                helperText="Estimativa matemática; não é medição nem orientação médica."
-              />
-            </View>
-          )}
-        </Card>
-
-        <Card style={styles.settingsCard} tone="effect">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Alertas de estoque</Text>
-              <Text style={styles.settingDesc}>Aviso de validade e de cobertura das próximas doses agendadas.</Text>
-            </View>
-          </View>
-          <View style={styles.rangesGrid}>
-            <View style={styles.rangeField}>
-              <Text style={styles.rangeLabel}>Avisar validade (dias antes)</Text>
-              <Input
-                value={Number(settings?.expiryAlertDays) > 0 ? String(settings?.expiryAlertDays) : '30'}
-                onChangeText={(text) => saveNumberSetting('expiryAlertDays', text, { max: 365 })}
-                keyboardType="number-pad"
-                accessibilityLabel="Dias de antecedência do aviso de validade"
-              />
-            </View>
-            <View style={styles.rangeField}>
-              <Text style={styles.rangeLabel}>Cobrir próximas N doses</Text>
-              <Input
-                value={Number(settings?.lowStockUpcomingDoses) > 0 ? String(settings?.lowStockUpcomingDoses) : '3'}
-                onChangeText={(text) => saveNumberSetting('lowStockUpcomingDoses', text, { max: 60 })}
-                keyboardType="number-pad"
-                accessibilityLabel="Quantas próximas doses o estoque deve cobrir"
-              />
-            </View>
-          </View>
-        </Card>
-
-        <Card style={styles.settingsCard} tone="weight">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Medidas e composição</Text>
-              <Text style={styles.settingDesc}>Unidade de exibição e quais medidas acompanhar na tela Medidas (valores são salvos em cm).</Text>
-            </View>
-          </View>
-          <View style={[styles.settingRow, { paddingTop: 0 }]}>
-            <Text style={styles.settingLabel}>Unidade</Text>
-            <View style={styles.themeOptions}>
-              {(['cm', 'in'] as const).map((u) => {
-                const active = ((settings?.measurementUnit as string) ?? 'cm') === u;
-                return (
-                  <TouchableOpacity
-                    key={u}
-                    style={[styles.themeOption, active && styles.themeOptionSelected]}
-                    onPress={() => updateSetting.mutate({ key: 'measurementUnit', value: u })}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{u === 'cm' ? 'cm' : 'polegadas (in)'}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-          <View style={styles.rangesGrid}>
-            {([
-              ['waist', 'Cintura'],
-              ['hip', 'Quadril'],
-              ['abdomen', 'Abdômen'],
-              ['chest', 'Tórax'],
-              ['arm', 'Braço'],
-              ['thigh', 'Coxa'],
-              ['neck', 'Pescoço'],
-            ] as const).map(([key, label]) => {
-              const current = Array.isArray(settings?.trackedMeasurements)
-                ? (settings.trackedMeasurements as string[])
-                : ['waist', 'hip', 'abdomen', 'chest', 'arm', 'thigh', 'neck'];
-              const active = current.includes(key);
-              return (
-                <TouchableOpacity
-                  key={key}
-                  style={[styles.themeOption, { flexBasis: '30%', flexGrow: 1, alignItems: 'center' }, active && styles.themeOptionSelected]}
-                  onPress={() => {
-                    const next = active ? current.filter((item) => item !== key) : [...current, key];
-                    if (next.length === 0) return;
-                    updateSetting.mutate({ key: 'trackedMeasurements', value: next });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                >
-                  <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </Card>
-
-        <Card style={styles.settingsCard} tone="stock">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Metas diárias</Text>
-              <Text style={styles.settingDesc}>Opcionais: aparecem no Início com registro rápido. Deixe em branco para não definir meta.</Text>
-            </View>
-          </View>
-          <View style={styles.rangesGrid}>
-            <View style={styles.rangeField}>
-              <Text style={styles.rangeLabel}>Água (ml/dia)</Text>
-              <Input
-                value={Number(settings?.dailyWaterGoalMl) > 0 ? String(settings?.dailyWaterGoalMl) : '2000'}
-                onChangeText={(text) => saveNumberSetting('dailyWaterGoalMl', text, { max: 20000 })}
-                keyboardType="number-pad"
-                accessibilityLabel="Meta diária de água em ml"
-              />
-            </View>
-            <View style={styles.rangeField}>
-              <Text style={styles.rangeLabel}>Proteína (g/dia)</Text>
-              <Input
-                value={Number(settings?.dailyProteinGoalG) > 0 ? String(settings?.dailyProteinGoalG) : ''}
-                onChangeText={(text) => saveNumberSetting('dailyProteinGoalG', text, { allowZero: true, max: 1000 })}
-                placeholder="Ex.: 100"
-                keyboardType="number-pad"
-                accessibilityLabel="Meta diária de proteína em gramas"
-              />
-            </View>
-            <View style={styles.rangeField}>
-              <Text style={styles.rangeLabel}>Calorias (kcal/dia)</Text>
-              <Input
-                value={Number(settings?.dailyCalorieGoalKcal) > 0 ? String(settings?.dailyCalorieGoalKcal) : ''}
-                onChangeText={(text) => saveNumberSetting('dailyCalorieGoalKcal', text, { allowZero: true, max: 20000 })}
-                placeholder="Ex.: 1800"
-                keyboardType="number-pad"
-                accessibilityLabel="Meta diária de calorias"
-              />
-            </View>
-          </View>
-        </Card>
-
-        <Card style={styles.settingsCard} tone="glucose">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Faixas de referência dos vitais</Text>
-              <Text style={styles.settingDesc}>
-                Já vem ativado com valores informativos do Ministério da Saúde. Destaca pressão e glicemia acima ou abaixo da sua faixa no Início e nos registros. É editável e não é diagnóstico.
-              </Text>
-            </View>
-            <Switch
-              value={settings?.vitalRangesEnabled === true}
-              onValueChange={(value) => toggleSetting('vitalRangesEnabled', value)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Unidade preferida da glicemia</Text>
-              <Text style={styles.settingDesc}>Usada ao registrar e nos gráficos. A pressão é sempre em mmHg.</Text>
-            </View>
-            <View style={styles.themeOptions}>
-              {(['mg/dL', 'mmol/L'] as const).map((unit) => {
-                const active = ((settings?.glucosePreferredUnit as string) ?? 'mg/dL') === unit;
-                return (
-                  <TouchableOpacity
-                    key={unit}
-                    style={[styles.themeOption, active && styles.themeOptionSelected]}
-                    onPress={() => updateSetting.mutate({ key: 'glucosePreferredUnit', value: unit })}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Usar ${unit}`}
-                  >
-                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{unit}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-          <View style={styles.rangeGroup}>
-            <View style={styles.rangeGroupHeader}>
-              <ToneIcon name="pulse" tone="pressure" size={15} boxSize={28} />
-              <Text style={styles.rangeGroupTitle}>Pressão arterial (mmHg)</Text>
-            </View>
-            <View style={styles.rangeGroupGrid}>
-              {([
-                ['pressureSystolicMin', 'Sistólica mín.'],
-                ['pressureSystolicMax', 'Sistólica máx.'],
-                ['pressureDiastolicMin', 'Diastólica mín.'],
-                ['pressureDiastolicMax', 'Diastólica máx.'],
-              ] as const).map(([key, label]) => (
-                <View key={key} style={styles.rangeField}>
-                  <Text style={styles.rangeLabel}>{label}</Text>
-                  <Input
-                    value={String(settings?.[key] ?? '')}
-                    onChangeText={(text) => saveNumberSetting(key, text)}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-              ))}
-            </View>
-            <Text style={styles.rangeReference}>
-              Referência Ministério da Saúde: normal até 120/80 mmHg; pré-hipertensão 121–139/81–89; hipertensão a partir de 140/90. O alerta de “acima da faixa” segue o limite máximo que você definir aqui.
-            </Text>
-          </View>
-          <View style={styles.rangeGroup}>
-            <View style={styles.rangeGroupHeader}>
-              <ToneIcon name="water" tone="glucose" size={15} boxSize={28} />
-              <Text style={styles.rangeGroupTitle}>Glicemia (mg/dL)</Text>
-            </View>
-            <View style={styles.rangeGroupGrid}>
-              {([
-                ['glucoseMin', 'Glicemia mínima'],
-                ['glucoseMax', 'Glicemia máxima'],
-              ] as const).map(([key, label]) => (
-                <View key={key} style={styles.rangeField}>
-                  <Text style={styles.rangeLabel}>{label}</Text>
-                  <Input
-                    value={String(settings?.[key] ?? '')}
-                    onChangeText={(text) => saveNumberSetting(key, text)}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-              ))}
-            </View>
-            <Text style={styles.rangeReference}>
-              Referência Ministério da Saúde (PCDT Diabete Melito Tipo 2): hipoglicemia abaixo de 70 mg/dL; jejum normal abaixo de 100 mg/dL; alvo pós-prandial/aleatória abaixo de 180 mg/dL. Ajuste a faixa conforme sua orientação profissional.
-            </Text>
-          </View>
-        </Card>
-      </View>
-
-      {/* Lembretes */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Lembretes</Text>
-        <Text style={styles.sectionHint}>
-          Escolha o que quer lembrar e o horário ao lado de cada opção. No celular o alerta toca no aparelho; no navegador as preferências ficam salvas, mas o alerta do sistema não dispara.
-        </Text>
-        <Card style={styles.settingsCard} tone="diary">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Injeções</Text>
-              <Text style={styles.settingDesc}>
-                {notificationsSupported
-                  ? reminderState
-                  : 'No navegador o alerta não dispara; no celular usa o horário escolhido.'}
-              </Text>
-            </View>
-            <Switch
-              value={!!settings?.injectionReminderEnabled}
-              onValueChange={(v) => toggleSetting('injectionReminderEnabled', v)}
-            />
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Horário</Text>
-              <Text style={styles.settingDesc}>Quando receber o lembrete</Text>
-            </View>
-            <TimeField
-              value={String(settings?.injectionReminderTime ?? '09:00')}
-              onChange={(time) => updateSetting.mutate({ key: 'injectionReminderTime', value: time })}
-              step={30}
-              style={{ width: 130 }}
-            />
-          </View>
-          <Text style={styles.reminderNote}>
-            Lembretes agendados localmente no aparelho. No navegador os alertas do sistema não disparam,
-            mas as preferências e horários ficam salvos para quando usar o app no celular.
-          </Text>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Lembrete semanal de pesagem</Text>
-              <Text style={styles.settingDesc}>Todo domingo às 09:00 no app do celular. Não substitui orientação profissional.</Text>
-            </View>
-            <Switch
-              value={!!settings?.weeklyWeightReminderEnabled}
-              onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
-            />
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Lembrete semanal de medidas</Text>
-              <Text style={styles.settingDesc}>Todo domingo às 09:10 no app do celular.</Text>
-            </View>
-            <Switch
-              value={!!settings?.weeklyMeasuresReminderEnabled}
-              onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
-            />
-          </View>
-        </Card>
-
-        <Card style={styles.settingsCard} tone="goal">
-          {renderMultiTimeReminder(
-            'water',
-            'Tomar água',
-            'Até 3 horários por dia para se hidratar.',
-            !!settings?.waterReminderEnabled,
-            waterReminderTimes
-          )}
-          {renderMultiTimeReminder(
-            'pressure',
-            'Medir a pressão',
-            'Até 3 horários por dia para lembrar de medir.',
-            !!settings?.pressureReminderEnabled,
-            pressureReminderTimes
-          )}
-          {renderMultiTimeReminder(
-            'glucose',
-            'Medir a glicemia',
-            'Até 3 horários por dia para lembrar de medir.',
-            !!settings?.glucoseReminderEnabled,
-            glucoseReminderTimes
-          )}
-
-          <View style={[styles.reminderBlock, styles.reminderBlockLast]}>
-            <View style={styles.reminderInlineRow}>
-              <View style={styles.reminderInlineInfo}>
-                <Text style={styles.settingLabel}>Estoque acabando</Text>
-                <Text style={styles.settingDesc}>
-                  {stockReminderPlan
-                    ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(stockReminderPlan.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                    : 'Avisa quando o estoque chega a 2 doses ou perto da validade.'}
+            {/* Resumo de privacidade */}
+            <SurfaceCard>
+              <View style={styles.panelTitleRow}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+                  Resumo de privacidade
                 </Text>
+                <IconTile source={ICONS.lock} tone="stock" size={34} />
               </View>
-              <View style={styles.reminderInlineControls}>
-                <TimeField
-                  value={String(settings?.stockReminderTime ?? '09:00')}
-                  onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
-                  step={30}
-                  style={{ width: 108 }}
-                />
-                <Switch
-                  value={!!settings?.stockReminderEnabled}
-                  onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
-                />
-              </View>
-            </View>
-            <View style={styles.stockThresholdRow}>
-              <View style={{ flex: 1, minWidth: 150 }}>
-                <Text style={styles.settingLabel}>Avisar quando restarem</Text>
-                <Text style={styles.settingDesc}>
-                  Quantidade de doses restantes que dispara o aviso (1 a 30).
-                </Text>
-              </View>
-              <View style={styles.stepperRow}>
-                <TouchableOpacity
-                  style={[styles.stepperBtn, lowStockDoses <= 1 && styles.stepperBtnDisabled]}
-                  onPress={() => changeLowStockDoses(lowStockDoses - 1)}
-                  disabled={lowStockDoses <= 1}
-                  accessibilityRole="button"
-                  accessibilityLabel="Diminuir quantidade de doses do aviso"
-                >
-                  <Ionicons name="remove" size={18} color="#0369a1" />
-                </TouchableOpacity>
-                <Text style={styles.stepperValue}>{lowStockDoses}</Text>
-                <TouchableOpacity
-                  style={[styles.stepperBtn, lowStockDoses >= 30 && styles.stepperBtnDisabled]}
-                  onPress={() => changeLowStockDoses(lowStockDoses + 1)}
-                  disabled={lowStockDoses >= 30}
-                  accessibilityRole="button"
-                  accessibilityLabel="Aumentar quantidade de doses do aviso"
-                >
-                  <Ionicons name="add" size={18} color="#0369a1" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-          <Text style={styles.reminderNote}>
-            {notificationsSupported
-              ? routineReminderState
-              : 'No navegador os lembretes do sistema não disparam; no app do celular eles são agendados automaticamente.'}
-          </Text>
-        </Card>
-      </View>
-
-      {/* Backup & Dados */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Backup & Dados</Text>
-        <Card style={styles.settingsCard} tone="stock">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Button variant="outline" fullWidth onPress={() => setExportVisible(true)}>
-              <Ionicons name="download-outline" size={18} color="#0284c7" />
-              <Text style={{ color: '#16a34a', fontWeight: '600' }}> Exportar Backup</Text>
-            </Button>
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Button variant="outline" fullWidth onPress={() => { setImportFileName(''); setImportVisible(true); }}>
-              <Ionicons name="cloud-upload-outline" size={18} color="#3b82f6" />
-              <Text style={{ color: '#3b82f6', fontWeight: '600' }}> Restaurar Backup</Text>
-            </Button>
-          </View>
-        </Card>
-      </View>
-
-      {/* Backup automático e armazenamento */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Backup automático</Text>
-        <Card style={styles.settingsCard} tone="goal">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Backup periódico</Text>
-              <Text style={styles.settingDesc}>
-                Baixa um JSON completo no aparelho a cada intervalo. Nada é enviado para servidores.
-              </Text>
-            </View>
-            <Switch
-              value={!!settings?.autoBackupEnabled}
-              onValueChange={(value) => toggleSetting('autoBackupEnabled', value)}
-            />
-          </View>
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Intervalo</Text>
-              <Text style={styles.settingDesc}>
-                {Number(settings?.lastAutoBackupAt) > 0
-                  ? `Último backup automático: ${formatDate(Number(settings?.lastAutoBackupAt))}`
-                  : 'Ainda não executado'}
-              </Text>
-            </View>
-            <View style={styles.themeOptions}>
-              {AUTO_BACKUP_INTERVAL_DAYS.map((days) => {
-                const active = Number(settings?.autoBackupIntervalDays ?? 7) === days;
-                return (
-                  <TouchableOpacity
-                    key={days}
-                    style={[styles.themeOption, active && styles.themeOptionSelected]}
-                    onPress={() => updateSetting.mutate({ key: 'autoBackupIntervalDays', value: days })}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Backup a cada ${days} dias`}
-                  >
-                    <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{days}d</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Armazenamento persistente</Text>
-              <Text style={styles.settingDesc}>
-                {persistStatus === 'granted'
-                  ? 'Concedido: o navegador não deve limpar os dados automaticamente.'
-                  : persistStatus === 'denied'
-                  ? 'Não concedido: o navegador pode remover os dados se faltar espaço. Use backup.'
-                  : 'Disponível apenas na versão web (navegador).'}
-              </Text>
-            </View>
-            {persistStatus !== 'unsupported' && (
-              <Button
-                variant="outline"
-                size="small"
-                onPress={async () => {
-                  const result = await requestPersistentStorage();
-                  setPersistStatus(result);
-                  AppAlert.alert(
-                    'Armazenamento',
-                    result === 'granted'
-                      ? 'Armazenamento persistente concedido.'
-                      : 'O navegador não concedeu armazenamento persistente. Continue exportando backups.'
-                  );
-                }}
-              >
-                Solicitar
-              </Button>
-            )}
-          </View>
-        </Card>
-      </View>
-
-      {/* Aparência */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Aparência</Text>
-        <Card style={styles.settingsCard} tone="calendar">
-          <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>Tema</Text>
-            <View style={styles.themeOptions}>
-              {(['system', 'light', 'dark'] as const).map((theme) => (
-                <TouchableOpacity
-                  key={theme}
-                  style={[styles.themeOption, scheme === theme && styles.themeOptionSelected]}
-                  onPress={() => setScheme(theme)}
-                >
-                  <Text style={[styles.themeLabel, scheme === theme && styles.themeLabelSelected]}>
-                    {theme === 'system' ? 'Sistema' : theme === 'light' ? 'Claro' : 'Escuro'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-          <View style={styles.settingRow}>
-            <Text style={styles.settingLabel}>Idioma</Text>
-            <Text style={styles.settingDesc}>Português (Brasil)</Text>
-          </View>
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Text style={styles.settingLabel}>Unidades</Text>
-            <Text style={styles.settingDesc}>Sistema métrico (kg/cm)</Text>
-          </View>
-        </Card>
-      </View>
-
-      {/* Segurança */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Segurança</Text>
-        <Card style={styles.settingsCard} tone="alert">
-          <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Bloqueio por PIN</Text>
-              <Text style={styles.settingDesc}>
-                Pede o PIN ao abrir e ao voltar do segundo plano
-              </Text>
-            </View>
-            <Switch value={!!settings?.securityLockEnabled} onValueChange={handleLockToggle} />
-          </View>
-          {settings?.securityLockEnabled && (
-            <View style={styles.settingRow}>
-              <Text style={styles.settingLabel}>PIN cadastrado</Text>
-              <Button variant="outline" size="small" onPress={openPinSetup}>
-                Alterar PIN
-              </Button>
-            </View>
-          )}
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingLabel}>Biometria</Text>
-              <Text style={styles.settingDesc}>
-                {Platform.OS === 'web'
-                  ? 'Disponível apenas no app Android'
-                  : bioAvailable
-                  ? 'Digital ou reconhecimento facial'
-                  : 'Nenhuma biometria cadastrada no aparelho'}
-              </Text>
-            </View>
-            <Switch
-              value={!!settings?.securityBiometricEnabled}
-              disabled={!settings?.securityLockEnabled || !bioAvailable}
-              onValueChange={(value) =>
-                updateSetting.mutate({ key: 'securityBiometricEnabled', value })
-              }
-            />
-          </View>
-        </Card>
-      </View>
-
-      {/* Privacidade */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Privacidade</Text>
-        <Card style={styles.settingsCard} tone="stock">
-          <View style={[styles.settingRow, styles.settingRowLast]}>
-            <Ionicons name="lock-closed-outline" size={18} color="#0284c7" />
-            <Text style={[styles.settingDesc, { flex: 1 }]}>
-              Os dados de saúde ficam somente neste dispositivo (SQLite local no navegador ou no aparelho). O servidor hospeda apenas os arquivos do app e a área administrativa; nenhum registro de saúde é enviado.
-            </Text>
-          </View>
-        </Card>
-      </View>
-
-      {/* Sobre */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Sobre</Text>
-        <Card style={styles.settingsCard} tone="calendar">
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Versão</Text>
-            <Text style={styles.infoValue}>{appVersion}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Banco de dados</Text>
-            <Text style={styles.infoValue}>SQLite local</Text>
-          </View>
-          <View style={[styles.infoRow, styles.settingRowLast]}>
-            <Text style={styles.infoLabel}>Dados salvos</Text>
-            <Text style={styles.infoValue}>
-              {userMeds.length} tratamento(s) • {weightEntries.length} peso(s)
-            </Text>
-          </View>
-          <View style={[styles.infoRow, { flexDirection: 'column', gap: 4 }]}>
-            <Text style={styles.infoLabel}>Dados nutricionais</Text>
-            <Text style={styles.settingDesc}>
-              Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada — NEPA/UNICAMP, 2011.
-              {'\n'}Citação: NEPA/UNICAMP. Tabela Brasileira de Composição de Alimentos (TACO). 4. ed. rev. e ampl. Campinas: NEPA-UNICAMP, 2011.
-              {'\n'}Licença: é permitida a reprodução parcial ou total desta obra, desde que citada a fonte. © 2011 NEPA/UNICAMP.
-              {'\n'}Os valores são médias por 100 g; o app não interpreta valores nem prescreve dieta.
-            </Text>
-          </View>
-          <View style={{ padding: 16 }}>
-            <Button variant="destructive" fullWidth onPress={handleReset}>
-              <Ionicons name="trash-outline" size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontWeight: '600' }}> Resetar App</Text>
-            </Button>
-          </View>
-        </Card>
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>Shotsy v{appVersion}</Text>
-        <Text style={styles.footerText}>Dados salvos localmente • Privacidade total</Text>
-      </View>
-
-      {/* ------------------------------- Modais ------------------------------- */}
-      <TreatmentModal
-        visible={treatmentVisible}
-        onClose={closeTreatment}
-        onSave={handleTreatmentSave}
-        form={treatmentForm}
-        setForm={setTreatmentForm}
-        allMeds={allMeds}
-        isEditing={!!editingTreatment}
-        saving={createUserMed.isPending || updateUserMed.isPending}
-      />
-
-      <CatalogModal
-        visible={catalogVisible}
-        onClose={closeCatalog}
-        onSave={handleCatalogSave}
-        form={catalogForm}
-        setForm={setCatalogForm}
-        isEditing={!!editingCatalog}
-        saving={createMed.isPending || updateMed.isPending}
-      />
-
-      <Modal visible={exportVisible} animationType="slide" transparent onRequestClose={() => setExportVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setExportVisible(false)} />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Exportar Backup</Text>
-              <TouchableOpacity onPress={() => setExportVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={22} color="#71717a" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <Text style={styles.modalSectionTitle}>Formato</Text>
-              <View style={styles.exportOptions}>
-                {(['json', 'csv'] as const).map((fmt) => (
-                  <TouchableOpacity
-                    key={fmt}
-                    style={[styles.exportOption, exportType === fmt && styles.exportOptionSelected]}
-                    onPress={() => setExportType(fmt)}
-                  >
-                    <Text style={[styles.exportLabel, exportType === fmt && styles.exportLabelSelected]}>
-                      {fmt.toUpperCase()}
-                    </Text>
-                    <Text style={styles.exportDesc}>
-                      {fmt === 'json' ? 'Estrutura completa' : 'Para planilhas'}
-                    </Text>
-                  </TouchableOpacity>
+              <View style={styles.privacyList}>
+                {PRIVACY_SUMMARY.map((item) => (
+                  <View key={item.title} style={styles.privacyItem}>
+                    <View
+                      style={[styles.privacyCheck, { backgroundColor: categoryTintFor('stock', isDark) }]}
+                    >
+                      <Ionicons name="checkmark" size={14} color={toneInk('stock', colors, isDark)} />
+                    </View>
+                    <View style={styles.flex1}>
+                      <Text style={[styles.privacyTitle, { color: colors.text }]}>{item.title}</Text>
+                      <Text style={[styles.privacyText, { color: colors.textMuted }]}>{item.text}</Text>
+                    </View>
+                  </View>
                 ))}
               </View>
-              {exportType === 'json' && (
-                <>
-                  <View style={styles.settingRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.settingLabel}>Proteger com senha</Text>
-                      <Text style={styles.settingDesc}>
-                        Criptografa o arquivo (AES-256). Sem a senha não há como restaurar.
-                      </Text>
-                    </View>
-                    <Switch value={exportEncrypt} onValueChange={setExportEncrypt} />
+              <Text style={[styles.rowNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+                Os dados de saúde ficam somente neste dispositivo (SQLite local no navegador ou no aparelho). O servidor
+                hospeda apenas os arquivos do app e a área administrativa; nenhum registro de saúde é enviado.
+              </Text>
+            </SurfaceCard>
+
+            {/* Ajuda e suporte */}
+            <SurfaceCard>
+              <View style={styles.panelTitleRow}>
+                <View style={styles.titleWithIcon}>
+                  <IconTile source={ICONS.help} tone="mood" size={34} />
+                  <View style={styles.flex1}>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
+                      Ajuda e suporte
+                    </Text>
+                    <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>
+                      Dúvidas frequentes sobre o app
+                    </Text>
                   </View>
-                  {exportEncrypt && (
-                    <Input
-                      label="Senha do backup"
-                      value={exportPassword}
-                      onChangeText={setExportPassword}
-                      secureTextEntry
-                      placeholder="mínimo 8 caracteres"
-                      helperText="Guarde esta senha. Ela não fica salva no app."
+                </View>
+              </View>
+              <View style={styles.faqList}>
+                {HELP_ITEMS.map((item) => (
+                  <Disclosure key={item.id} title={item.title} dense>
+                    <Text style={[styles.faqText, { color: colors.textBody }]}>{item.body}</Text>
+                  </Disclosure>
+                ))}
+              </View>
+            </SurfaceCard>
+          </View>
+
+          {/* Coluna principal */}
+          <View style={[styles.colMain, isWide && styles.colMainWide]}>
+            {/* Grupo: Medicamentos e tratamento */}
+            <View style={styles.group}>
+              <GroupHeader
+                icon={ICONS.pills}
+                tone="mood"
+                title="Medicamentos e tratamento"
+                subtitle="Seus medicamentos, catálogo e fases"
+                right={
+                  <Button
+                    variant="primary"
+                    size="small"
+                    onPress={openNewTreatment}
+                    leftIcon={<Ionicons name="add" size={16} color="#ffffff" />}
+                    accessibilityLabel="Adicionar medicamento"
+                  >
+                    Adicionar
+                  </Button>
+                }
+              />
+
+              {activeTreatments.length === 0 && inactiveTreatments.length === 0 ? (
+                <Pressable
+                  onPress={openNewTreatment}
+                  style={({ pressed }) => [
+                    styles.addMedCard,
+                    {
+                      backgroundColor: isDark ? colors.cardAlt : colors.surface,
+                      borderColor: colors.border,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Adicionar primeiro medicamento"
+                >
+                  <IconTile source={ICONS.pills} tone="mood" size={46} />
+                  <Text style={[styles.addMedTitle, { color: colors.text }]}>Nenhum medicamento ainda</Text>
+                  <Text style={[styles.addMedText, { color: colors.textMuted }]}>
+                    Toque aqui para adicionar seu primeiro medicamento
+                  </Text>
+                </Pressable>
+              ) : (
+                <>
+                  {activeTreatments.map((med) => (
+                    <TreatmentCard
+                      key={med.id}
+                      med={med}
+                      onEdit={() => openEditTreatment(med)}
+                      onDelete={() => confirmDeleteTreatment(med)}
+                      onToggle={() => toggleTreatmentActive(med)}
+                      onPhase={() => openPhaseModal(med)}
                     />
-                  )}
+                  ))}
+                  {inactiveTreatments.map((med) => (
+                    <TreatmentCard
+                      key={med.id}
+                      med={med}
+                      onEdit={() => openEditTreatment(med)}
+                      onDelete={() => confirmDeleteTreatment(med)}
+                      onToggle={() => toggleTreatmentActive(med)}
+                      onPhase={() => openPhaseModal(med)}
+                    />
+                  ))}
                 </>
               )}
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="outline" onPress={() => setExportVisible(false)}>Cancelar</Button>
-              <Button variant="primary" onPress={handleExport}>Exportar</Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
-      <Modal visible={importVisible} animationType="slide" transparent onRequestClose={() => setImportVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setImportVisible(false)} />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Restaurar Backup</Text>
-              <TouchableOpacity onPress={() => setImportVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={22} color="#71717a" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <Text style={styles.settingDesc}>
-                Escolha o arquivo de backup exportado pelo Shotsy (.json ou .shotsy.json, inclusive com senha) ou cole o
-                conteúdo abaixo. Nada é enviado para servidores.
-              </Text>
-              <Button variant="outline" fullWidth onPress={handlePickBackupFile}>
-                <Ionicons name="document-attach-outline" size={18} color="#3b82f6" />
-                <Text style={{ color: '#3b82f6', fontWeight: '700' }}> Escolher arquivo de backup</Text>
-              </Button>
-              {importFileName ? (
-                <Text style={styles.importFileHint}>Arquivo selecionado: {importFileName}</Text>
-              ) : null}
-              <Text style={styles.modalSectionTitle}>Ou cole o conteúdo do arquivo .json exportado</Text>
-              <Input
-                value={importText}
-                onChangeText={setImportText}
-                placeholder='{"medications": [...], "treatments": [...]}'
-                multiline
-                numberOfLines={6}
-                inputStyle={{ minHeight: 140 }}
-              />
-              <Input
-                label="Senha (se criptografado)"
-                value={importPassword}
-                onChangeText={setImportPassword}
-                secureTextEntry
-                placeholder="Somente para backups protegidos"
-              />
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="outline" onPress={() => setImportVisible(false)}>Cancelar</Button>
-              <Button variant="primary" onPress={handleImport}>Restaurar</Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
-      <Modal visible={phaseVisible} animationType="slide" transparent onRequestClose={() => setPhaseVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPhaseVisible(false)} />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Fase do tratamento</Text>
-              <TouchableOpacity onPress={() => setPhaseVisible(false)} hitSlop={12} accessibilityLabel="Fechar">
-                <Ionicons name="close-outline" size={22} color="#71717a" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-              <Text style={styles.settingDesc}>
-                A fase é definida por você. O app não decide nem sugere quando mudar.
-              </Text>
-              <View style={styles.rangesGrid}>
-                {TREATMENT_PHASES.map((phase) => {
-                  const active = phaseValue === phase.id;
-                  return (
-                    <TouchableOpacity
-                      key={phase.id}
-                      style={[styles.themeOption, { flexBasis: '46%', flexGrow: 1, paddingVertical: 12 }, active && styles.themeOptionSelected]}
-                      onPress={() => setPhaseValue(phase.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
+              {/* Catálogo */}
+              <SurfaceCard style={styles.subPanel}>
+                <View style={styles.panelTitleRow}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.rowTitleStrong, { color: colors.text }]} accessibilityRole="header">
+                      Catálogo de medicamentos
+                    </Text>
+                    <Text style={[styles.rowSummary, { color: colors.textMuted }]}>
+                      Padrões conferidos na bula e medicamentos personalizados
+                    </Text>
+                  </View>
+                  <View style={styles.catalogActions}>
+                    <Button
+                      variant="outline"
+                      size="small"
+                      onPress={openNewCatalog}
+                      leftIcon={<Ionicons name="add-outline" size={16} color={colors.primary} />}
+                      accessibilityLabel="Criar medicamento personalizado"
                     >
-                      <Text style={[styles.themeLabel, active && styles.themeLabelSelected]}>{phase.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <Text style={styles.settingDesc}>
-                {TREATMENT_PHASES.find((item) => item.id === phaseValue)?.description}
-              </Text>
-              <DateField label="Início da fase" value={phaseDate} onChange={setPhaseDate} />
-              <Input
-                label="Motivo / observação (opcional)"
-                value={phaseReason}
-                onChangeText={setPhaseReason}
-                placeholder="Ex.: conforme orientação médica"
-                multiline
-                numberOfLines={2}
-              />
-              {(phaseValue === 'maintenance' || phaseValue === 'reduction') && (
-                <Text style={styles.settingDesc}>
-                  Plano livre: dose e intervalo podem ser ajustados em “Editar tratamento”. {PHASE_DOSE_NOTICE}
+                      Criar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="small"
+                      onPress={() => {
+                        setCatalogOpen((open) => !open);
+                        setCatalogQuery('');
+                      }}
+                    >
+                      {catalogOpen ? 'Recolher' : `Ver catálogo (${allMeds.length})`}
+                    </Button>
+                  </View>
+                </View>
+                <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
+                  {catalogOpen
+                    ? 'Doses e titulações conferidas na bula (FDA). Os padrões têm cadeado; os personalizados podem ser editados.'
+                    : 'Mostrando só os seus medicamentos personalizados. Use "Ver catálogo" para consultar os padrões.'}
                 </Text>
-              )}
-              {phaseValue === 'off' && (
-                <Text style={styles.settingDesc}>
-                  Pós-tratamento: o agendamento de doses fica pausado; peso, medidas, composição, alimentação e diário continuam. É possível retomar depois.
+
+                {catalogOpen && (
+                  <Input
+                    value={catalogQuery}
+                    onChangeText={setCatalogQuery}
+                    placeholder="Buscar por nome ou princípio ativo"
+                    leftIcon={<Ionicons name="search-outline" size={18} color={colors.textMuted} />}
+                    accessibilityLabel="Buscar medicamento no catálogo"
+                  />
+                )}
+
+                <View
+                  style={[
+                    styles.catalogList,
+                    { borderColor: colors.border, backgroundColor: isDark ? colors.card : colors.surface },
+                  ]}
+                >
+                  {catalogList.length === 0 ? (
+                    <Text style={[styles.emptyCatalog, { color: colors.textMuted }]}>
+                      {catalogOpen ? 'Nenhum medicamento encontrado.' : 'Nenhum medicamento personalizado ainda.'}
+                    </Text>
+                  ) : (
+                    catalogList.map((med, idx) => (
+                      <View
+                        key={med.id}
+                        style={[
+                          styles.catalogRow,
+                          { borderBottomColor: colors.border },
+                          idx === catalogList.length - 1 && styles.catalogRowLast,
+                        ]}
+                      >
+                        <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
+                          <AppIcon name={medIconName(med.icon)} size={22} />
+                        </View>
+                        <View style={styles.flex1}>
+                          <View style={styles.badgeRow}>
+                            <Text style={[styles.catalogName, { color: colors.text }]}>{med.name}</Text>
+                            <Badge variant={med.form === 'oral' ? 'info' : 'success'} size="small">
+                              {med.form === 'oral' ? 'Oral' : 'Injetável'}
+                            </Badge>
+                            <Badge variant="default" size="small">
+                              {frequencyLabel(med.frequency)}
+                            </Badge>
+                            {med.isCustom ? (
+                              <Badge variant="warning" size="small">
+                                Personalizado
+                              </Badge>
+                            ) : (
+                              <Badge variant="default" size="small">
+                                Padrão
+                              </Badge>
+                            )}
+                          </View>
+                          <Text style={[styles.catalogDetail, { color: colors.textMuted }]}>
+                            {med.activeIngredient} • {med.concentration}
+                          </Text>
+                          <Text style={[styles.catalogDetail, { color: colors.textMuted }]}>
+                            {med.defaultDose ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
+                            {med.maxDose ? ` • Máximo ${formatDose(med.maxDose, med.doseUnit)}` : ''}
+                          </Text>
+                          {med.labelSource ? (
+                            <Text style={[styles.catalogSource, { color: colors.textMuted }]}>
+                              <Ionicons name="book-outline" size={11} color={colors.textMuted} /> {med.labelSource}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View style={styles.medActions}>
+                          {med.isCustom ? (
+                            <>
+                              <IconButton
+                                icon="create-outline"
+                                color={toneInk('dose', colors, isDark)}
+                                onPress={() => openEditCatalog(med)}
+                                label={`Editar ${med.name}`}
+                              />
+                              <IconButton
+                                icon="trash-outline"
+                                color={toneInk('alert', colors, isDark)}
+                                onPress={() => confirmDeleteCatalog(med)}
+                                label={`Excluir ${med.name}`}
+                              />
+                            </>
+                          ) : (
+                            // Os padrões são reescritos pelo seed a cada abertura: editar
+                            // não adiantaria (a alteração sumiria). Melhor bloquear.
+                            <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} />
+                          )}
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+                <Text style={[styles.catalogSource, { color: colors.textMuted }]}>
+                  Referência de dose, não prescrição. Siga sempre a receita do seu médico — as bulas citadas são da FDA
+                  e as apresentações podem variar no Brasil.
                 </Text>
-              )}
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="outline" onPress={() => setPhaseVisible(false)}>Cancelar</Button>
-              <Button variant="primary" onPress={requestPhaseSave} loading={setTreatmentPhase.isPending}>Salvar fase</Button>
+              </SurfaceCard>
             </View>
-          </View>
-        </View>
-      </Modal>
 
-      <Modal visible={pinVisible} transparent animationType="fade" onRequestClose={() => setPinVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPinVisible(false)} />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Definir PIN</Text>
-              <TouchableOpacity onPress={() => setPinVisible(false)} hitSlop={12}>
-                <Ionicons name="close-outline" size={22} color="#71717a" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
-              <Text style={styles.settingDesc}>
-                Use de 4 a 8 dígitos. O PIN fica apenas neste dispositivo e não pode ser recuperado.
+            {/* Grupo: Metas e faixas pessoais */}
+            <View style={styles.group}>
+              <GroupHeader
+                icon={ICONS.goals}
+                tone="dose"
+                title="Metas e faixas pessoais"
+                subtitle="Valores definidos por você para comparar os seus próprios registros"
+              />
+              <Text style={[styles.groupNote, { color: colors.textMuted }]}>
+                Esses valores não são diagnóstico, meta clínica nem recomendação de tratamento. O app apenas compara os
+                registros que você adicionou.
               </Text>
-              <Input
-                label="PIN"
-                value={pinValue}
-                onChangeText={(value) => {
-                  setPinValue(value.replace(/\D/g, '').slice(0, 8));
-                  setPinError('');
-                }}
-                secureTextEntry
-                keyboardType="numeric"
-                placeholder="••••"
-                autoFocus
-              />
-              <Input
-                label="Confirmar PIN"
-                value={pinConfirm}
-                onChangeText={(value) => {
-                  setPinConfirm(value.replace(/\D/g, '').slice(0, 8));
-                  setPinError('');
-                }}
-                secureTextEntry
-                keyboardType="numeric"
-                placeholder="••••"
-              />
-              {pinError ? <Text style={styles.pinError}>{pinError}</Text> : null}
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="outline" onPress={() => setPinVisible(false)}>Cancelar</Button>
-              <Button variant="primary" onPress={handleSavePin} loading={updateSetting.isPending}>
-                Salvar PIN
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
-      <Modal visible={resetVisible} transparent animationType="fade" onRequestClose={() => setResetVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setResetVisible(false)} />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Resetar app</Text>
-              <TouchableOpacity onPress={() => setResetVisible(false)} hitSlop={12} accessibilityLabel="Fechar">
-                <Ionicons name="close-outline" size={22} color="#71717a" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-              <Text style={styles.settingDesc}>
-                Isso apaga TODOS os dados (medicamentos, injeções, efeitos, pesos, diário, estoque e vitais).
-                Um backup JSON será baixado automaticamente antes de apagar.
-              </Text>
-              <Input
-                label="Digite RESETAR para confirmar"
-                value={resetText}
-                onChangeText={setResetText}
-                autoCapitalize="characters"
-                placeholder="RESETAR"
-                accessibilityLabel="Digite RESETAR para confirmar"
-              />
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="outline" onPress={() => setResetVisible(false)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="destructive"
-                onPress={confirmReset}
-                loading={resetApp.isPending}
-                disabled={resetText.trim().toUpperCase() !== 'RESETAR'}
+              <Disclosure
+                title="Faixas de referência dos vitais"
+                summary="Pressão e glicemia — valores definidos por você"
+                icon={ICONS.vitals}
+                tone="glucose"
               >
-                Baixar backup e apagar
-              </Button>
+                <View style={styles.rowBetween}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>
+                      Faixas de referência dos vitais
+                    </Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      Já vem ativado com valores informativos do Ministério da Saúde. Destaca pressão e glicemia acima
+                      ou abaixo da sua faixa no Início e nos registros. É editável e não é diagnóstico.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={settings?.vitalRangesEnabled === true}
+                    onValueChange={(value) => toggleSetting('vitalRangesEnabled', value)}
+                  />
+                </View>
+                <View style={[styles.rowBetween, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>
+                      Unidade preferida da glicemia
+                    </Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      Usada ao registrar e nos gráficos. A pressão é sempre em mmHg.
+                    </Text>
+                  </View>
+                  <View style={styles.chipsRow}>
+                    {(['mg/dL', 'mmol/L'] as const).map((unit) => {
+                      const active = ((settings?.glucosePreferredUnit as string) ?? 'mg/dL') === unit;
+                      return (
+                        <OptionChip
+                          key={unit}
+                          label={unit}
+                          active={active}
+                          onPress={() => updateSetting.mutate({ key: 'glucosePreferredUnit', value: unit })}
+                          accessibilityLabel={`Usar ${unit}`}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.rangeGroup}>
+                  <View style={styles.rangeGroupHeader}>
+                    <IconTile source={ICONS.pressure} tone="pressure" size={30} />
+                    <Text style={[styles.rangeGroupTitle, { color: colors.text }]}>Pressão arterial (mmHg)</Text>
+                  </View>
+                  <View style={styles.rangesGrid}>
+                    {([
+                      ['pressureSystolicMin', 'Sistólica mín.'],
+                      ['pressureSystolicMax', 'Sistólica máx.'],
+                      ['pressureDiastolicMin', 'Diastólica mín.'],
+                      ['pressureDiastolicMax', 'Diastólica máx.'],
+                    ] as const).map(([key, label]) => (
+                      <View key={key} style={styles.rangeField}>
+                        <Text style={[styles.rangeLabel, { color: colors.textBody }]}>{label}</Text>
+                        <Input
+                          value={String(settings?.[key] ?? '')}
+                          onChangeText={(text) => saveNumberSetting(key, text)}
+                          keyboardType="decimal-pad"
+                          accessibilityLabel={label}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={[styles.rangeReference, { color: colors.textMuted }]}>
+                    Referência Ministério da Saúde: normal até 120/80 mmHg; pré-hipertensão 121–139/81–89; hipertensão
+                    a partir de 140/90. O alerta de “acima da faixa” segue o limite máximo que você definir aqui.
+                  </Text>
+                </View>
+
+                <View style={[styles.rangeGroup, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                  <View style={styles.rangeGroupHeader}>
+                    <IconTile source={ICONS.bloodDrop} tone="glucose" size={30} />
+                    <Text style={[styles.rangeGroupTitle, { color: colors.text }]}>Glicemia (mg/dL)</Text>
+                  </View>
+                  <View style={styles.rangesGrid}>
+                    {([
+                      ['glucoseMin', 'Glicemia mínima'],
+                      ['glucoseMax', 'Glicemia máxima'],
+                    ] as const).map(([key, label]) => (
+                      <View key={key} style={styles.rangeField}>
+                        <Text style={[styles.rangeLabel, { color: colors.textBody }]}>{label}</Text>
+                        <Input
+                          value={String(settings?.[key] ?? '')}
+                          onChangeText={(text) => saveNumberSetting(key, text)}
+                          keyboardType="decimal-pad"
+                          accessibilityLabel={label}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={[styles.rangeReference, { color: colors.textMuted }]}>
+                    Referência Ministério da Saúde (PCDT Diabete Melito Tipo 2): hipoglicemia abaixo de 70 mg/dL; jejum
+                    normal abaixo de 100 mg/dL; alvo pós-prandial/aleatória abaixo de 180 mg/dL. Ajuste a faixa conforme
+                    sua orientação profissional.
+                  </Text>
+                </View>
+              </Disclosure>
+
+              <Disclosure
+                title="Metas diárias"
+                summary="Água, proteína e calorias — opcionais"
+                icon={ICONS.water}
+                tone="stock"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Opcionais: aparecem no Início com registro rápido. Deixe em branco para não definir meta.
+                </Text>
+                <View style={styles.rangesGrid}>
+                  <View style={styles.rangeField}>
+                    <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Água (ml/dia)</Text>
+                    <Input
+                      value={Number(settings?.dailyWaterGoalMl) > 0 ? String(settings?.dailyWaterGoalMl) : '2000'}
+                      onChangeText={(text) => saveNumberSetting('dailyWaterGoalMl', text, { max: 20000 })}
+                      keyboardType="number-pad"
+                      accessibilityLabel="Meta diária de água em ml"
+                    />
+                  </View>
+                  <View style={styles.rangeField}>
+                    <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Proteína (g/dia)</Text>
+                    <Input
+                      value={Number(settings?.dailyProteinGoalG) > 0 ? String(settings?.dailyProteinGoalG) : ''}
+                      onChangeText={(text) =>
+                        saveNumberSetting('dailyProteinGoalG', text, { allowZero: true, max: 1000 })
+                      }
+                      placeholder="Ex.: 100"
+                      keyboardType="number-pad"
+                      accessibilityLabel="Meta diária de proteína em gramas"
+                    />
+                  </View>
+                  <View style={styles.rangeField}>
+                    <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Calorias (kcal/dia)</Text>
+                    <Input
+                      value={Number(settings?.dailyCalorieGoalKcal) > 0 ? String(settings?.dailyCalorieGoalKcal) : ''}
+                      onChangeText={(text) =>
+                        saveNumberSetting('dailyCalorieGoalKcal', text, { allowZero: true, max: 20000 })
+                      }
+                      placeholder="Ex.: 1800"
+                      keyboardType="number-pad"
+                      accessibilityLabel="Meta diária de calorias"
+                    />
+                  </View>
+                </View>
+              </Disclosure>
+
+              <Disclosure
+                title="Medidas e composição"
+                summary="Unidade de exibição e medidas acompanhadas"
+                icon={ICONS.measures}
+                tone="pressure"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Unidade de exibição e quais medidas acompanhar na tela Medidas (valores são salvos em cm).
+                </Text>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.settingLabel, { color: colors.text }]}>Unidade</Text>
+                  <View style={styles.chipsRow}>
+                    {(['cm', 'in'] as const).map((u) => {
+                      const active = ((settings?.measurementUnit as string) ?? 'cm') === u;
+                      return (
+                        <OptionChip
+                          key={u}
+                          label={u === 'cm' ? 'cm' : 'polegadas (in)'}
+                          active={active}
+                          onPress={() => updateSetting.mutate({ key: 'measurementUnit', value: u })}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={styles.chipsGrid}>
+                  {([
+                    ['waist', 'Cintura'],
+                    ['hip', 'Quadril'],
+                    ['abdomen', 'Abdômen'],
+                    ['chest', 'Tórax'],
+                    ['arm', 'Braço'],
+                    ['thigh', 'Coxa'],
+                    ['neck', 'Pescoço'],
+                  ] as const).map(([key, label]) => {
+                    const current = Array.isArray(settings?.trackedMeasurements)
+                      ? (settings.trackedMeasurements as string[])
+                      : ['waist', 'hip', 'abdomen', 'chest', 'arm', 'thigh', 'neck'];
+                    const active = current.includes(key);
+                    return (
+                      <OptionChip
+                        key={key}
+                        label={label}
+                        active={active}
+                        onPress={() => {
+                          const next = active ? current.filter((item) => item !== key) : [...current, key];
+                          if (next.length === 0) return;
+                          updateSetting.mutate({ key: 'trackedMeasurements', value: next });
+                        }}
+                        accessibilityLabel={`Acompanhar ${label}`}
+                        style={styles.chipThird}
+                      />
+                    );
+                  })}
+                </View>
+              </Disclosure>
+
+              <Disclosure
+                title="Adesão e meia-vida"
+                summary="Tolerância de adesão e meia-vida estimada"
+                icon={ICONS.progress}
+                tone="dose"
+              >
+                <View style={styles.rowBetween}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>Tolerância de adesão (dias)</Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      Quantos dias após a data agendada a dose ainda conta como no prazo (0 a 14).
+                    </Text>
+                  </View>
+                  <Input
+                    value={String(settings?.adherenceToleranceDays ?? 2)}
+                    onChangeText={(text) => {
+                      const cleaned = text.replace(/\D/g, '').slice(0, 2);
+                      const value = Number(cleaned || '0');
+                      if (cleaned !== '')
+                        updateSetting.mutate({
+                          key: 'adherenceToleranceDays',
+                          value: Math.min(14, value),
+                        });
+                    }}
+                    keyboardType="number-pad"
+                    style={{ width: 76 }}
+                    accessibilityLabel="Tolerância de adesão em dias"
+                  />
+                </View>
+                <View style={[styles.fieldBlock, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                  <Text style={[styles.settingLabel, { color: colors.text }]}>Meia-vida do tratamento (horas)</Text>
+                  <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                    {primaryTreatment
+                      ? `Usada para estimar o nível no corpo de ${primaryTreatment.name}. Em branco = automática do catálogo.`
+                      : 'Cadastre um tratamento ativo para ajustar a meia-vida.'}
+                  </Text>
+                  {primaryTreatment && (
+                    <Input
+                      value={String(
+                        Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
+                          ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
+                          : ''
+                      )}
+                      onChangeText={(text) => {
+                        const parsed = parseFloat(text.replace(',', '.'));
+                        updateSetting.mutate({
+                          key: `halfLifeOverride:${primaryTreatment.id}`,
+                          value: Number.isFinite(parsed) && parsed > 0 && parsed <= 2000 ? parsed : 0,
+                        });
+                      }}
+                      placeholder="Ex.: 168"
+                      keyboardType="decimal-pad"
+                      helperText="Estimativa matemática; não é medição nem orientação médica."
+                    />
+                  )}
+                </View>
+              </Disclosure>
+
+              <Disclosure
+                title="Alertas de estoque"
+                summary="Validade e cobertura das próximas doses"
+                icon={ICONS.stock}
+                tone="effect"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Aviso de validade e de cobertura das próximas doses agendadas.
+                </Text>
+                <View style={styles.rangesGrid}>
+                  <View style={styles.rangeField}>
+                    <Text style={[styles.rangeLabel, { color: colors.textBody }]}>
+                      Avisar validade (dias antes)
+                    </Text>
+                    <Input
+                      value={Number(settings?.expiryAlertDays) > 0 ? String(settings?.expiryAlertDays) : '30'}
+                      onChangeText={(text) => saveNumberSetting('expiryAlertDays', text, { max: 365 })}
+                      keyboardType="number-pad"
+                      accessibilityLabel="Dias de antecedência do aviso de validade"
+                    />
+                  </View>
+                  <View style={styles.rangeField}>
+                    <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Cobrir próximas N doses</Text>
+                    <Input
+                      value={
+                        Number(settings?.lowStockUpcomingDoses) > 0
+                          ? String(settings?.lowStockUpcomingDoses)
+                          : '3'
+                      }
+                      onChangeText={(text) => saveNumberSetting('lowStockUpcomingDoses', text, { max: 60 })}
+                      keyboardType="number-pad"
+                      accessibilityLabel="Quantas próximas doses o estoque deve cobrir"
+                    />
+                  </View>
+                </View>
+              </Disclosure>
+            </View>
+
+            {/* Grupo: Rotina e aparência */}
+            <View style={styles.group}>
+              <GroupHeader
+                icon={ICONS.moon}
+                tone="dose"
+                title="Rotina e aparência"
+                subtitle="Tema do app, idioma, unidades e lembretes"
+              />
+
+              <SurfaceCard style={styles.subPanel}>
+                <View style={[styles.rowBetween, styles.rowWrap]}>
+                  <View style={styles.themeCopy}>
+                    <View style={styles.titleWithIcon}>
+                      <IconTile source={ICONS.moon} tone="dose" size={30} />
+                      <View style={styles.flex1}>
+                        <Text style={[styles.rowTitleStrong, { color: colors.text }]}>Tema do app</Text>
+                        <Text style={[styles.rowSummary, { color: colors.textMuted }]}>
+                          Claro, escuro ou igual ao sistema
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Segmented
+                    options={THEME_OPTIONS}
+                    value={scheme}
+                    onChange={setScheme}
+                    label="Tema do app"
+                    fullWidth={width < 480}
+                  />
+                </View>
+                <View style={[styles.infoRow, { borderTopColor: colors.border }]}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Idioma</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>Português (Brasil)</Text>
+                </View>
+                <View style={[styles.infoRow, styles.rowLast, { borderTopColor: colors.border }]}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Unidades</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>Sistema métrico (kg/cm)</Text>
+                </View>
+              </SurfaceCard>
+
+              <Disclosure
+                title="Lembretes e notificações"
+                summary="Água, pressão, glicemia, estoque, resumos semanais e remédios diários"
+                icon={ICONS.bell}
+                tone="effect"
+                defaultOpen
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Escolha o que quer lembrar e o horário ao lado de cada opção. No celular o alerta toca no aparelho; no
+                  navegador as preferências ficam salvas, mas o alerta do sistema não dispara.
+                </Text>
+
+                <View style={styles.switchList}>
+                  <View
+                    style={[
+                      styles.switchRow,
+                      styles.switchRowColumn,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.switchRowTop}>
+                      <IconTile source={ICONS.dose} tone="dose" size={30} />
+                      <View style={styles.flex1}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>Injeções</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          {notificationsSupported
+                            ? reminderState
+                            : 'No navegador o alerta não dispara; no celular usa o horário escolhido.'}
+                        </Text>
+                      </View>
+                      <Switch
+                        value={!!settings?.injectionReminderEnabled}
+                        onValueChange={(v) => toggleSetting('injectionReminderEnabled', v)}
+                      />
+                    </View>
+                    <View style={[styles.reminderInlineRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                      <View style={styles.reminderInlineInfo}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>Horário</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          Quando receber o lembrete
+                        </Text>
+                      </View>
+                      <TimeField
+                        value={String(settings?.injectionReminderTime ?? '09:00')}
+                        onChange={(time) => updateSetting.mutate({ key: 'injectionReminderTime', value: time })}
+                        step={30}
+                        style={{ width: 130 }}
+                      />
+                    </View>
+                  </View>
+
+                  <Text style={[styles.reminderNote, { color: colors.textMuted }]}>
+                    Lembretes agendados localmente no aparelho. No navegador os alertas do sistema não disparam, mas as
+                    preferências e horários ficam salvos para quando usar o app no celular.
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.switchRow,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <IconTile source={ICONS.calendar} tone="calendar" size={30} />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.switchTitle, { color: colors.text }]}>Lembrete semanal de pesagem</Text>
+                      <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                        Todo domingo às 09:00 no app do celular. Não substitui orientação profissional.
+                      </Text>
+                    </View>
+                    <Switch
+                      value={!!settings?.weeklyWeightReminderEnabled}
+                      onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
+                    />
+                  </View>
+
+                  <View
+                    style={[
+                      styles.switchRow,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <IconTile source={ICONS.measures} tone="pressure" size={30} />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.switchTitle, { color: colors.text }]}>Lembrete semanal de medidas</Text>
+                      <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                        Todo domingo às 09:10 no app do celular.
+                      </Text>
+                    </View>
+                    <Switch
+                      value={!!settings?.weeklyMeasuresReminderEnabled}
+                      onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
+                    />
+                  </View>
+
+                  {renderMultiTimeReminder(
+                    'water',
+                    'Tomar água',
+                    'Até 3 horários por dia para se hidratar.',
+                    !!settings?.waterReminderEnabled,
+                    waterReminderTimes,
+                    ICONS.water,
+                    'dose'
+                  )}
+                  {renderMultiTimeReminder(
+                    'pressure',
+                    'Medir a pressão',
+                    'Até 3 horários por dia para lembrar de medir.',
+                    !!settings?.pressureReminderEnabled,
+                    pressureReminderTimes,
+                    ICONS.pressure,
+                    'pressure'
+                  )}
+                  {renderMultiTimeReminder(
+                    'glucose',
+                    'Medir a glicemia',
+                    'Até 3 horários por dia para lembrar de medir.',
+                    !!settings?.glucoseReminderEnabled,
+                    glucoseReminderTimes,
+                    ICONS.bloodDrop,
+                    'glucose'
+                  )}
+
+                  <View
+                    style={[
+                      styles.switchRow,
+                      styles.switchRowColumn,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.switchRowTop}>
+                      <IconTile source={ICONS.stock} tone="stock" size={30} />
+                      <View style={styles.flex1}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>Estoque acabando</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          {stockReminderPlan
+                            ? `Próximo aviso: ${formatDateOnly(stockReminderPlan.at)} às ${new Date(
+                                stockReminderPlan.at
+                              ).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                            : 'Avisa quando o estoque chega a 2 doses ou perto da validade.'}
+                        </Text>
+                      </View>
+                      <View style={styles.reminderInlineControls}>
+                        <TimeField
+                          value={String(settings?.stockReminderTime ?? '09:00')}
+                          onChange={(time) => updateSetting.mutate({ key: 'stockReminderTime', value: time })}
+                          step={30}
+                          style={{ width: 108 }}
+                        />
+                        <Switch
+                          value={!!settings?.stockReminderEnabled}
+                          onValueChange={(v) => toggleSetting('stockReminderEnabled', v)}
+                        />
+                      </View>
+                    </View>
+                    <View style={[styles.stockThresholdRow, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                      <View style={{ flex: 1, minWidth: 150 }}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>Avisar quando restarem</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          Quantidade de doses restantes que dispara o aviso (1 a 30).
+                        </Text>
+                      </View>
+                      <View style={styles.stepperRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.stepperBtn,
+                            { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
+                            lowStockDoses <= 1 && styles.stepperBtnDisabled,
+                          ]}
+                          onPress={() => changeLowStockDoses(lowStockDoses - 1)}
+                          disabled={lowStockDoses <= 1}
+                          accessibilityRole="button"
+                          accessibilityLabel="Diminuir quantidade de doses do aviso"
+                        >
+                          <Ionicons name="remove" size={18} color={toneInk('dose', colors, isDark)} />
+                        </TouchableOpacity>
+                        <Text style={[styles.stepperValue, { color: colors.text }]} accessibilityLabel={`${lowStockDoses} doses`}>
+                          {lowStockDoses}
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.stepperBtn,
+                            { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
+                            lowStockDoses >= 30 && styles.stepperBtnDisabled,
+                          ]}
+                          onPress={() => changeLowStockDoses(lowStockDoses + 1)}
+                          disabled={lowStockDoses >= 30}
+                          accessibilityRole="button"
+                          accessibilityLabel="Aumentar quantidade de doses do aviso"
+                        >
+                          <Ionicons name="add" size={18} color={toneInk('dose', colors, isDark)} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                <Text style={[styles.reminderNote, { color: colors.textMuted }]}>
+                  {notificationsSupported
+                    ? routineReminderState
+                    : 'No navegador os lembretes do sistema não disparam; no app do celular eles são agendados automaticamente.'}
+                </Text>
+                <Text style={[styles.rowNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+                  Os lembretes usam apenas as notificações locais do aparelho e dependem da permissão do sistema. O
+                  VITRACK não envia mensagens nem precisa de internet.
+                </Text>
+              </Disclosure>
+            </View>
+
+            {/* Grupo: Privacidade e dados */}
+            <View style={styles.group}>
+              <GroupHeader
+                icon={ICONS.lock}
+                tone="stock"
+                title="Privacidade e dados"
+                subtitle="Bloqueio, backup e armazenamento local"
+              />
+
+              <Disclosure
+                title="Privacidade e bloqueio"
+                summary="PIN e biometria para abrir o app"
+                icon={ICONS.lock}
+                tone="stock"
+              >
+                <View style={styles.switchList}>
+                  <View
+                    style={[
+                      styles.switchRow,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <SoftIcon name="lock-closed-outline" tone="stock" />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.switchTitle, { color: colors.text }]}>Bloqueio por PIN</Text>
+                      <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                        Pede o PIN ao abrir e ao voltar do segundo plano
+                      </Text>
+                    </View>
+                    <Switch value={!!settings?.securityLockEnabled} onValueChange={handleLockToggle} />
+                  </View>
+                  {settings?.securityLockEnabled && (
+                    <View
+                      style={[
+                        styles.switchRow,
+                        { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                      ]}
+                    >
+                      <SoftIcon name="keypad-outline" tone="stock" />
+                      <View style={styles.flex1}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>PIN cadastrado</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          Você pode alterar o PIN quando quiser
+                        </Text>
+                      </View>
+                      <Button variant="outline" size="small" onPress={openPinSetup}>
+                        Alterar PIN
+                      </Button>
+                    </View>
+                  )}
+                  <View
+                    style={[
+                      styles.switchRow,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <SoftIcon name="finger-print-outline" tone="stock" />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.switchTitle, { color: colors.text }]}>Biometria</Text>
+                      <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                        {Platform.OS === 'web'
+                          ? 'Disponível apenas no app Android'
+                          : bioAvailable
+                          ? 'Digital ou reconhecimento facial'
+                          : 'Nenhuma biometria cadastrada no aparelho'}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={!!settings?.securityBiometricEnabled}
+                      disabled={!settings?.securityLockEnabled || !bioAvailable}
+                      onValueChange={(value) =>
+                        updateSetting.mutate({ key: 'securityBiometricEnabled', value })
+                      }
+                    />
+                  </View>
+                </View>
+                <Text style={[styles.rowNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+                  Os dados ficam salvos só neste dispositivo. O PIN e a biometria protegem o acesso local e não são
+                  enviados para lugar nenhum.
+                </Text>
+              </Disclosure>
+
+              <Disclosure
+                title="Backup e restauração"
+                summary="Arquivo .json ou .shotsy.json"
+                icon={ICONS.backup}
+                tone="dose"
+              >
+                <View style={styles.backupGrid}>
+                  <Button
+                    variant="outline"
+                    onPress={() => setExportVisible(true)}
+                    leftIcon={<Ionicons name="download-outline" size={18} color={colors.primary} />}
+                    style={styles.backupBtn}
+                    accessibilityLabel="Exportar backup em JSON"
+                  >
+                    Exportar backup (.json)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onPress={() => {
+                      setImportFileName('');
+                      setImportVisible(true);
+                    }}
+                    leftIcon={<Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />}
+                    style={styles.backupBtn}
+                    accessibilityLabel="Importar backup"
+                  >
+                    Importar backup
+                  </Button>
+                </View>
+                <Text style={[styles.rowNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+                  A exportação gera um arquivo .json com todos os seus dados para você guardar onde preferir. A
+                  importação aceita arquivos .json e .shotsy.json exportados pelo VITRACK. Nada é enviado para a nuvem.
+                </Text>
+              </Disclosure>
+
+              <Disclosure
+                title="Backup automático"
+                summary="Backup periódico e armazenamento persistente"
+                icon={ICONS.planner}
+                tone="mood"
+              >
+                <View style={styles.rowBetween}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>Backup periódico</Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      Baixa um JSON completo no aparelho a cada intervalo. Nada é enviado para servidores.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={!!settings?.autoBackupEnabled}
+                    onValueChange={(value) => toggleSetting('autoBackupEnabled', value)}
+                  />
+                </View>
+                <View style={[styles.rowBetween, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>Intervalo</Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      {Number(settings?.lastAutoBackupAt) > 0
+                        ? `Último backup automático: ${formatDate(Number(settings?.lastAutoBackupAt))}`
+                        : 'Ainda não executado'}
+                    </Text>
+                  </View>
+                  <View style={styles.chipsRow}>
+                    {AUTO_BACKUP_INTERVAL_DAYS.map((days) => {
+                      const active = Number(settings?.autoBackupIntervalDays ?? 7) === days;
+                      return (
+                        <OptionChip
+                          key={days}
+                          label={`${days}d`}
+                          active={active}
+                          onPress={() => updateSetting.mutate({ key: 'autoBackupIntervalDays', value: days })}
+                          accessibilityLabel={`Backup a cada ${days} dias`}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={[styles.rowBetween, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.settingLabel, { color: colors.text }]}>Armazenamento persistente</Text>
+                    <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                      {persistStatus === 'granted'
+                        ? 'Concedido: o navegador não deve limpar os dados automaticamente.'
+                        : persistStatus === 'denied'
+                        ? 'Não concedido: o navegador pode remover os dados se faltar espaço. Use backup.'
+                        : 'Disponível apenas na versão web (navegador).'}
+                    </Text>
+                  </View>
+                  {persistStatus !== 'unsupported' && (
+                    <Button
+                      variant="outline"
+                      size="small"
+                      onPress={async () => {
+                        const result = await requestPersistentStorage();
+                        setPersistStatus(result);
+                        AppAlert.alert(
+                          'Armazenamento',
+                          result === 'granted'
+                            ? 'Armazenamento persistente concedido.'
+                            : 'O navegador não concedeu armazenamento persistente. Continue exportando backups.'
+                        );
+                      }}
+                    >
+                      Solicitar
+                    </Button>
+                  )}
+                </View>
+              </Disclosure>
+            </View>
+
+            {/* Grupo: Sobre e créditos */}
+            <View style={styles.group}>
+              <GroupHeader
+                icon={ICONS.info}
+                tone="calendar"
+                title="Sobre e créditos"
+                subtitle={`VITRACK v${appVersion} · registro pessoal`}
+              />
+              <SurfaceCard style={styles.subPanel}>
+                <View style={[styles.infoRow, styles.infoRowFirst, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Versão</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>{appVersion}</Text>
+                </View>
+                <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Banco de dados</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>SQLite local</Text>
+                </View>
+                <View style={[styles.infoRow, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Dados salvos</Text>
+                  <Text style={[styles.infoValue, { color: colors.text }]}>
+                    {userMeds.length} tratamento(s) • {weightEntries.length} peso(s)
+                  </Text>
+                </View>
+                <View style={styles.creditsBlock}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Dados nutricionais</Text>
+                  <Text style={[styles.creditsText, { color: colors.textBody }]}>
+                    Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada — NEPA/UNICAMP,
+                    2011.{'\n'}
+                    Citação: NEPA/UNICAMP. Tabela Brasileira de Composição de Alimentos (TACO). 4. ed. rev. e ampl.
+                    Campinas: NEPA-UNICAMP, 2011.{'\n'}
+                    Licença: é permitida a reprodução parcial ou total desta obra, desde que citada a fonte. © 2011
+                    NEPA/UNICAMP.{'\n'}
+                    Os valores são médias por 100 g; o app não interpreta valores nem prescreve dieta.
+                  </Text>
+                </View>
+                <View style={styles.creditsBlock}>
+                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Ícones</Text>
+                  <Text style={[styles.creditsText, { color: colors.textBody }]}>
+                    Designed by Flat Icons, Magnific, Flat-icons-com, bqlqn and Royyan Wijaya from Flaticon
+                    (www.flaticon.com).{'\n'}
+                    Licença Flaticon: uso pessoal e comercial com atribuição aos autores.
+                  </Text>
+                </View>
+              </SurfaceCard>
+            </View>
+
+            {/* Apagar dados */}
+            <View
+              style={[
+                styles.dangerCard,
+                { backgroundColor: colors.dangerSoft, borderColor: isDark ? colors.danger : '#f0c4c9' },
+              ]}
+            >
+              <View style={styles.dangerCopy}>
+                <View
+                  style={[
+                    styles.dangerIcon,
+                    {
+                      backgroundColor: isDark ? colors.cardAlt : colors.surface,
+                      borderColor: isDark ? colors.danger : '#f0c4c9',
+                    },
+                  ]}
+                >
+                  <Image source={ICONS.trash} style={styles.dangerIconImg} resizeMode="contain" alt="" />
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={[styles.dangerTitle, { color: colors.text }]} accessibilityRole="header">
+                    Apagar dados deste dispositivo
+                  </Text>
+                  <Text style={[styles.dangerText, { color: colors.textBody }]}>
+                    Remove todos os registros, preferências, PIN e lembretes salvos aqui. Não existe conta para excluir
+                    — e não há como recuperar depois. Exporte um backup antes.
+                  </Text>
+                </View>
+              </View>
+              <DangerOutlineButton label="Apagar dados deste dispositivo" onPress={handleReset} />
             </View>
           </View>
         </View>
-      </Modal>
 
+        {/* Rodapé local */}
+        <View style={styles.localFoot}>
+          <Ionicons name="shield-checkmark-outline" size={15} color={toneInk('stock', colors, isDark)} />
+          <Text style={[styles.localFootText, { color: colors.textMuted }]}>
+            Sem conta e sem nuvem: seus dados ficam só aqui.
+          </Text>
+          <Text style={[styles.localFootMeta, { color: colors.textMuted }]}>
+            VITRACK v{appVersion} · Dados salvos localmente • Privacidade total
+          </Text>
+        </View>
+
+        {/* ------------------------------- Modais ------------------------------- */}
+        <TreatmentModal
+          visible={treatmentVisible}
+          onClose={closeTreatment}
+          onSave={handleTreatmentSave}
+          form={treatmentForm}
+          setForm={setTreatmentForm}
+          allMeds={allMeds}
+          isEditing={!!editingTreatment}
+          saving={createUserMed.isPending || updateUserMed.isPending}
+        />
+
+        <CatalogModal
+          visible={catalogVisible}
+          onClose={closeCatalog}
+          onSave={handleCatalogSave}
+          form={catalogForm}
+          setForm={setCatalogForm}
+          isEditing={!!editingCatalog}
+          saving={createMed.isPending || updateMed.isPending}
+        />
+
+        <Modal
+          visible={exportVisible}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setExportVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setExportVisible(false)}
+              accessibilityLabel="Fechar"
+            />
+            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+                  Exportar Backup
+                </Text>
+                <ModalCloseButton onPress={() => setExportVisible(false)} />
+              </View>
+              <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
+                <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Formato</Text>
+                <View style={styles.exportOptions} accessibilityRole="radiogroup" accessibilityLabel="Formato do backup">
+                  {(['json', 'csv'] as const).map((fmt) => {
+                    const active = exportType === fmt;
+                    return (
+                      <Pressable
+                        key={fmt}
+                        style={[
+                          styles.exportOption,
+                          {
+                            borderColor: active ? colors.primary : colors.border,
+                            backgroundColor: active
+                              ? colors.primarySoft
+                              : isDark
+                              ? colors.card
+                              : colors.surface,
+                          },
+                        ]}
+                        onPress={() => setExportType(fmt)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: active, selected: active }}
+                        accessibilityLabel={`${fmt.toUpperCase()} — ${
+                          fmt === 'json' ? 'Estrutura completa' : 'Para planilhas'
+                        }`}
+                      >
+                        <Text
+                          style={[
+                            styles.exportLabel,
+                            { color: active ? toneInk('dose', colors, isDark) : colors.text },
+                          ]}
+                        >
+                          {fmt.toUpperCase()}
+                        </Text>
+                        <Text style={[styles.exportDesc, { color: colors.textMuted }]}>
+                          {fmt === 'json' ? 'Estrutura completa' : 'Para planilhas'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {exportType === 'json' && (
+                  <>
+                    <View style={styles.rowBetween}>
+                      <View style={styles.flex1}>
+                        <Text style={[styles.settingLabel, { color: colors.text }]}>Proteger com senha</Text>
+                        <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                          Criptografa o arquivo (AES-256). Sem a senha não há como restaurar.
+                        </Text>
+                      </View>
+                      <Switch value={exportEncrypt} onValueChange={setExportEncrypt} />
+                    </View>
+                    {exportEncrypt && (
+                      <Input
+                        label="Senha do backup"
+                        value={exportPassword}
+                        onChangeText={setExportPassword}
+                        secureTextEntry
+                        placeholder="mínimo 8 caracteres"
+                        helperText="Guarde esta senha. Ela não fica salva no app."
+                      />
+                    )}
+                  </>
+                )}
+              </ScrollView>
+              <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+                <Button variant="outline" onPress={() => setExportVisible(false)}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" onPress={handleExport}>
+                  Exportar
+                </Button>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        <Modal
+          visible={importVisible}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setImportVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setImportVisible(false)}
+              accessibilityLabel="Fechar"
+            />
+            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+                  Restaurar Backup
+                </Text>
+                <ModalCloseButton onPress={() => setImportVisible(false)} />
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalBody}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Escolha o arquivo de backup exportado pelo VITRACK (.json ou .shotsy.json, inclusive com senha) ou
+                  cole o conteúdo abaixo. Nada é enviado para servidores.
+                </Text>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onPress={handlePickBackupFile}
+                  leftIcon={<Ionicons name="document-attach-outline" size={18} color={colors.primary} />}
+                >
+                  Escolher arquivo de backup
+                </Button>
+                {importFileName ? (
+                  <Text style={[styles.importFileHint, { color: toneInk('stock', colors, isDark) }]}>
+                    Arquivo selecionado: {importFileName}
+                  </Text>
+                ) : null}
+                <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>
+                  Ou cole o conteúdo do arquivo .json exportado
+                </Text>
+                <Input
+                  value={importText}
+                  onChangeText={setImportText}
+                  placeholder='{"medications": [...], "treatments": [...]}'
+                  multiline
+                  numberOfLines={6}
+                  inputStyle={{ minHeight: 140 }}
+                  accessibilityLabel="Conteúdo do backup JSON"
+                />
+                <Input
+                  label="Senha (se criptografado)"
+                  value={importPassword}
+                  onChangeText={setImportPassword}
+                  secureTextEntry
+                  placeholder="Somente para backups protegidos"
+                />
+              </ScrollView>
+              <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+                <Button variant="outline" onPress={() => setImportVisible(false)}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" onPress={handleImport}>
+                  Restaurar
+                </Button>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        <Modal
+          visible={phaseVisible}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setPhaseVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setPhaseVisible(false)}
+              accessibilityLabel="Fechar"
+            />
+            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+                  Fase do tratamento
+                </Text>
+                <ModalCloseButton onPress={() => setPhaseVisible(false)} />
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalBody}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  A fase é definida por você. O app não decide nem sugere quando mudar.
+                </Text>
+                <View style={styles.chipsGrid}>
+                  {TREATMENT_PHASES.map((phase) => {
+                    const active = phaseValue === phase.id;
+                    return (
+                      <OptionChip
+                        key={phase.id}
+                        label={phase.label}
+                        active={active}
+                        onPress={() => setPhaseValue(phase.id)}
+                        style={styles.chipHalf}
+                      />
+                    );
+                  })}
+                </View>
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  {TREATMENT_PHASES.find((item) => item.id === phaseValue)?.description}
+                </Text>
+                <DateField label="Início da fase" value={phaseDate} onChange={setPhaseDate} />
+                <Input
+                  label="Motivo / observação (opcional)"
+                  value={phaseReason}
+                  onChangeText={setPhaseReason}
+                  placeholder="Ex.: conforme orientação médica"
+                  multiline
+                  numberOfLines={2}
+                />
+                {(phaseValue === 'maintenance' || phaseValue === 'reduction') && (
+                  <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                    Plano livre: dose e intervalo podem ser ajustados em “Editar tratamento”. {PHASE_DOSE_NOTICE}
+                  </Text>
+                )}
+                {phaseValue === 'off' && (
+                  <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                    Pós-tratamento: o agendamento de doses fica pausado; peso, medidas, composição, alimentação e diário
+                    continuam. É possível retomar depois.
+                  </Text>
+                )}
+              </ScrollView>
+              <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+                <Button variant="outline" onPress={() => setPhaseVisible(false)}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" onPress={requestPhaseSave} loading={setTreatmentPhase.isPending}>
+                  Salvar fase
+                </Button>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        <Modal
+          visible={pinVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPinVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setPinVisible(false)}
+              accessibilityLabel="Fechar"
+            />
+            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+                  Definir PIN
+                </Text>
+                <ModalCloseButton onPress={() => setPinVisible(false)} />
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalBody}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Use de 4 a 8 dígitos. O PIN fica apenas neste dispositivo e não pode ser recuperado.
+                </Text>
+                <Input
+                  label="PIN"
+                  value={pinValue}
+                  onChangeText={(value) => {
+                    setPinValue(value.replace(/\D/g, '').slice(0, 8));
+                    setPinError('');
+                  }}
+                  secureTextEntry
+                  keyboardType="numeric"
+                  placeholder="••••"
+                  autoFocus
+                />
+                <Input
+                  label="Confirmar PIN"
+                  value={pinConfirm}
+                  onChangeText={(value) => {
+                    setPinConfirm(value.replace(/\D/g, '').slice(0, 8));
+                    setPinError('');
+                  }}
+                  secureTextEntry
+                  keyboardType="numeric"
+                  placeholder="••••"
+                />
+                {pinError ? (
+                  <Text style={[styles.pinError, { color: colors.danger }]} accessibilityLiveRegion="polite">
+                    {pinError}
+                  </Text>
+                ) : null}
+              </ScrollView>
+              <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+                <Button variant="outline" onPress={() => setPinVisible(false)}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" onPress={handleSavePin} loading={updateSetting.isPending}>
+                  Salvar PIN
+                </Button>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
+        <Modal
+          visible={resetVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setResetVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setResetVisible(false)}
+              accessibilityLabel="Fechar"
+            />
+            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+                  Resetar app
+                </Text>
+                <ModalCloseButton onPress={() => setResetVisible(false)} />
+              </View>
+              <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Isso apaga TODOS os dados (medicamentos, injeções, efeitos, pesos, diário, estoque e vitais). Um
+                  backup JSON será baixado automaticamente antes de apagar.
+                </Text>
+                <Input
+                  label="Digite RESETAR para confirmar"
+                  value={resetText}
+                  onChangeText={setResetText}
+                  autoCapitalize="characters"
+                  placeholder="RESETAR"
+                  accessibilityLabel="Digite RESETAR para confirmar"
+                />
+              </ScrollView>
+              <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+                <Button variant="outline" onPress={() => setResetVisible(false)}>
+                  Cancelar
+                </Button>
+                <Button
+                  variant="destructive"
+                  onPress={confirmReset}
+                  loading={resetApp.isPending}
+                  disabled={resetText.trim().toUpperCase() !== 'RESETAR'}
+                >
+                  Baixar backup e apagar
+                </Button>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </View>
     </ScrollView>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Componentes auxiliares
+// Constantes visuais e componentes auxiliares
 // ---------------------------------------------------------------------------
 
-function IconButton({ icon, color, onPress, label }: { icon: any; color: string; onPress: () => void; label?: string }) {
+/** Ícones Flaticon (coloridos) usados nos itens principais. */
+const ICONS = {
+  pills: require('../../assets/flaticon/pills.png') as ImageSourcePropType,
+  goals: require('../../assets/flaticon/goals.png') as ImageSourcePropType,
+  vitals: require('../../assets/flaticon/vitals.png') as ImageSourcePropType,
+  water: require('../../assets/flaticon/water.png') as ImageSourcePropType,
+  measures: require('../../assets/flaticon/tape.png') as ImageSourcePropType,
+  pressure: require('../../assets/flaticon/pressure.png') as ImageSourcePropType,
+  bloodDrop: require('../../assets/flaticon/blood-drop.png') as ImageSourcePropType,
+  bell: require('../../assets/flaticon/bell.png') as ImageSourcePropType,
+  moon: require('../../assets/flaticon/moon.png') as ImageSourcePropType,
+  lock: require('../../assets/flaticon/lock.png') as ImageSourcePropType,
+  backup: require('../../assets/flaticon/backup.png') as ImageSourcePropType,
+  info: require('../../assets/flaticon/info.png') as ImageSourcePropType,
+  help: require('../../assets/flaticon/help.png') as ImageSourcePropType,
+  trash: require('../../assets/flaticon/trash.png') as ImageSourcePropType,
+  calendar: require('../../assets/flaticon/calendar.png') as ImageSourcePropType,
+  progress: require('../../assets/flaticon/progress.png') as ImageSourcePropType,
+  stock: require('../../assets/flaticon/stock.png') as ImageSourcePropType,
+  planner: require('../../assets/flaticon/planner.png') as ImageSourcePropType,
+  dose: require('../../assets/flaticon/syringe.png') as ImageSourcePropType,
+};
+
+const THEME_OPTIONS: { value: ThemeScheme; label: string }[] = [
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Escuro' },
+  { value: 'system', label: 'Sistema' },
+];
+
+const PRIVACY_SUMMARY = [
+  {
+    title: 'Dados só neste dispositivo',
+    text: 'Doses, efeitos, peso, medidas e demais registros ficam armazenados localmente.',
+  },
+  {
+    title: 'Sem conta e sem nuvem',
+    text: 'Nada é sincronizado nem enviado para servidores do VITRACK.',
+  },
+  {
+    title: 'Você no controle',
+    text: 'Exporte um backup ou apague tudo quando quiser, sem depender de ninguém.',
+  },
+];
+
+const HELP_ITEMS = [
+  {
+    id: 'lembretes',
+    title: 'Os lembretes disparam no navegador?',
+    body: 'No navegador as preferências e horários ficam salvos, mas o alerta do sistema não dispara. No celular, os lembretes usam apenas as notificações locais do aparelho e dependem da permissão do sistema. O VITRACK não envia mensagens nem precisa de internet.',
+  },
+  {
+    id: 'dados',
+    title: 'Onde ficam os meus dados?',
+    body: 'Somente neste dispositivo, em um banco SQLite local (no navegador ou no aparelho). Não há conta, não há sincronização e nada é enviado para servidores do VITRACK.',
+  },
+  {
+    id: 'backup',
+    title: 'Como guardar uma cópia?',
+    body: 'Em Privacidade e dados → Backup e restauração você exporta um arquivo .json (ou .shotsy.json protegido com senha) para guardar onde preferir e restaura quando quiser.',
+  },
+  {
+    id: 'clinico',
+    title: 'O app interpreta os meus dados?',
+    body: 'Não. O VITRACK é um registro pessoal: ele organiza os dados que você adicionou, mas não é diagnóstico, não avalia o efeito de medicamentos e não orienta tratamento. Leve dúvidas a um profissional de saúde.',
+  },
+];
+
+/** Tom de texto/ícone legível (AA) por categoria, respeitando o tema. */
+function toneInk(tone: CategoryTone, colors: ThemeColors, isDark: boolean): string {
+  if (!isDark) return categoryInk[tone];
+  switch (tone) {
+    case 'effect':
+    case 'glucose':
+      return colors.warningDark;
+    case 'mood':
+    case 'pressure':
+    case 'goal':
+      return colors.purple;
+    case 'stock':
+    case 'money':
+      return colors.successDark;
+    case 'alert':
+      return colors.dangerDark;
+    default:
+      return colors.primaryDark;
+  }
+}
+
+function IconTile({ source, tone, size = 38 }: { source: ImageSourcePropType; tone: CategoryTone; size?: number }) {
+  const { isDark } = useTheme();
+  const glyph = Math.round(size * 0.72);
+  return (
+    <View
+      style={[
+        styles.iconTile,
+        {
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.3),
+          backgroundColor: categoryTintFor(tone, isDark),
+        },
+      ]}
+    >
+      <Image
+        source={source}
+        style={{ width: glyph, height: glyph }}
+        resizeMode="contain"
+        alt=""
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
+    </View>
+  );
+}
+
+function SoftIcon({ name, tone = 'dose' }: { name: ComponentProps<typeof Ionicons>['name']; tone?: CategoryTone }) {
+  const { colors, isDark } = useTheme();
+  return (
+    <View style={[styles.softIcon, { backgroundColor: categoryTintFor(tone, isDark) }]}>
+      <Ionicons name={name} size={17} color={toneInk(tone, colors, isDark)} />
+    </View>
+  );
+}
+
+function SurfaceCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const compact = width < 600;
+  return (
+    <View
+      style={[
+        styles.surfaceCard,
+        { backgroundColor: colors.surface, borderColor: colors.border, padding: compact ? 14 : 18 },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+function GroupHeader({
+  icon,
+  tone = 'dose',
+  title,
+  subtitle,
+  right,
+}: {
+  icon?: ImageSourcePropType;
+  tone?: CategoryTone;
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.groupHeader}>
+      {icon ? <IconTile source={icon} tone={tone} size={36} /> : null}
+      <View style={styles.flex1}>
+        <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">
+          {title}
+        </Text>
+        {subtitle ? <Text style={[styles.groupSubtitle, { color: colors.textMuted }]}>{subtitle}</Text> : null}
+      </View>
+      {right ? <View style={styles.groupHeaderRight}>{right}</View> : null}
+    </View>
+  );
+}
+
+function Disclosure({
+  title,
+  summary,
+  icon,
+  tone = 'dose',
+  defaultOpen = false,
+  dense = false,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  icon?: ImageSourcePropType;
+  tone?: CategoryTone;
+  defaultOpen?: boolean;
+  dense?: boolean;
+  children: ReactNode;
+}) {
+  const { colors, isDark } = useTheme();
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <View
+      style={[
+        styles.disclosure,
+        { borderColor: open ? colors.primaryBorder : colors.border, backgroundColor: isDark ? colors.cardAlt : colors.surface },
+      ]}
+    >
+      <Pressable
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [
+          styles.disclosureHead,
+          dense && styles.disclosureHeadDense,
+          pressed && styles.pressedSoft,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}${summary ? `. ${summary}` : ''}`}
+      >
+        {icon ? <IconTile source={icon} tone={tone} size={dense ? 28 : 34} /> : null}
+        <View style={styles.flex1}>
+          <Text style={[dense ? styles.rowTitleDense : styles.rowTitle, { color: colors.text }]}>{title}</Text>
+          {summary ? <Text style={[styles.rowSummary, { color: colors.textMuted }]}>{summary}</Text> : null}
+        </View>
+        <Ionicons
+          name={open ? 'chevron-up' : 'chevron-down'}
+          size={18}
+          color={colors.textMuted}
+          style={styles.chev}
+        />
+      </Pressable>
+      {open ? (
+        <View
+          style={[
+            styles.disclosureBody,
+            dense && styles.disclosureBodyDense,
+            { borderTopColor: colors.border, backgroundColor: isDark ? colors.card : '#fbfcfe' },
+          ]}
+        >
+          {children}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function OptionChip({
+  label,
+  active,
+  onPress,
+  accessibilityLabel,
+  style,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors, isDark } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.optionChip,
+        {
+          borderColor: active ? colors.primary : colors.border,
+          backgroundColor: active ? colors.primarySoft : isDark ? colors.card : colors.surface,
+        },
+        pressed && styles.pressedSoft,
+        style,
+      ]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={accessibilityLabel ?? label}
+    >
+      <Text
+        style={[
+          styles.optionChipText,
+          { color: active ? toneInk('dose', colors, isDark) : colors.textBody },
+          active && styles.optionChipTextActive,
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  fullWidth = false,
+}: {
+  options: { value: T; label: string; accessibilityLabel?: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: string;
+  fullWidth?: boolean;
+}) {
+  const { colors, isDark } = useTheme();
+  const activeBg = isDark ? colors.primary : colors.primaryDark;
+  const activeText = isDark ? colors.background : '#ffffff';
+  return (
+    <View
+      style={[
+        styles.segmented,
+        { backgroundColor: isDark ? colors.cardAlt : '#e9eef5' },
+        fullWidth && styles.segmentedFull,
+      ]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            style={({ pressed }) => [
+              styles.segBtn,
+              fullWidth && styles.segBtnFull,
+              active && { backgroundColor: activeBg },
+              pressed && !active && styles.pressedSoft,
+            ]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active, selected: active }}
+            accessibilityLabel={option.accessibilityLabel ?? option.label}
+          >
+            <Text
+              style={[
+                styles.segBtnText,
+                { color: active ? activeText : colors.textMuted },
+                active && styles.segBtnTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function DangerOutlineButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors, isDark } = useTheme();
+  const ink = toneInk('alert', colors, isDark);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.dangerBtn,
+        {
+          backgroundColor: isDark ? colors.cardAlt : colors.surface,
+          borderColor: colors.danger,
+        },
+        pressed && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Ionicons name="trash-outline" size={17} color={ink} />
+      <Text style={[styles.dangerBtnText, { color: ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function ModalCloseButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.modalClose, pressed && styles.pressedSoft]}
+      accessibilityRole="button"
+      accessibilityLabel="Fechar"
+      hitSlop={8}
+    >
+      <Ionicons name="close" size={22} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
+function IconButton({
+  icon,
+  color,
+  onPress,
+  label,
+}: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  color: string;
+  onPress: () => void;
+  label?: string;
+}) {
+  const { colors } = useTheme();
   return (
     <TouchableOpacity
-      style={styles.iconButton}
+      style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
       onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityRole="button"
       accessibilityLabel={label ?? icon}
     >
@@ -2460,72 +3400,119 @@ function TreatmentCard({
   onToggle: () => void;
   onPhase?: () => void;
 }) {
+  const { colors, isDark } = useTheme();
   const steps = parseJson<{ week?: number; day?: number; dose: number }[]>(med.titrationSchedule, []);
   const currentStep = med.titrationStep ?? 0;
+  const rowBg = isDark ? colors.cardAlt : colors.surface;
+  const activeBg = isDark ? colors.primary : colors.primaryDark;
+  const activeFg = isDark ? colors.background : '#ffffff';
 
   return (
-    <Card style={styles.medCard}>
+    <View style={[styles.medCard, { backgroundColor: rowBg, borderColor: colors.border }]}>
       <View style={styles.medCardHeader}>
         <View style={[styles.medIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
           <AppIcon name={medIconName(med.icon)} size={22} />
         </View>
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={styles.medName}>{med.name}</Text>
+        <View style={styles.flex1}>
+          <View style={styles.badgeRow}>
+            <Text style={[styles.medName, { color: colors.text }]}>{med.name}</Text>
             {med.isActive ? (
-              <Badge variant="success" size="small">Ativo</Badge>
+              <Badge variant="success" size="small">
+                Ativo
+              </Badge>
             ) : (
-              <Badge variant="default" size="small">Encerrado</Badge>
+              <Badge variant="default" size="small">
+                Encerrado
+              </Badge>
             )}
           </View>
-          <Text style={styles.medDetail}>
+          <Text style={[styles.medDetail, { color: colors.textMuted }]}>
             {formatDose(med.currentDose, med.doseUnit)} •{' '}
             {med.intervalDays ? `a cada ${med.intervalDays} dias` : frequencyLabel(med.frequency)}
             {med.holdDose ? ' • dose mantida' : ''}
             {med.form === 'oral' ? ' • comprimido' : ''}
           </Text>
-          <Text style={styles.medDetail}>Iniciado em {formatDateOnly(med.startDate)}</Text>
+          <Text style={[styles.medDetail, { color: colors.textMuted }]}>
+            Iniciado em {formatDateOnly(med.startDate)}
+          </Text>
         </View>
         <View style={styles.medActions}>
-          <IconButton icon="create-outline" color="#3b82f6" onPress={onEdit} label="Editar tratamento" />
-          <IconButton icon="trash-outline" color="#ef4444" onPress={onDelete} label="Excluir tratamento" />
+          <IconButton
+            icon="create-outline"
+            color={toneInk('dose', colors, isDark)}
+            onPress={onEdit}
+            label="Editar tratamento"
+          />
+          <IconButton
+            icon="trash-outline"
+            color={toneInk('alert', colors, isDark)}
+            onPress={onDelete}
+            label="Excluir tratamento"
+          />
         </View>
       </View>
 
       {steps.length > 0 && (
-        <View style={styles.titrationSection}>
-          <Text style={styles.titrationTitle}>Plano de Titulação</Text>
+        <View
+          style={[
+            styles.titrationSection,
+            { borderTopColor: colors.border, backgroundColor: isDark ? colors.card : '#f7faff' },
+          ]}
+        >
+          <Text style={[styles.titrationTitle, { color: colors.textBody }]}>Plano de Titulação</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.titrationSteps}>
-              {steps.map((step, idx) => (
-                <View
-                  key={idx}
-                  style={[
-                    styles.titrationStep,
-                    idx === currentStep && styles.titrationStepActive,
-                    idx < currentStep && styles.titrationStepDone,
-                  ]}
-                >
+              {steps.map((step, idx) => {
+                const isCurrent = idx === currentStep;
+                const isDone = idx < currentStep;
+                const stepDone = idx <= currentStep;
+                return (
                   <View
+                    key={idx}
                     style={[
-                      styles.titrationStepNum,
-                      idx <= currentStep && styles.titrationStepNumActive,
+                      styles.titrationStep,
+                      { backgroundColor: rowBg, borderColor: colors.border },
+                      isDone && {
+                        backgroundColor: categoryTintFor('stock', isDark),
+                        borderColor: toneInk('stock', colors, isDark),
+                      },
+                      isCurrent && { backgroundColor: rowBg, borderColor: colors.primary, borderWidth: 2 },
                     ]}
                   >
-                    <Text style={styles.titrationStepNumText}>{idx + 1}</Text>
+                    <View
+                      style={[
+                        styles.titrationStepNum,
+                        { backgroundColor: isDark ? colors.cardPressed : '#e9eef5' },
+                        stepDone && { backgroundColor: activeBg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.titrationStepNumText,
+                          { color: colors.textBody },
+                          stepDone && { color: activeFg },
+                        ]}
+                      >
+                        {idx + 1}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text style={[styles.titrationWeek, { color: colors.textMuted }]}>
+                        {titrationStepLabel(step)}
+                      </Text>
+                      <Text style={[styles.titrationDose, { color: colors.text }]}>
+                        {formatDose(step.dose, med.doseUnit)}
+                      </Text>
+                    </View>
                   </View>
-                  <View>
-                    <Text style={styles.titrationWeek}>{titrationStepLabel(step)}</Text>
-                    <Text style={styles.titrationDose}>{formatDose(step.dose, med.doseUnit)}</Text>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           </ScrollView>
         </View>
       )}
 
-      <View style={styles.treatmentFooter}>
+      <View style={[styles.treatmentFooter, { borderTopColor: colors.border }]}>
         {onPhase && (
           <Button variant="ghost" size="small" onPress={onPhase}>
             Fase do tratamento
@@ -2535,11 +3522,12 @@ function TreatmentCard({
           {med.isActive ? 'Encerrar tratamento' : 'Reativar tratamento'}
         </Button>
       </View>
-    </Card>
+    </View>
   );
 }
 
 function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEditing, saving }: any) {
+  const { colors, isDark } = useTheme();
   const [query, setQuery] = useState('');
 
   const filteredMeds = useMemo(() => {
@@ -2552,65 +3540,86 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
 
   if (!visible) return null;
 
+  const fieldRowBg = isDark ? colors.card : colors.surface;
+
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{isEditing ? 'Editar Medicamento' : 'Adicionar Medicamento'}</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <Ionicons name="close-outline" size={22} color="#71717a" />
-            </TouchableOpacity>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+        <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
+              {isEditing ? 'Editar Medicamento' : 'Adicionar Medicamento'}
+            </Text>
+            <ModalCloseButton onPress={onClose} />
           </View>
 
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.modalBody}>
-            <Text style={styles.modalSectionTitle}>Medicamento</Text>
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Medicamento</Text>
             <Input
               value={query}
               onChangeText={setQuery}
               placeholder="Buscar por nome ou princípio ativo"
-              leftIcon={<Ionicons name="search-outline" size={18} color="#71717a" />}
+              leftIcon={<Ionicons name="search-outline" size={18} color={colors.textMuted} />}
+              accessibilityLabel="Buscar medicamento"
             />
             <View style={styles.medOptions}>
               {filteredMeds.length === 0 && (
-                <Text style={styles.emptyCatalog}>Nenhum medicamento encontrado.</Text>
+                <Text style={[styles.emptyCatalog, { color: colors.textMuted }]}>
+                  Nenhum medicamento encontrado.
+                </Text>
               )}
-              {filteredMeds.map((med: any) => (
-                <TouchableOpacity
-                  key={med.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Selecionar ${med.name}`}
-                  style={[styles.medOption, form.medicationId === med.id && styles.medOptionSelected]}
-                  onPress={() =>
-                    setForm({
-                      ...form,
-                      medicationId: med.id,
-                      currentDose: String(med.defaultDose ?? form.currentDose ?? ''),
-                      doseUnit: med.doseUnit ?? form.doseUnit,
-                      frequency: med.frequency ?? form.frequency,
-                    })
-                  }
-                >
-                  <View style={[styles.medOptionIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
-                    <AppIcon name={medIconName(med.icon)} size={18} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.medOptionName}>{med.name}</Text>
-                    <Text style={styles.medOptionDetail}>
-                      {med.activeIngredient} • {frequencyLabel(med.frequency)}
-                    </Text>
-                    <Text style={styles.medOptionDetail}>
-                      {med.defaultDose != null ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
-                      {med.maxDose != null ? ` • máx. ${formatDose(med.maxDose, med.doseUnit)}` : ''}
-                    </Text>
-                    {med.concentration ? (
-                      <Text style={styles.medOptionHint}>{med.concentration}</Text>
-                    ) : null}
-                  </View>
-                  {form.medicationId === med.id && <Ionicons name="checkmark-circle" size={18} color="#0284c7" />}
-                </TouchableOpacity>
-              ))}
+              {filteredMeds.map((med: any) => {
+                const selected = form.medicationId === med.id;
+                return (
+                  <Pressable
+                    key={med.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Selecionar ${med.name}`}
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.medOption,
+                      {
+                        borderColor: selected ? colors.primary : colors.border,
+                        backgroundColor: selected ? colors.primarySoft : fieldRowBg,
+                      },
+                    ]}
+                    onPress={() =>
+                      setForm({
+                        ...form,
+                        medicationId: med.id,
+                        currentDose: String(med.defaultDose ?? form.currentDose ?? ''),
+                        doseUnit: med.doseUnit ?? form.doseUnit,
+                        frequency: med.frequency ?? form.frequency,
+                      })
+                    }
+                  >
+                    <View style={[styles.medOptionIcon, { backgroundColor: `${med.color ?? '#16a34a'}20` }]}>
+                      <AppIcon name={medIconName(med.icon)} size={18} />
+                    </View>
+                    <View style={styles.flex1}>
+                      <Text style={[styles.medOptionName, { color: colors.text }]}>{med.name}</Text>
+                      <Text style={[styles.medOptionDetail, { color: colors.textMuted }]}>
+                        {med.activeIngredient} • {frequencyLabel(med.frequency)}
+                      </Text>
+                      <Text style={[styles.medOptionDetail, { color: colors.textMuted }]}>
+                        {med.defaultDose != null ? `Início ${formatDose(med.defaultDose, med.doseUnit)}` : ''}
+                        {med.maxDose != null ? ` • máx. ${formatDose(med.maxDose, med.doseUnit)}` : ''}
+                      </Text>
+                      {med.concentration ? (
+                        <Text style={[styles.medOptionHint, { color: colors.textMuted }]}>{med.concentration}</Text>
+                      ) : null}
+                    </View>
+                    {selected && (
+                      <Ionicons name="checkmark-circle" size={20} color={toneInk('dose', colors, isDark)} />
+                    )}
+                  </Pressable>
+                );
+              })}
             </View>
 
             <View style={styles.formRow}>
@@ -2618,92 +3627,83 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
                 label="Dose Atual *"
                 value={String(form.currentDose ?? '')}
                 onChangeText={(v) => setForm({ ...form, currentDose: v })}
-                placeholder="Ex: 0.5"
+                placeholder="Ex: 0,5"
                 keyboardType="decimal-pad"
-                style={{ flex: 1 }}
+                style={styles.formField}
               />
               <Input
                 label="Unidade"
                 value={form.doseUnit}
                 onChangeText={(v) => setForm({ ...form, doseUnit: v })}
                 placeholder="mg"
-                style={{ width: 100 }}
+                style={styles.formFieldUnit}
               />
             </View>
 
-            <Text style={styles.modalSectionTitle}>A cada quantos dias é a toma?</Text>
-            <View style={[styles.dayOptions, { flexWrap: 'wrap' }]}>
-              <TouchableOpacity
-                style={[styles.dayOpt, { minWidth: 74 }, form.intervalDays == null && styles.dayOptSelected]}
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>
+              A cada quantos dias é a toma?
+            </Text>
+            <View style={styles.chipsRow}>
+              <OptionChip
+                label="Semanal"
+                active={form.intervalDays == null}
                 onPress={() => setForm({ ...form, intervalDays: null })}
-              >
-                <Text style={[styles.dayOptLabel, form.intervalDays == null && styles.dayOptLabelSelected]}>
-                  Semanal
-                </Text>
-              </TouchableOpacity>
+                style={{ minWidth: 84 }}
+              />
               {[5, 7, 10, 14, 15, 30].map((dias) => (
-                <TouchableOpacity
+                <OptionChip
                   key={dias}
-                  style={[styles.dayOpt, { minWidth: 46 }, form.intervalDays === dias && styles.dayOptSelected]}
+                  label={`${dias}d`}
+                  active={form.intervalDays === dias}
                   onPress={() => setForm({ ...form, intervalDays: dias })}
-                >
-                  <Text style={[styles.dayOptLabel, form.intervalDays === dias && styles.dayOptLabelSelected]}>
-                    {dias}d
-                  </Text>
-                </TouchableOpacity>
+                  style={{ minWidth: 48 }}
+                />
               ))}
             </View>
-            <Text style={styles.modalHint}>
+            <Text style={[styles.modalHint, { color: colors.textMuted }]}>
               {form.intervalDays && form.intervalDays !== 7
                 ? `Uma aplicação a cada ${form.intervalDays} dias, contando da data de início.`
                 : 'Semanal usa o dia da semana abaixo. Para diário, escolha "Diária" na frequência.'}
             </Text>
 
-            <Text style={styles.modalSectionTitle}>Frequência</Text>
-            <View style={styles.freqOptions}>
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Frequência</Text>
+            <View style={styles.chipsGrid}>
               {FREQUENCY_OPTIONS.map((opt) => (
-                <TouchableOpacity
+                <OptionChip
                   key={opt.value}
-                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
+                  label={opt.label}
+                  active={form.frequency === opt.value}
                   onPress={() => setForm({ ...form, frequency: opt.value })}
-                >
-                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
+                  style={styles.chipHalf}
+                />
               ))}
             </View>
 
             {form.frequency === 'weekly' && (form.intervalDays == null || form.intervalDays === 7) && (
               <>
-                <Text style={styles.modalSectionTitle}>Dia da toma</Text>
-                <View style={styles.dayOptions}>
+                <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Dia da toma</Text>
+                <View style={styles.chipsRow}>
                   {WEEK_DAYS.map((day, idx) => (
-                    <TouchableOpacity
+                    <OptionChip
                       key={day}
-                      style={[styles.dayOpt, form.injectionDay === idx && styles.dayOptSelected]}
+                      label={day}
+                      active={form.injectionDay === idx}
                       onPress={() => setForm({ ...form, injectionDay: idx })}
-                    >
-                      <Text style={[styles.dayOptLabel, form.injectionDay === idx && styles.dayOptLabelSelected]}>
-                        {day}
-                      </Text>
-                    </TouchableOpacity>
+                      style={styles.weekDayChip}
+                    />
                   ))}
                 </View>
               </>
             )}
 
-            <View style={styles.settingRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.settingLabel}>Manter a dose</Text>
-                <Text style={styles.settingDesc}>
+            <View style={styles.rowBetween}>
+              <View style={styles.flex1}>
+                <Text style={[styles.settingLabel, { color: colors.text }]}>Manter a dose</Text>
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
                   Não aumenta a dose com o tempo (ignora a titulação)
                 </Text>
               </View>
-              <Switch
-                value={!!form.holdDose}
-                onValueChange={(v) => setForm({ ...form, holdDose: v })}
-              />
+              <Switch value={!!form.holdDose} onValueChange={(v) => setForm({ ...form, holdDose: v })} />
             </View>
 
             <TimeField
@@ -2728,13 +3728,15 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
               multiline
               numberOfLines={3}
             />
-            <Text style={styles.modalHint}>
+            <Text style={[styles.modalHint, { color: colors.textMuted }]}>
               Este app não substitui orientação médica. Siga sempre a prescrição.
             </Text>
           </ScrollView>
 
-          <View style={styles.modalFooter}>
-            <Button variant="outline" onPress={onClose}>Cancelar</Button>
+          <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+            <Button variant="outline" onPress={onClose}>
+              Cancelar
+            </Button>
             <Button variant="primary" onPress={onSave} loading={saving}>
               {isEditing ? 'Salvar alterações' : 'Adicionar'}
             </Button>
@@ -2746,23 +3748,27 @@ function TreatmentModal({ visible, onClose, onSave, form, setForm, allMeds, isEd
 }
 
 function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, saving }: any) {
+  const { colors, isDark } = useTheme();
   if (!visible) return null;
+  const fieldRowBg = isDark ? colors.card : colors.surface;
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+        <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">
               {isEditing ? 'Editar Medicamento' : 'Novo Medicamento'}
             </Text>
-            <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <Ionicons name="close-outline" size={22} color="#71717a" />
-            </TouchableOpacity>
+            <ModalCloseButton onPress={onClose} />
           </View>
 
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={styles.modalBody}>
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
             <Input
               label="Nome *"
               value={form.name}
@@ -2795,23 +3801,23 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
                 label="Dose padrão"
                 value={String(form.defaultDose ?? '')}
                 onChangeText={(v) => setForm({ ...form, defaultDose: v })}
-                placeholder="Ex: 0.6"
+                placeholder="Ex: 0,6"
                 keyboardType="decimal-pad"
-                style={{ flex: 1 }}
+                style={styles.formField}
               />
               <Input
                 label="Unidade"
                 value={form.doseUnit}
                 onChangeText={(v) => setForm({ ...form, doseUnit: v })}
                 placeholder="mg"
-                style={{ width: 100 }}
+                style={styles.formFieldUnit}
               />
             </View>
             <Input
               label="Dose máxima"
               value={String(form.maxDose ?? '')}
               onChangeText={(v) => setForm({ ...form, maxDose: v })}
-              placeholder="Ex: 3.0"
+              placeholder="Ex: 3,0"
               keyboardType="decimal-pad"
             />
             <Input
@@ -2832,48 +3838,66 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
               helperText="Usado no Planejador para avisar quando o intervalo escolhido for menor que o mínimo cadastrado."
             />
 
-            <Text style={styles.modalSectionTitle}>Frequência</Text>
-            <View style={styles.freqOptions}>
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Frequência</Text>
+            <View style={styles.chipsGrid}>
               {FREQUENCY_OPTIONS.map((opt) => (
-                <TouchableOpacity
+                <OptionChip
                   key={opt.value}
-                  style={[styles.freqOpt, form.frequency === opt.value && styles.freqOptSelected]}
+                  label={opt.label}
+                  active={form.frequency === opt.value}
                   onPress={() => setForm({ ...form, frequency: opt.value })}
-                >
-                  <Text style={[styles.freqOptLabel, form.frequency === opt.value && styles.freqOptLabelSelected]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.modalSectionTitle}>Cor</Text>
-            <View style={styles.colorRow}>
-              {MED_COLORS.map((color) => (
-                <TouchableOpacity
-                  key={color}
-                  style={[styles.colorSwatch, { backgroundColor: color }, form.color === color && styles.colorSwatchSelected]}
-                  onPress={() => setForm({ ...form, color })}
+                  style={styles.chipHalf}
                 />
               ))}
             </View>
 
-            <Text style={styles.modalSectionTitle}>Ícone</Text>
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Cor</Text>
             <View style={styles.colorRow}>
-              {MED_ICONS.map((icon) => (
-                <TouchableOpacity
-                  key={icon}
-                  style={[styles.iconSwatch, form.icon === icon && styles.iconSwatchSelected]}
-                  onPress={() => setForm({ ...form, icon })}
-                >
-                  <AppIcon name={medIconName(icon)} size={18} />
-                </TouchableOpacity>
-              ))}
+              {MED_COLORS.map((color) => {
+                const selected = form.color === color;
+                return (
+                  <Pressable
+                    key={color}
+                    style={[
+                      styles.colorSwatch,
+                      { backgroundColor: color, borderColor: selected ? colors.text : 'transparent' },
+                    ]}
+                    onPress={() => setForm({ ...form, color })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Cor ${color}`}
+                  />
+                );
+              })}
+            </View>
+
+            <Text style={[styles.modalSectionTitle, { color: colors.textSecondary }]}>Ícone</Text>
+            <View style={styles.colorRow}>
+              {MED_ICONS.map((icon) => {
+                const selected = form.icon === icon;
+                return (
+                  <Pressable
+                    key={icon}
+                    style={[
+                      styles.iconSwatch,
+                      { backgroundColor: selected ? colors.primarySoft : fieldRowBg, borderColor: selected ? colors.primary : colors.border },
+                    ]}
+                    onPress={() => setForm({ ...form, icon })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Ícone ${medIconName(icon)}`}
+                  >
+                    <AppIcon name={medIconName(icon)} size={18} />
+                  </Pressable>
+                );
+              })}
             </View>
           </ScrollView>
 
-          <View style={styles.modalFooter}>
-            <Button variant="outline" onPress={onClose}>Cancelar</Button>
+          <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+            <Button variant="outline" onPress={onClose}>
+              Cancelar
+            </Button>
             <Button variant="primary" onPress={onSave} loading={saving}>
               {isEditing ? 'Salvar alterações' : 'Criar medicamento'}
             </Button>
@@ -2885,99 +3909,292 @@ function CatalogModal({ visible, onClose, onSave, form, setForm, isEditing, savi
 }
 
 const styles = themed({
-  scroll: { flex: 1, backgroundColor: '#f2f5f9' },
-  content: { padding: 20, paddingBottom: 96, gap: 20 },
+  scroll: { flex: 1, backgroundColor: '#f4f5f7' },
+  scrollContent: { flexGrow: 1 },
+  page: { width: '100%', alignSelf: 'center', paddingBottom: 96, gap: 16 },
 
-  section: { gap: 12 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
-  sectionHint: { fontSize: 12, color: '#71717a' },
-
-  // Tratamentos
-  medCard: { padding: 0, overflow: 'hidden' },
-  medCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  medIcon: { width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  medIconText: { fontSize: 24 },
-  medName: { fontSize: 17, fontWeight: '700', color: '#18181b' },
-  medDetail: { fontSize: 13, color: '#71717a', marginTop: 2 },
-  medActions: { flexDirection: 'row', gap: 6 },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  // Cabeçalho da página
+  pageHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 2,
+  },
+  pageHeadNarrow: { flexDirection: 'column', alignItems: 'stretch' },
+  pageHeadCopy: { flexShrink: 1, minWidth: 200 },
+  pageTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: '#14243b' },
+  pageSubtitle: { fontSize: 13.5, lineHeight: 20, color: '#52657e', marginTop: 4 },
+  headChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#e4e9f0',
+    backgroundColor: '#ffffff',
+    borderColor: '#e6e9ee',
+  },
+  headChipText: { fontSize: 12, fontWeight: '800', color: '#52657e' },
+
+  // Grade principal
+  grid: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  gridStack: { flexDirection: 'column', alignItems: 'stretch' },
+  colSide: { minWidth: 0, gap: 16 },
+  colSideWide: { flex: 0.82 },
+  colMain: { minWidth: 0, gap: 20 },
+  colMainWide: { flex: 1.18 },
+  flex1: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  pressedSoft: { opacity: 0.72 },
+
+  // Painéis e grupos
+  iconTile: { alignItems: 'center', justifyContent: 'center' },
+  surfaceCard: { borderRadius: 18, borderWidth: 1, gap: 12, overflow: 'hidden' },
+  subPanel: { gap: 10 },
+  group: { gap: 10 },
+  groupHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 2,
+  },
+  groupHeaderRight: { marginLeft: 'auto' },
+  groupTitle: { fontSize: 16.5, lineHeight: 22, fontWeight: '800', letterSpacing: -0.3, color: '#14243b' },
+  groupSubtitle: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 1 },
+  groupNote: { fontSize: 12, lineHeight: 17, color: '#6b7a90', paddingHorizontal: 2 },
+  panelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  sectionTitle: { fontSize: 15.5, lineHeight: 21, fontWeight: '800', letterSpacing: -0.2, color: '#14243b' },
+  sectionSubtitle: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 1 },
+  sectionHint: { fontSize: 12, lineHeight: 17, color: '#6b7a90' },
+  titleWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  rowTitle: { fontSize: 14.5, lineHeight: 20, fontWeight: '800', color: '#14243b' },
+  rowTitleStrong: { fontSize: 14.5, lineHeight: 20, fontWeight: '800', color: '#14243b' },
+  rowTitleDense: { fontSize: 13.5, lineHeight: 19, fontWeight: '700', color: '#14243b' },
+  rowSummary: { fontSize: 12, lineHeight: 16.5, color: '#6b7a90', marginTop: 1 },
+  chev: { marginLeft: 2 },
+
+  // Perfil local
+  profileTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#eaf3ff',
+    borderColor: '#cfe2fb',
   },
-  titrationSection: { padding: 16, borderTopWidth: 1, borderTopColor: '#e4e9f0', backgroundColor: '#f2f5f9' },
-  titrationTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46', marginBottom: 12 },
+  avatarLetter: { fontSize: 22, fontWeight: '800', letterSpacing: -0.2, color: '#1b6fd6' },
+  profileText: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 2 },
+  profileForm: { gap: 6 },
+  fieldLabel: { fontSize: 12, fontWeight: '800', color: '#14243b' },
+  optional: { fontSize: 12, fontWeight: '600', color: '#6b7a90' },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  nameInput: { flex: 1, minWidth: 0 },
+  fieldHint: { fontSize: 11.5, lineHeight: 16, color: '#6b7a90' },
+  fieldFeedback: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  fieldFeedbackText: { flex: 1, fontSize: 12, lineHeight: 16, fontWeight: '700' },
+
+  // Privacidade e ajuda
+  privacyList: { gap: 11 },
+  privacyItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  privacyCheck: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  privacyTitle: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: '#14243b' },
+  privacyText: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 1 },
+  faqList: { gap: 8 },
+  faqText: { fontSize: 12.5, lineHeight: 18.5, color: '#52657e' },
+
+  // Linhas e rótulos
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  rowWrap: { flexWrap: 'wrap' },
+  rowLast: { borderBottomWidth: 0 },
+  rowNote: {
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: '#6b7a90',
+    marginTop: 2,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#e6e9ee',
+  },
+  fieldBlock: { gap: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e6e9ee' },
+  settingLabel: { fontSize: 13.5, fontWeight: '700', color: '#14243b' },
+  settingDesc: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 2 },
+
+  // Medicamentos
+  addMedCard: {
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 26,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#cfd6df',
+    backgroundColor: '#ffffff',
+  },
+  addMedTitle: { fontSize: 16, fontWeight: '800', color: '#14243b', marginTop: 4 },
+  addMedText: { fontSize: 13, lineHeight: 18, color: '#6b7a90', textAlign: 'center' },
+  medCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden', backgroundColor: '#ffffff', borderColor: '#e6e9ee' },
+  medCardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  medIcon: { width: 46, height: 46, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  medName: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2, color: '#14243b' },
+  medDetail: { fontSize: 12.5, lineHeight: 18, color: '#6b7a90', marginTop: 2 },
+  medActions: { flexDirection: 'row', gap: 6 },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e6e9ee',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+  },
+  titrationSection: { padding: 14, borderTopWidth: 1, borderTopColor: '#e6e9ee', backgroundColor: '#f7faff' },
+  titrationTitle: { fontSize: 13, fontWeight: '700', color: '#52657e', marginBottom: 10 },
   titrationSteps: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   titrationStep: {
-    width: 92,
+    width: 96,
     alignItems: 'center',
     gap: 8,
     paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: '#fff',
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e4e9f0',
+    borderColor: '#e6e9ee',
   },
-  titrationStepDone: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
-  titrationStepActive: { backgroundColor: '#fff', borderColor: '#16a34a', borderWidth: 2 },
   titrationStepNum: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#e4e9f0',
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#e9eef5',
   },
-  titrationStepNumActive: { backgroundColor: '#16a34a' },
-  titrationStepNumText: { color: '#3f3f46', fontWeight: '700', fontSize: 12 },
-  titrationWeek: { fontSize: 11, color: '#71717a' },
-  titrationDose: { fontSize: 13, fontWeight: '600', color: '#18181b' },
+  titrationStepNumText: { color: '#52657e', fontWeight: '700', fontSize: 12 },
+  titrationWeek: { fontSize: 11, color: '#6b7a90', textAlign: 'center' },
+  titrationDose: { fontSize: 13, fontWeight: '700', color: '#14243b', textAlign: 'center', marginTop: 1 },
   treatmentFooter: {
-    padding: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#e4e9f0',
+    borderTopColor: '#e6e9ee',
     alignItems: 'flex-end',
+    flexWrap: 'wrap',
+    gap: 4,
   },
-
-  addMedCard: { padding: 30, alignItems: 'center', backgroundColor: '#f0fdf4', borderColor: '#bbf7d0', borderWidth: 2, borderStyle: 'dashed' },
-  addMedIcon: { fontSize: 32, marginBottom: 8 },
-  addMedTitle: { fontSize: 16, fontWeight: '700', color: '#166534', marginBottom: 4 },
-  addMedText: { fontSize: 13, color: '#16a34a', textAlign: 'center' },
 
   // Catálogo
-  catalogCard: { padding: 0 },
-  catalogActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  emptyCatalog: { padding: 18, fontSize: 13, color: '#71717a', textAlign: 'center' },
+  catalogActions: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
+  catalogList: { borderRadius: 14, borderWidth: 1, overflow: 'hidden', borderColor: '#e6e9ee', backgroundColor: '#ffffff' },
+  emptyCatalog: { padding: 18, fontSize: 13, color: '#6b7a90', textAlign: 'center' },
   catalogRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#eef2f7',
+    borderBottomColor: '#e6e9ee',
   },
   catalogRowLast: { borderBottomWidth: 0 },
-  catalogName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  catalogDetail: { fontSize: 12, color: '#71717a', marginTop: 2 },
-  catalogSource: { fontSize: 10.5, color: '#8b8b93', marginTop: 4, fontStyle: 'italic' },
+  catalogName: { fontSize: 14.5, fontWeight: '700', color: '#14243b' },
+  catalogDetail: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 2 },
+  catalogSource: { fontSize: 11.5, lineHeight: 16, color: '#6b7a90', marginTop: 2 },
 
-  // Configurações genéricas
-  settingsCard: { padding: 0 },
-  cardFieldPadded: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
-  reminderBlock: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e4e9f0',
+  // Chips de opção
+  optionChip: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderColor: '#e6e9ee',
+    backgroundColor: '#ffffff',
   },
-  reminderBlockLast: { borderBottomWidth: 0, paddingBottom: 8 },
+  optionChipText: { fontSize: 13, fontWeight: '700', color: '#52657e' },
+  optionChipTextActive: { fontWeight: '800' },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  chipsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipThird: { flexBasis: '29%', flexGrow: 1 },
+  chipHalf: { flexBasis: '46%', flexGrow: 1, minHeight: 48 },
+  weekDayChip: { flexGrow: 1, flexBasis: 44, minWidth: 44, paddingHorizontal: 6 },
+
+  // Faixas e campos
+  rangeGroup: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e6e9ee' },
+  rangeGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rangeGroupTitle: { fontSize: 13.5, fontWeight: '700', color: '#14243b' },
+  rangesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  rangeField: { flexBasis: '46%', flexGrow: 1, minWidth: 130, gap: 4 },
+  rangeLabel: { fontSize: 12, fontWeight: '600', color: '#52657e' },
+  rangeReference: { fontSize: 11.5, lineHeight: 16.5, color: '#6b7a90' },
+
+  // Tema
+  themeCopy: { flexGrow: 1, flexBasis: 190, minWidth: 0 },
+  segmented: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    padding: 4,
+    borderRadius: 13,
+    backgroundColor: '#e9eef5',
+  },
+  segmentedFull: { width: '100%' },
+  segBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segBtnFull: { flex: 1, paddingHorizontal: 4 },
+  segBtnText: { fontSize: 12.5, fontWeight: '700', color: '#6b7a90' },
+  segBtnTextActive: { fontWeight: '800' },
+
+  // Lembretes
+  switchList: { gap: 8 },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 56,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderColor: '#e6e9ee',
+  },
+  switchRowColumn: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
+  switchRowTop: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  softIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  switchTitle: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: '#14243b' },
+  switchDesc: { fontSize: 11.5, lineHeight: 16, color: '#6b7a90', marginTop: 1 },
   reminderInlineRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -2986,77 +4203,180 @@ const styles = themed({
     gap: 10,
   },
   reminderInlineInfo: { flex: 1, minWidth: 150 },
-  reminderInlineControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reminderInlineControls: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   reminderTimesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   reminderTimeItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  reminderTimeRemove: { width: 26, height: 44, alignItems: 'center', justifyContent: 'center' },
-  reminderTimesHint: { fontSize: 11.5, color: '#6b6b6b', lineHeight: 15 },
-  stockThresholdRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  reminderTimeRemove: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
+  reminderTimesHint: { fontSize: 11.5, lineHeight: 16, color: '#6b7a90' },
+  stockThresholdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepperBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e0f2fe', alignItems: 'center', justifyContent: 'center' },
+  stepperBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#eaf3ff',
+    borderColor: '#cfe2fb',
+  },
   stepperBtnDisabled: { opacity: 0.4 },
-  stepperValue: { minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: '800', color: '#18181b' },
-  reminderNote: { fontSize: 11.5, color: '#71717a', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
-  importFileHint: { fontSize: 12.5, fontWeight: '600', color: '#166534', lineHeight: 18 },
-  pinError: { fontSize: 12.5, color: '#ef4444', fontWeight: '600' },
-  settingRow: {
+  stepperValue: { minWidth: 28, textAlign: 'center', fontSize: 18, fontWeight: '800', color: '#14243b' },
+  reminderNote: { fontSize: 11.5, lineHeight: 16.5, color: '#6b7a90', paddingHorizontal: 2 },
+
+  // Backup
+  backupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  backupBtn: { flexGrow: 1, flexBasis: 160, paddingHorizontal: 10 },
+
+  // Sobre
+  infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    padding: 16,
+    flexWrap: 'wrap',
+    paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e9f0',
+    borderBottomColor: '#e6e9ee',
   },
-  settingRowLast: { borderBottomWidth: 0 },
-  settingLabel: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  settingDesc: { fontSize: 12, color: '#525252', marginTop: 2, lineHeight: 17 },
-  rangesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
-  rangeGroup: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#e4e9f0' },
-  rangeGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
-  rangeGroupTitle: { fontSize: 13.5, fontWeight: '700', color: '#18181b' },
-  rangeGroupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
-  rangeReference: { fontSize: 11.5, lineHeight: 16, color: '#525252', paddingHorizontal: 16, paddingBottom: 14 },
-  rangeField: { flexBasis: '46%', flexGrow: 1, minWidth: 130, gap: 4 },
-  rangeLabel: { fontSize: 12, fontWeight: '600', color: '#525252' },
+  infoRowFirst: { paddingTop: 0 },
+  infoLabel: { fontSize: 12.5, lineHeight: 18, fontWeight: '700', color: '#6b7a90' },
+  infoValue: { fontSize: 13, fontWeight: '700', color: '#14243b' },
+  creditsBlock: { gap: 4 },
+  creditsText: { fontSize: 12, lineHeight: 18, color: '#52657e' },
 
-  themeOptions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  themeOption: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8 },
-  themeOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  themeLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  themeLabelSelected: { color: '#0284c7' },
+  // Apagar dados
+  dangerCard: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    padding: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    backgroundColor: '#fff0f1',
+    borderColor: '#f0c4c9',
+  },
+  dangerCopy: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  dangerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#f0c4c9',
+  },
+  dangerIconImg: { width: 30, height: 30 },
+  dangerTitle: { fontSize: 15, lineHeight: 20, fontWeight: '800', letterSpacing: -0.2, color: '#14243b' },
+  dangerText: { fontSize: 12.5, lineHeight: 18.5, color: '#52657e', marginTop: 4 },
+  dangerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    alignSelf: 'stretch',
+    minHeight: 46,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: '#ffffff',
+    borderColor: '#d74955',
+  },
+  dangerBtnText: { fontSize: 13.5, fontWeight: '800', color: '#b32633' },
 
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#e4e9f0' },
-  infoLabel: { fontSize: 14, color: '#71717a' },
-  infoValue: { fontSize: 14, fontWeight: '600', color: '#18181b' },
+  // Rodapé
+  localFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    columnGap: 7,
+    rowGap: 3,
+    paddingTop: 4,
+  },
+  localFootText: { fontSize: 12, fontWeight: '700', color: '#6b7a90' },
+  localFootMeta: { fontSize: 11.5, fontWeight: '600', color: '#6b7a90', textAlign: 'center', width: '100%' },
 
-  footer: { paddingTop: 20, borderTopWidth: 1, borderTopColor: '#e4e9f0', alignItems: 'center', gap: 4 },
-  footerText: { fontSize: 12, color: '#a1a1aa' },
+  // Disclosure (seções expansíveis)
+  disclosure: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    borderColor: '#e6e9ee',
+  },
+  disclosureHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 58,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  disclosureHeadDense: { minHeight: 48, paddingVertical: 8 },
+  disclosureBody: {
+    borderTopWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 12,
+    backgroundColor: '#fbfcfe',
+  },
+  disclosureBodyDense: { paddingHorizontal: 12, paddingVertical: 10 },
 
   // Modais
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20, alignSelf: 'stretch', },
-  modalContent: { backgroundColor: '#fff', borderRadius: 20, width: '100%', maxHeight: '90%', overflow: 'hidden', maxWidth: 520, },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 18, 34, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    alignSelf: 'stretch',
+  },
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e6e9ee',
+    borderRadius: 20,
+    width: '100%',
+    maxHeight: '90%',
+    overflow: 'hidden',
+    maxWidth: 520,
+  },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#e4e9f0',
+    borderBottomColor: '#e6e9ee',
   },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: '#18181b' },
+  modalTitle: { flex: 1, fontSize: 18, fontWeight: '800', letterSpacing: -0.2, color: '#14243b' },
+  modalClose: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   modalScroll: { flexShrink: 1 },
   modalBody: { padding: 20, gap: 14 },
-  modalSectionTitle: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
-  modalHint: { fontSize: 12, color: '#71717a', marginTop: 6 },
+  modalSectionTitle: { fontSize: 13.5, fontWeight: '800', color: '#344862' },
+  modalHint: { fontSize: 12, lineHeight: 17, color: '#6b7a90' },
   modalFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
-    gap: 12,
+    alignItems: 'center',
+    gap: 10,
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e4e9f0',
+    borderTopColor: '#e6e9ee',
   },
+  importFileHint: { fontSize: 12.5, fontWeight: '700', color: '#007a63' },
+  pinError: { fontSize: 12.5, color: '#b32633', fontWeight: '700' },
 
   medOptions: { gap: 8 },
   medOption: {
@@ -3065,48 +4385,41 @@ const styles = themed({
     gap: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#e4e9f0',
-    borderRadius: 10,
+    borderRadius: 12,
+    borderColor: '#e6e9ee',
   },
-  medOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  medOptionIcon: { width: 40, height: 40, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  medOptionIconText: { fontSize: 18 },
-  medOptionName: { fontSize: 15, fontWeight: '600', color: '#18181b' },
-  medOptionDetail: { fontSize: 12, color: '#71717a' },
-  medOptionHint: { fontSize: 11, color: '#8b8b93', marginTop: 2 },
+  medOptionIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  medOptionName: { fontSize: 14.5, fontWeight: '700', color: '#14243b' },
+  medOptionDetail: { fontSize: 12, lineHeight: 17, color: '#6b7a90' },
+  medOptionHint: { fontSize: 11.5, color: '#6b7a90', marginTop: 2 },
 
-  formRow: { flexDirection: 'row', gap: 12 },
-  freqOptions: { flexDirection: 'row', gap: 8 },
-  freqOpt: { flex: 1, padding: 12, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
-  freqOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  freqOptLabel: { fontSize: 13, fontWeight: '600', color: '#3f3f46' },
-  freqOptLabelSelected: { color: '#0284c7' },
-
-  dayOptions: { flexDirection: 'row', gap: 6 },
-  dayOpt: { flex: 1, paddingVertical: 10, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 8, alignItems: 'center' },
-  dayOptSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  dayOptLabel: { fontSize: 12, fontWeight: '600', color: '#3f3f46' },
-  dayOptLabelSelected: { color: '#0284c7' },
+  formRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  formField: { flex: 1, minWidth: 130 },
+  formFieldUnit: { width: 110 },
 
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  colorSwatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: 'transparent' },
-  colorSwatchSelected: { borderColor: '#18181b' },
+  colorSwatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
   iconSwatch: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    width: 46,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e4e9f0',
+    borderColor: '#e6e9ee',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
   },
-  iconSwatchSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
 
-  exportOptions: { flexDirection: 'row', gap: 12 },
-  exportOption: { flex: 1, padding: 16, borderWidth: 1, borderColor: '#e4e9f0', borderRadius: 10, alignItems: 'flex-start' },
-  exportOptionSelected: { borderColor: '#16a34a', backgroundColor: '#f0fdf4' },
-  exportLabel: { fontSize: 16, fontWeight: '600', color: '#18181b' },
-  exportLabelSelected: { color: '#0284c7' },
-  exportDesc: { fontSize: 12, color: '#71717a', marginTop: 4 },
+  exportOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  exportOption: {
+    flex: 1,
+    minWidth: 140,
+    padding: 14,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    alignItems: 'flex-start',
+    borderColor: '#e6e9ee',
+  },
+  exportLabel: { fontSize: 15.5, fontWeight: '800', color: '#14243b' },
+  exportDesc: { fontSize: 12, lineHeight: 17, color: '#6b7a90', marginTop: 4 },
 });

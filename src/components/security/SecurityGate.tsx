@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Text, View } from 'react-native';
-import { Button, Input, AppIcon } from '@/components/ui';
+import { Button, Input, BrandMark } from '@/components/ui';
 import { useSettings } from '@/hooks';
 import { authenticateBiometric, biometricsAvailable } from '@/services/biometrics';
 import { verifyPin } from '@/utils/pin';
@@ -80,8 +80,10 @@ export function SecurityGate({ children }: { children: React.ReactNode }) {
 
   const lockCard = (
     <View style={styles.card}>
-      <AppIcon name="shield-checkmark" size={44} color="#0284c7" />
-      <Text style={styles.title}>Shotsy bloqueado</Text>
+      <View style={styles.lockLogo}>
+        <BrandMark height={56} />
+      </View>
+      <Text style={styles.title}>VITRACK bloqueado</Text>
       <Text style={styles.subtitle}>Seus dados continuam só neste dispositivo.</Text>
 
       <Input
@@ -120,7 +122,10 @@ export function SecurityGate({ children }: { children: React.ReactNode }) {
       {(settings === undefined || locked) && (
         <View style={styles.overlay}>
           {settings === undefined ? (
-            <Text style={styles.splashText}>Carregando…</Text>
+            <>
+              <BrandMark height={62} />
+              <Text style={styles.splashText}>Carregando…</Text>
+            </>
           ) : (
             lockCard
           )}
@@ -142,9 +147,11 @@ const styles = themed({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#f2f5f9',
+    gap: 14,
+    backgroundColor: '#f4f5f7',
   },
-  splashText: { color: '#71717a' },
+  lockLogo: { alignItems: 'center', marginBottom: 4 },
+  splashText: { color: '#6b7a90' },
   container: {
     flex: 1,
     alignItems: 'center',

@@ -16,7 +16,7 @@ interface FABProps {
  * Fica acima da barra de abas; no desktop, no canto do conteúdo.
  */
 export function FAB({ onPress, icon = 'add', label, style }: FABProps) {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   const animate = (toValue: number) => {
@@ -37,7 +37,7 @@ export function FAB({ onPress, icon = 'add', label, style }: FABProps) {
         style={({ pressed }) => [
           styles.button,
           {
-            backgroundColor: isDark ? '#f5f5f5' : '#171717',
+            backgroundColor: colors.primary,
             shadowColor: colors.shadow,
             opacity: pressed ? 0.92 : 1,
           },
@@ -45,7 +45,7 @@ export function FAB({ onPress, icon = 'add', label, style }: FABProps) {
         accessibilityRole="button"
         accessibilityLabel={label}
       >
-        <Ionicons name={icon} size={28} color={isDark ? '#171717' : '#ffffff'} />
+        <Ionicons name={icon} size={28} color="#ffffff" />
       </Pressable>
     </Animated.View>
   );

@@ -1,34 +1,31 @@
-import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { AppIcon } from './AppIcon';
+import { Image, ImageSourcePropType, Pressable, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
+import { BrandMark, BrandWordmark } from './BrandMark';
 import { themed, useTheme } from '@/theme';
-import { categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
 
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  tone: CategoryTone;
+  icon: ImageSourcePropType;
 }
 
-/** Cada item do menu tem um tom próprio (um de cada cor). */
+/** Ícones coloridos do Flaticon (Lineal Color) para cada área do app. */
 const MAIN: NavItem[] = [
-  { href: '/', label: 'Início', icon: 'home-outline', tone: 'dose' },
-  { href: '/injections', label: 'Injeções', icon: 'medkit-outline', tone: 'mood' },
-  { href: '/side-effects', label: 'Efeitos', icon: 'warning-outline', tone: 'effect' },
-  { href: '/progress', label: 'Progresso', icon: 'trending-up-outline', tone: 'stock' },
-  { href: '/settings', label: 'Ajustes', icon: 'settings-outline', tone: 'pressure' },
+  { href: '/', label: 'Início', icon: require('../../../assets/flaticon/home.png') },
+  { href: '/injections', label: 'Injeções', icon: require('../../../assets/flaticon/syringe.png') },
+  { href: '/side-effects', label: 'Efeitos', icon: require('../../../assets/flaticon/effects.png') },
+  { href: '/progress', label: 'Progresso', icon: require('../../../assets/flaticon/progress.png') },
+  { href: '/settings', label: 'Ajustes', icon: require('../../../assets/flaticon/settings.png') },
 ];
 
 const TOOLS: NavItem[] = [
-  { href: '/food', label: 'Alimentação', icon: 'restaurant-outline', tone: 'glucose' },
-  { href: '/measurements', label: 'Medidas', icon: 'body-outline', tone: 'weight' },
-  { href: '/inventory', label: 'Estoque', icon: 'cube-outline', tone: 'money' },
-  { href: '/daily-log', label: 'Diário', icon: 'book-outline', tone: 'diary' },
-  { href: '/vitals', label: 'Pressão e glicemia', icon: 'pulse-outline', tone: 'alert' },
-  { href: '/dose-planner', label: 'Planejador', icon: 'calendar-outline', tone: 'calendar' },
-  { href: '/injection-sites', label: 'Rotação', icon: 'sync-outline', tone: 'goal' },
+  { href: '/food', label: 'Alimentação', icon: require('../../../assets/flaticon/salad.png') },
+  { href: '/daily-log', label: 'Diário', icon: require('../../../assets/flaticon/diary.png') },
+  { href: '/measurements', label: 'Medidas', icon: require('../../../assets/flaticon/measure.png') },
+  { href: '/vitals', label: 'Pressão e glicemia', icon: require('../../../assets/flaticon/vitals.png') },
+  { href: '/inventory', label: 'Estoque', icon: require('../../../assets/flaticon/stock.png') },
+  { href: '/dose-planner', label: 'Planejador', icon: require('../../../assets/flaticon/planner.png') },
+  { href: '/injection-sites', label: 'Rotação', icon: require('../../../assets/flaticon/rotation.png') },
 ];
 
 /**
@@ -47,98 +44,66 @@ export function AppSidebar() {
     router.push(href as never);
   };
 
+  const activeText = isDark ? colors.primaryDark : '#1b5fc0';
+
+  const renderItem = (item: NavItem) => {
+    const active = isActive(item.href);
+    return (
+      <Pressable
+        key={item.href}
+        onPress={() => go(item.href)}
+        style={({ pressed }) => [
+          styles.item,
+          active && { backgroundColor: colors.primarySoft },
+          pressed && styles.itemPressed,
+        ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={item.label}
+      >
+        <View
+          style={[
+            styles.iconWrap,
+            { backgroundColor: active ? (isDark ? colors.surface : '#ffffff') : isDark ? colors.cardAlt : '#f3f6fa' },
+          ]}
+        >
+          <Image source={item.icon} style={styles.icon} resizeMode="contain" />
+        </View>
+        <Text
+          style={[
+            styles.itemLabel,
+            { color: active ? activeText : colors.textSecondary },
+            active && styles.itemLabelActive,
+          ]}
+          numberOfLines={1}
+        >
+          {item.label}
+        </Text>
+      </Pressable>
+    );
+  };
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: colors.surface, borderRightColor: colors.border }]}>
       <View style={styles.brandRow}>
-        <AppIcon name="pulse" size={26} color="#0284c7" />
-        <View>
-          <Text style={styles.brand}>Shotsy</Text>
-          <Text style={styles.brandSub}>Acompanhamento GLP-1</Text>
+        <View style={[styles.brandMark, { backgroundColor: isDark ? colors.card : '#f4faff', borderColor: colors.border }]}>
+          <BrandMark height={26} />
+        </View>
+        <View style={styles.brandText}>
+          <BrandWordmark size={17} />
+          <Text style={[styles.brandSub, { color: colors.textMuted }]}>ACOMPANHAMENTO PESSOAL</Text>
         </View>
       </View>
 
-      <View style={styles.nav}>
-        {MAIN.map((item) => {
-          const active = isActive(item.href);
-          const ink = categoryInk[item.tone];
-          return (
-            <Pressable
-              key={item.href}
-              onPress={() => go(item.href)}
-              style={({ pressed }) => [
-                styles.item,
-                active && { backgroundColor: categoryTintFor(item.tone, isDark) },
-                pressed && styles.itemPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
-            >
-              <View
-                style={[
-                  styles.iconBubble,
-                  { backgroundColor: active ? ink : categoryTintFor(item.tone, isDark) },
-                ]}
-              >
-                <Ionicons name={item.icon} size={17} color={active ? '#ffffff' : ink} />
-              </View>
-              <Text
-                style={[
-                  styles.itemLabel,
-                  { color: active ? ink : colors.textSecondary },
-                  active && styles.itemLabelActive,
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Text style={[styles.sectionLabel, { color: colors.textFaint }]}>Principal</Text>
+      <View style={styles.nav}>{MAIN.map(renderItem)}</View>
 
-      <Text style={styles.sectionLabel}>Ferramentas</Text>
-      <View style={styles.nav}>
-        {TOOLS.map((item) => {
-          const active = isActive(item.href);
-          const ink = categoryInk[item.tone];
-          return (
-            <Pressable
-              key={item.href}
-              onPress={() => go(item.href)}
-              style={({ pressed }) => [
-                styles.item,
-                active && { backgroundColor: categoryTintFor(item.tone, isDark) },
-                pressed && styles.itemPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
-            >
-              <View
-                style={[
-                  styles.iconBubble,
-                  { backgroundColor: active ? ink : categoryTintFor(item.tone, isDark) },
-                ]}
-              >
-                <Ionicons name={item.icon} size={17} color={active ? '#ffffff' : ink} />
-              </View>
-              <Text
-                style={[
-                  styles.itemLabel,
-                  { color: active ? ink : colors.textSecondary },
-                  active && styles.itemLabelActive,
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Text style={[styles.sectionLabel, styles.sectionLabelTools, { color: colors.textFaint }]}>Ferramentas</Text>
+      <View style={styles.nav}>{TOOLS.map(renderItem)}</View>
 
-      <View style={styles.footer}>
-        <View style={[styles.dot, { backgroundColor: isDark ? '#4ade80' : '#16a34a' }]} />
-        <Text style={styles.footerText}>Dados salvos neste dispositivo</Text>
+      <View style={[styles.footer, { borderTopColor: colors.border }]}>
+        <View style={[styles.dot, { backgroundColor: isDark ? '#34d399' : '#00b287' }]} />
+        <Text style={[styles.footerText, { color: colors.textMuted }]}>Dados salvos neste dispositivo</Text>
       </View>
     </View>
   );
@@ -146,19 +111,23 @@ export function AppSidebar() {
 
 const styles = themed({
   root: {
-    width: 248,
+    width: 252,
     paddingHorizontal: 14,
-    paddingVertical: 18,
-    backgroundColor: '#fff',
+    paddingVertical: 20,
     borderRightWidth: 1,
-    borderRightColor: '#e4e9f0',
-    gap: 4,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, marginBottom: 18 },
-  brandIcon: { fontSize: 26 },
-  brand: { fontSize: 17, fontWeight: '800', color: '#18181b', letterSpacing: -0.2 },
-  brandSub: { fontSize: 10.5, color: '#71717a', marginTop: 1 },
-  nav: { gap: 2 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 20 },
+  brandMark: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandText: { flex: 1, minWidth: 0 },
+  brandSub: { fontSize: 8, fontWeight: '700', letterSpacing: 0.5, marginTop: 3 },
+  nav: { gap: 3 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -168,27 +137,36 @@ const styles = themed({
     borderRadius: 12,
     minHeight: 44,
   },
-  iconBubble: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+  iconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  icon: { width: 24, height: 24 },
   itemPressed: { opacity: 0.75 },
-  itemLabel: { fontSize: 14, fontWeight: '600', color: '#3f3f46' },
-  itemLabelActive: { fontWeight: '700' },
+  itemLabel: { flex: 1, fontSize: 13.5, fontWeight: '600' },
+  itemLabelActive: { fontWeight: '800' },
   sectionLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#a1a1aa',
+    fontSize: 9.5,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginTop: 18,
+    letterSpacing: 1.1,
+    marginTop: 14,
     marginBottom: 6,
     paddingHorizontal: 10,
   },
-  footer: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
+  sectionLabelTools: { marginTop: 20 },
+  footer: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingTop: 14,
+    borderTopWidth: 1,
+  },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  footerText: { fontSize: 10.5, color: '#71717a', flex: 1 },
+  footerText: { fontSize: 10, fontWeight: '600', flex: 1 },
 });

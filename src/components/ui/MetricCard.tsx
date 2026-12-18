@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card } from './Card';
 import type { AppIconName } from './AppIcon';
 import { themed, useTheme } from '@/theme';
-import { categoryInk, type as typography, type CategoryTone } from '@/theme/tokens';
+import { categoryInk, categoryTintFor, type as typography, type CategoryTone } from '@/theme/tokens';
 
 interface MetricCardProps {
   title: string;
@@ -56,12 +56,12 @@ export function MetricCard({
       accessibilityLabel={accessibilityLabel}
     >
       <View style={styles.header}>
-        <View style={[styles.iconBox, { backgroundColor: ink }]}>
-          <Ionicons name={icon} size={18} color="#ffffff" />
-        </View>
-        <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: colors.textBody }]} numberOfLines={1}>
           {title}
         </Text>
+        <View style={[styles.iconBox, { backgroundColor: categoryTintFor(tone, isDark) }]}>
+          <Ionicons name={icon} size={17} color={ink} />
+        </View>
       </View>
 
       {hasValue ? (
@@ -69,7 +69,7 @@ export function MetricCard({
           <Text style={[styles.value, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
             {value}
           </Text>
-          {unit ? <Text style={[styles.unit, { color: ink }]}>{unit}</Text> : null}
+          {unit ? <Text style={[styles.unit, { color: colors.textMuted }]}>{unit}</Text> : null}
         </View>
       ) : null}
 
@@ -98,8 +98,8 @@ export function MetricCard({
 const styles = themed({
   card: { gap: 9 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  iconBox: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: typography.bodyStrong.fontSize, fontWeight: '700', color: '#171717' },
+  iconBox: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: typography.compact.fontSize, fontWeight: '700', color: '#525252' },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, flexWrap: 'wrap' },
   value: { ...typography.metric, fontWeight: '800', color: '#171717' },
   unit: { fontSize: typography.unit.fontSize, fontWeight: '700', color: '#171717' },

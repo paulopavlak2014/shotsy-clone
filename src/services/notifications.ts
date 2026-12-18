@@ -255,7 +255,7 @@ export async function syncVitalMedicationReminders(
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `${VITAL_TITLE_PREFIX} — ${entry.name}`,
-            body: `${details ? `${details}. ` : ''}Toque para abrir o Shotsy.`,
+            body: `${details ? `${details}. ` : ''}Toque para abrir o VITRACK.`,
             ...(Platform.OS === 'android' ? { channelId: VITAL_CHANNEL_ID } : {}),
             data: { kind: 'vital-medication', medicationId: entry.id },
           },
@@ -349,14 +349,14 @@ export async function syncRoutineReminders(
         enabled: !!options.pressure?.enabled,
         times: options.pressure?.times,
         title: 'Hora de medir a pressão',
-        body: 'Registre sua pressão no Shotsy se quiser acompanhar.',
+        body: 'Registre sua pressão no VITRACK se quiser acompanhar.',
       },
       {
         key: 'glucose',
         enabled: !!options.glucose?.enabled,
         times: options.glucose?.times,
         title: 'Hora de medir a glicemia',
-        body: 'Registre sua glicemia no Shotsy se quiser acompanhar.',
+        body: 'Registre sua glicemia no VITRACK se quiser acompanhar.',
       },
     ];
 
@@ -442,7 +442,7 @@ export async function syncRoutineReminders(
       await Notifications.scheduleNotificationAsync({
         content: {
           title: stock.title || 'Estoque acabando',
-          body: stock.body || 'Confira seu estoque no Shotsy.',
+          body: stock.body || 'Confira seu estoque no VITRACK.',
           ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
           data: { kind: ROUTINE_KIND, routine: 'stock' },
         },

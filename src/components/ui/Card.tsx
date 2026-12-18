@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Animated, View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { themed, useTheme } from '@/theme';
-import { category, categoryInk, categoryTintFor, type CategoryTone } from '@/theme/tokens';
+import { category, categoryInk, type CategoryTone } from '@/theme/tokens';
 import { useReduceMotion } from './motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -36,14 +36,14 @@ interface CardProps {
   bordered?: boolean;
   /** Sombra opcional: o padrão é sem sombra. */
   shadow?: boolean;
-  /** Fundo pastel colorido da categoria (sem `tone`, mantém o neutro). */
+  /** Cor de categoria (mantida na API; o card usa a superfície neutra). */
   tone?: CategoryTone;
   accessibilityLabel?: string;
 }
 
 /**
  * Cartão base do app: superfície cinza-clara flat, sem borda e sem sombra,
- * raio grande (22px). Use `bordered`/`shadow` só quando a hierarquia exigir.
+ * raio 18px. Use `bordered`/`shadow` só quando a hierarquia exigir.
  */
 export function Card({
   children,
@@ -52,10 +52,9 @@ export function Card({
   padding = 16,
   bordered = false,
   shadow = false,
-  tone,
   accessibilityLabel,
 }: CardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const springTo = (value: number) => {
@@ -73,7 +72,7 @@ export function Card({
 
   const baseStyle: any[] = [
     styles.card,
-    { backgroundColor: tone ? categoryTintFor(tone, isDark) : colors.card, padding },
+    { backgroundColor: colors.card, padding },
     bordered && { borderWidth: 1, borderColor: colors.border },
     shadow && styles.shadow,
     style,
@@ -190,7 +189,7 @@ export function ChartCard({
 const styles = themed({
   card: {
     backgroundColor: '#f5f5f5',
-    borderRadius: 22,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   shadow: {
