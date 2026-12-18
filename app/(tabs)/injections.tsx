@@ -45,6 +45,7 @@ import {
   useInventory,
   useUpdateInjection,
   useDeleteInjection,
+  useDeleteInjections,
   useSettings,
 } from '@/hooks';
 import { themed, useTheme, type ThemeColors } from '@/theme';
@@ -109,6 +110,7 @@ const ICONS = {
   progress: require('../../assets/flaticon/progress.png'),
   trophy: require('../../assets/flaticon/trophy.png'),
   info: require('../../assets/flaticon/info.png'),
+  trash: require('../../assets/flaticon/trash.png'),
 } as const;
 
 type FlatIconName = keyof typeof ICONS;
@@ -266,6 +268,10 @@ export default function InjectionsScreen() {
   const { data: settings } = useSettings();
   const toleranceDays = normalizeToleranceDays(settings?.adherenceToleranceDays);
   const deleteInjection = useDeleteInjection();
+  const deleteInjections = useDeleteInjections();
+  const [bulkVisible, setBulkVisible] = useState(false);
+  const [bulkFilter, setBulkFilter] = useState<'pending' | 'recorded' | 'all'>('pending');
+  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
   const [editingInjection, setEditingInjection] = useState<typeof injections[0] | null>(null);
   const [formData, setFormData] = useState({
     dose: '',
@@ -371,6 +377,67 @@ export default function InjectionsScreen() {
     () => injections.filter((i) => i.status === 'pending').sort((a, b) => a.scheduledAt - b.scheduledAt),
     [injections]
   );
+  const recordedInjections = useMemo(
+    () =>
+      injections
+        .filter((i) => i.status !== 'pending')
+        .sort((a, b) => (b.administeredAt ?? b.scheduledAt) - (a.administeredAt ?? a.scheduledAt)),
+    [injections]
+  );
+  const bulkDoses = useMemo(() => {
+    if (bulkFilter === 'pending') return pendingInjections;
+    if (bulkFilter === 'recorded') return recordedInjections;
+    return [...injections].sort(
+      (a, b) => (b.administeredAt ?? b.scheduledAt) - (a.administeredAt ?? a.scheduledAt)
+    );
+  }, [bulkFilter, pendingInjections, recordedInjections, injections]);
+  const bulkAllSelected = bulkDoses.length > 0 && bulkDoses.every((d) => bulkSelected.includes(d.id));
+  const openBulkModal = () => {
+    setBulkFilter('pending');
+    setBulkSelected([]);
+    setBulkVisible(true);
+  };
+  const toggleBulkDose = (id: string) =>
+    setBulkSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  const toggleBulkAll = () =>
+    setBulkSelected((prev) =>
+      bulkAllSelected
+        ? prev.filter((id) => !bulkDoses.some((dose) => dose.id === id))
+        : [...new Set([...prev, ...bulkDoses.map((dose) => dose.id)])]
+    );
+  const confirmBulkDelete = () => {
+    const count = bulkSelected.length;
+    if (count === 0) return;
+    AppAlert.alert(
+      'Apagar doses em massa',
+      `Apagar ${count} dose${count > 1 ? 's' : ''}? Essa ação não pode ser desfeita. Doses já aplicadas selecionadas devolvem 1 unidade ao estoque.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: `Apagar (${count})`,
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const result = await deleteInjections.mutateAsync(bulkSelected);
+              setBulkVisible(false);
+              setBulkSelected([]);
+              AppAlert.alert(
+                'Doses apagadas',
+                `${result.deleted} dose${result.deleted === 1 ? '' : 's'} removida${result.deleted === 1 ? '' : 's'}.` +
+                  (result.stockReturned
+                    ? ` ${result.stockReturned} unidade${result.stockReturned === 1 ? '' : 's'} devolvida${
+                        result.stockReturned === 1 ? '' : 's'
+                      } ao estoque.`
+                    : '')
+              );
+            } catch (error) {
+              AppAlert.alert('Erro ao apagar', error instanceof Error ? error.message : 'Tente novamente.');
+            }
+          },
+        },
+      ]
+    );
+  };
   const todayKey = dateKey(Date.now());
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -694,11 +761,11 @@ export default function InjectionsScreen() {
               <View style={[styles.headActions, !isWide && styles.headActionsFull]}>
                 <Button
                   variant="secondary"
-                  onPress={() => setViewMode('plan')}
+                  onPress={() => router.push('/dose-planner')}
                   leftIcon={<Ionicons name="options-outline" size={17} color={colors.textBody} />}
                   style={[secondaryBtnStyle, !isWide && styles.headBtnFlex]}
                   textStyle={secondaryBtnText}
-                  accessibilityLabel="Abrir aba Planejar"
+                  accessibilityLabel="Abrir planejador de doses"
                 >
                   Planejar
                 </Button>
@@ -1058,11 +1125,24 @@ export default function InjectionsScreen() {
                     );
                   })}
                 </View>
-                <Text style={[styles.tabsHint, { color: colors.textMuted }]}>
-                  {pendingInjections.length === 0
-                    ? 'Sem doses pendentes'
-                    : `${pendingInjections.length} pendente${pendingInjections.length > 1 ? 's' : ''}`}
-                </Text>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Text style={[styles.tabsHint, { color: colors.textMuted }]}>
+                    {pendingInjections.length === 0
+                      ? 'Sem doses pendentes'
+                      : `${pendingInjections.length} pendente${pendingInjections.length > 1 ? 's' : ''}`}
+                  </Text>
+                  {injections.length > 0 ? (
+                    <TouchableOpacity
+                      style={styles.linkBtn}
+                      onPress={openBulkModal}
+                      accessibilityRole="button"
+                      accessibilityLabel="Apagar doses em massa"
+                    >
+                      <Ionicons name="trash-outline" size={13} color={dangerInk} />
+                      <Text style={[styles.linkBtnText, { color: dangerInk }]}>Apagar em massa</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
 
               {/* Painel: Planejar */}
@@ -1482,6 +1562,19 @@ export default function InjectionsScreen() {
                             } nos lotes ativos`
                           : 'Acompanhe lotes e validades'}
                       </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.quickLink, { backgroundColor: itemSurface, borderColor: colors.border }]}
+                    onPress={openBulkModal}
+                    accessibilityRole="button"
+                    accessibilityLabel="Apagar doses em massa"
+                  >
+                    <IconTile icon="trash" tone="alert" size={32} iconSize={22} />
+                    <View style={styles.quickCopy}>
+                      <Text style={[styles.quickTitle, { color: colors.text }]}>Apagar doses em massa</Text>
+                      <Text style={[styles.quickSub, { color: colors.textMuted }]}>Selecionar várias e remover</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
                   </TouchableOpacity>
@@ -2042,6 +2135,181 @@ export default function InjectionsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal: apagar doses em massa */}
+      <Modal
+        visible={bulkVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => !deleteInjections.isPending && setBulkVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => !deleteInjections.isPending && setBulkVisible(false)}
+          />
+          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Apagar doses em massa</Text>
+              <TouchableOpacity
+                onPress={() => !deleteInjections.isPending && setBulkVisible(false)}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalScrollBody} contentContainerStyle={styles.modalBody}>
+              <Text style={[styles.bulkIntro, { color: colors.textBody }]}>
+                Selecione as doses que deseja remover. Doses já aplicadas devolvem 1 unidade ao estoque. O
+                tratamento e o planejamento não são alterados.
+              </Text>
+
+              <View style={styles.bulkChipRow}>
+                {(
+                  [
+                    ['pending', `Pendentes (${pendingInjections.length})`],
+                    ['recorded', `Com registro (${recordedInjections.length})`],
+                    ['all', `Todas (${injections.length})`],
+                  ] as const
+                ).map(([key, label]) => {
+                  const active = bulkFilter === key;
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      onPress={() => {
+                        setBulkFilter(key);
+                        setBulkSelected([]);
+                      }}
+                      style={[
+                        styles.bulkChip,
+                        {
+                          borderColor: active ? colors.primary : colors.border,
+                          backgroundColor: active ? colors.primarySoft : colors.surface,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Filtrar: ${label}`}
+                    >
+                      <Text
+                        style={[
+                          styles.bulkChipText,
+                          { color: active ? colors.primaryDark : colors.textBody },
+                          active && styles.bulkChipTextActive,
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.bulkToolbar}>
+                <Text style={[styles.bulkSummary, { color: colors.textMuted }]}>
+                  {bulkSelected.length} selecionada{bulkSelected.length === 1 ? '' : 's'}
+                </Text>
+                <TouchableOpacity
+                  onPress={toggleBulkAll}
+                  disabled={bulkDoses.length === 0}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={bulkAllSelected ? 'Desmarcar todas' : 'Selecionar todas'}
+                  style={{ opacity: bulkDoses.length === 0 ? 0.45 : 1 }}
+                >
+                  <Text style={[styles.bulkSelectAll, { color: colors.primary }]}>
+                    {bulkAllSelected ? 'Desmarcar todas' : 'Selecionar todas'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {bulkDoses.length === 0 ? (
+                <Text style={[styles.bulkEmpty, { color: colors.textMuted }]}>Nenhuma dose nesta lista.</Text>
+              ) : (
+                <View style={{ gap: 6 }}>
+                  {bulkDoses.map((inj) => {
+                    const checked = bulkSelected.includes(inj.id);
+                    const statusMeta =
+                      STATUS_LABELS[inj.status as keyof typeof STATUS_LABELS] ?? STATUS_LABELS.pending;
+                    const when = inj.status === 'pending' ? inj.scheduledAt : inj.administeredAt ?? inj.scheduledAt;
+                    return (
+                      <TouchableOpacity
+                        key={inj.id}
+                        onPress={() => toggleBulkDose(inj.id)}
+                        style={[
+                          styles.bulkRow,
+                          {
+                            borderColor: checked ? colors.primary : colors.border,
+                            backgroundColor: checked ? colors.primarySoft : colors.surface,
+                          },
+                        ]}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked }}
+                        accessibilityLabel={`${formatDateOnly(when)} ${timeLabel(when)}, ${formatDose(
+                          inj.dose,
+                          inj.doseUnit
+                        )}, ${statusMeta.label}`}
+                      >
+                        <View
+                          style={[
+                            styles.bulkCheck,
+                            {
+                              borderColor: checked ? colors.primary : colors.borderStrong,
+                              backgroundColor: checked ? colors.primary : 'transparent',
+                            },
+                          ]}
+                        >
+                          {checked ? <Ionicons name="checkmark" size={15} color="#ffffff" /> : null}
+                        </View>
+                        <View style={styles.bulkRowMain}>
+                          <Text style={[styles.bulkRowTitle, { color: colors.text }]}>
+                            {formatDateOnly(when)} · {timeLabel(when)}
+                          </Text>
+                          <Text style={[styles.bulkRowSub, { color: colors.textMuted }]} numberOfLines={1}>
+                            {formatDose(inj.dose, inj.doseUnit)}
+                            {inj.site ? ` · ${siteLabel(inj.site)}` : ''}
+                          </Text>
+                        </View>
+                        <Badge
+                          variant={
+                            inj.status === 'administered' ? 'success' : inj.status === 'pending' ? 'warning' : 'default'
+                          }
+                          size="small"
+                        >
+                          {statusMeta.label}
+                        </Badge>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+              <Button
+                variant="outline"
+                onPress={() => setBulkVisible(false)}
+                disabled={deleteInjections.isPending}
+                style={styles.modalFooterBtn}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onPress={confirmBulkDelete}
+                disabled={bulkSelected.length === 0}
+                loading={deleteInjections.isPending}
+                style={styles.modalFooterBtn}
+              >
+                {`Apagar (${bulkSelected.length})`}
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -2529,4 +2797,42 @@ const styles = themed({
     flexWrap: 'wrap',
   },
   modalFooterBtn: { flexGrow: 1, flexBasis: 120 },
+  bulkIntro: { fontSize: 13, lineHeight: 19 },
+  bulkChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bulkChip: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bulkChipText: { fontSize: 12.5, fontWeight: '700' },
+  bulkChipTextActive: { fontWeight: '800' },
+  bulkToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 4 },
+  bulkSummary: { fontSize: 12.5, fontWeight: '700' },
+  bulkSelectAll: { fontSize: 12.5, fontWeight: '800' },
+  bulkEmpty: { fontSize: 13, textAlign: 'center', paddingVertical: 18 },
+  bulkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1.5,
+    borderRadius: 14,
+  },
+  bulkCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bulkRowMain: { flex: 1, minWidth: 0, gap: 2 },
+  bulkRowTitle: { fontSize: 13.5, fontWeight: '800' },
+  bulkRowSub: { fontSize: 12, fontWeight: '600' },
 });

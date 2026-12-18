@@ -2,6 +2,14 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.12.2] — 2026-12-18
+
+### Injeções
+- **Botão Planejar:** o botão “Planejar” do cabeçalho agora abre a tela **Planejador de doses** (`/dose-planner`) diretamente. Antes ele apenas trocava para a aba interna “Planejar” abaixo da dobra, dando a impressão de que nada acontecia. A aba “Planejar” continua disponível no seletor Calendário · Lista · Planejar com o resumo do plano atual.
+- **Apagar doses em massa:** novo modal acessível por “Apagar em massa” (ao lado da contagem de pendentes) e pelo atalho “Apagar doses em massa” em Atalhos. Permite filtrar **Pendentes**, **Com registro** ou **Todas**, marcar doses individualmente ou selecionar/desmarcar todas, e confirma antes de apagar.
+  - Exclusão em lote pelo hook `useDeleteInjections`, que remove as doses selecionadas e devolve 1 unidade ao estoque para cada dose já aplicada (mesma regra da exclusão individual), atualizando as consultas de injeções e estoque.
+  - Aviso final com a quantidade removida e, quando houver, quantas unidades voltaram ao estoque.
+
 ## [1.12.1] — 2026-12-18
 
 ### Correções — Ajustes e campos numéricos (Android)

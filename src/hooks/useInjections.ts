@@ -242,6 +242,36 @@ export function useDeleteInjection() {
   });
 }
 
+/**
+ * Apaga várias doses de uma vez (seleção em massa na tela Injeções).
+ * Cada aplicação já registrada devolve 1 unidade ao estoque, igual à exclusão
+ * individual; doses pendentes apenas saem da agenda.
+ */
+export function useDeleteInjections() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      let deleted = 0;
+      let stockReturned = 0;
+      for (const id of ids) {
+        const before = db.select().from(injections).where(eq(injections.id, id)).get();
+        if (!before) continue;
+        db.delete(injections).where(eq(injections.id, id)).run();
+        deleted += 1;
+        if (before.status === 'administered') {
+          adjustInventory(before.userMedicationId, 1);
+          stockReturned += 1;
+        }
+      }
+      return { deleted, stockReturned };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['injections'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+}
+
 export function useGenerateInjectionSchedule() {
   const queryClient = useQueryClient();
   return useMutation({
