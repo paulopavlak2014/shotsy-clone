@@ -11,14 +11,21 @@ import {
 } from '@/db/schema';
 import { sumFoodEntries } from '@/utils/food';
 
-/** Mantém o campo Proteína do Diário espelhando as refeições, salvo override manual. */
-function syncDailyProtein(logDate: string) {
+type FoodEntryRow = typeof foodEntries.$inferSelect;
+type DailyLogRow = typeof dailyLogs.$inferSelect;
+
+/**
+ * Mantém o campo Proteína do Diário espelhando as refeições, salvo override
+ * manual. Devolve o registro do dia atualizado (para atualizar o cache sem
+ * precisar refazer todas as consultas de histórico).
+ */
+function syncDailyProtein(logDate: string): DailyLogRow | null {
   const entries = db.select().from(foodEntries).where(eq(foodEntries.logDate, logDate)).all();
   const total = sumFoodEntries(entries).protein;
   const row = db.select().from(dailyLogs).where(eq(dailyLogs.logDate, logDate)).get();
   const now = Date.now();
   if (row) {
-    if (row.proteinOverride) return;
+    if (row.proteinOverride) return row;
     db.update(dailyLogs).set({ proteinG: total, updatedAt: now }).where(eq(dailyLogs.logDate, logDate)).run();
   } else {
     db.insert(dailyLogs)
@@ -32,13 +39,55 @@ function syncDailyProtein(logDate: string) {
       })
       .run();
   }
+  return db.select().from(dailyLogs).where(eq(dailyLogs.logDate, logDate)).get() ?? null;
 }
 
-function invalidateFood(queryClient: ReturnType<typeof useQueryClient>, logDate?: string) {
-  queryClient.invalidateQueries({ queryKey: ['foodEntries'] });
-  queryClient.invalidateQueries({ queryKey: ['dailyLogs'] });
-  if (logDate) queryClient.invalidateQueries({ queryKey: ['dailyLogs', 'day', logDate] });
-  queryClient.invalidateQueries({ queryKey: ['settings'] });
+/** Atualiza no cache todas as listas de Diário e o registro do dia afetado. */
+function updateDailyLogCaches(queryClient: ReturnType<typeof useQueryClient>, row: DailyLogRow | null) {
+  if (!row) return;
+  queryClient.setQueryData(['dailyLogs', 'day', row.logDate], row);
+  const queries = queryClient.getQueryCache().findAll({ queryKey: ['dailyLogs'] });
+  for (const query of queries) {
+    const key = query.queryKey;
+    const limit = key[1];
+    if (typeof limit !== 'number') continue;
+    queryClient.setQueryData<DailyLogRow[]>(key, (old) => {
+      if (!Array.isArray(old)) return old;
+      const others = old.filter((item) => item.logDate !== row.logDate);
+      return [row, ...others]
+        .sort((a, b) => String(b.logDate).localeCompare(String(a.logDate)))
+        .slice(0, limit);
+    });
+  }
+}
+
+/** Insere/atualiza uma refeição no cache das listas de foodEntries. */
+function upsertFoodEntryCache(queryClient: ReturnType<typeof useQueryClient>, entry: FoodEntryRow) {
+  const queries = queryClient.getQueryCache().findAll({ queryKey: ['foodEntries'] });
+  for (const query of queries) {
+    const key = query.queryKey;
+    const limit = typeof key[1] === 'number' ? (key[1] as number) : null;
+    queryClient.setQueryData<FoodEntryRow[]>(key, (old) => {
+      if (!Array.isArray(old)) return old;
+      const others = old.filter((item) => item.id !== entry.id);
+      const merged = [...others, entry].sort(
+        (a, b) =>
+          String(a.logDate).localeCompare(String(b.logDate)) ||
+          Number(a.createdAt ?? 0) - Number(b.createdAt ?? 0)
+      );
+      return limit ? merged.slice(-limit) : merged;
+    });
+  }
+}
+
+/** Remove uma refeição do cache das listas de foodEntries. */
+function removeFoodEntryCache(queryClient: ReturnType<typeof useQueryClient>, id: string) {
+  const queries = queryClient.getQueryCache().findAll({ queryKey: ['foodEntries'] });
+  for (const query of queries) {
+    queryClient.setQueryData<FoodEntryRow[]>(query.queryKey, (old) =>
+      Array.isArray(old) ? old.filter((item) => item.id !== id) : old
+    );
+  }
 }
 
 export function useFoodEntries(limit = 1500) {
@@ -81,9 +130,14 @@ export function useAddFoodEntry() {
   return useMutation({
     mutationFn: async (data: typeof foodEntries.$inferInsert) => {
       db.insert(foodEntries).values(data).run();
-      syncDailyProtein(data.logDate);
+      const updatedLog = syncDailyProtein(data.logDate);
+      const inserted =
+        data.id != null
+          ? db.select().from(foodEntries).where(eq(foodEntries.id, data.id)).get() ?? null
+          : null;
+      if (inserted) upsertFoodEntryCache(queryClient, inserted);
+      updateDailyLogCaches(queryClient, updatedLog);
     },
-    onSuccess: (_, variables) => invalidateFood(queryClient, variables.logDate),
   });
 }
 
@@ -97,11 +151,14 @@ export function useUpdateFoodEntry() {
         .set({ ...data, updatedAt: Date.now() })
         .where(eq(foodEntries.id, id))
         .run();
-      if (logDate) syncDailyProtein(logDate);
-      if (before && logDate && before.logDate !== logDate) syncDailyProtein(before.logDate);
+      const updated = db.select().from(foodEntries).where(eq(foodEntries.id, id)).get() ?? null;
+      if (updated) upsertFoodEntryCache(queryClient, updated);
+      if (logDate) updateDailyLogCaches(queryClient, syncDailyProtein(logDate));
+      if (before && logDate && before.logDate !== logDate) {
+        updateDailyLogCaches(queryClient, syncDailyProtein(before.logDate));
+      }
       return before ?? null;
     },
-    onSuccess: () => invalidateFood(queryClient),
   });
 }
 
@@ -111,10 +168,10 @@ export function useDeleteFoodEntry() {
     mutationFn: async (id: string) => {
       const before = db.select().from(foodEntries).where(eq(foodEntries.id, id)).get();
       db.delete(foodEntries).where(eq(foodEntries.id, id)).run();
-      if (before) syncDailyProtein(before.logDate);
+      removeFoodEntryCache(queryClient, id);
+      if (before) updateDailyLogCaches(queryClient, syncDailyProtein(before.logDate));
       return before ?? null;
     },
-    onSuccess: () => invalidateFood(queryClient),
   });
 }
 
@@ -123,9 +180,13 @@ export function useRestoreFoodEntry() {
   return useMutation({
     mutationFn: async (entry: typeof foodEntries.$inferInsert) => {
       db.insert(foodEntries).values(entry).run();
-      if (entry.logDate) syncDailyProtein(entry.logDate);
+      const inserted =
+        entry.id != null
+          ? db.select().from(foodEntries).where(eq(foodEntries.id, entry.id)).get() ?? null
+          : null;
+      if (inserted) upsertFoodEntryCache(queryClient, inserted);
+      if (entry.logDate) updateDailyLogCaches(queryClient, syncDailyProtein(entry.logDate));
     },
-    onSuccess: () => invalidateFood(queryClient),
   });
 }
 

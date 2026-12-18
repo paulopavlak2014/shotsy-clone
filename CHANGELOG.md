@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.11.6] ? 2026-12-17
+
+### Desempenho ? Alimenta??o
+- Adicionar, excluir, editar e desfazer refei??es agora atualizam **diretamente o cache** de refei??es e do Di?rio, sem invalidar e refazer todas as consultas ativas (`foodEntries`, `dailyLogs` de at? 5000 registros usados pelo backup autom?tico e `settings`).
+- Removida a invalida??o desnecess?ria de `settings` a cada refei??o; isso tamb?m evita reexecutar efeitos de lembretes/notifica??es enquanto o app est? aberto.
+- Resultado: salvar/excluir alimento responde na hora, sem a espera de ~4 segundos causada pelas reconsultas pesadas no Android.
+
 ## [1.11.5] ? 2026-12-17
 
 ### Corre??o ? erro ao adicionar alimentos no Android
