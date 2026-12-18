@@ -31,6 +31,7 @@ import { hashPin, isValidPin } from '@/utils/pin';
 import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encryptedBackup';
 import { biometricsAvailable } from '@/services/biometrics';
 import { AUTO_BACKUP_INTERVAL_DAYS, persistentStorageStatus, requestPersistentStorage, type PersistResult } from '@/utils/autoBackup';
+import { parseNumberSetting } from '@/utils/settingsInput';
 
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal' },
@@ -1196,9 +1197,8 @@ export default function SettingsScreen() {
   };
 
   const saveNumberSetting = (key: string, text: string, options: { allowZero?: boolean; max?: number } = {}) => {
-    const parsed = parseFloat(text.replace(',', '.'));
-    if (!Number.isFinite(parsed) || parsed < 0 || (!options.allowZero && parsed === 0)) return;
-    const value = options.max != null ? Math.min(options.max, parsed) : parsed;
+    const value = parseNumberSetting(text, options);
+    if (value == null) return;
     updateSetting.mutate({ key, value });
   };
 
@@ -1822,9 +1822,9 @@ export default function SettingsScreen() {
                     ] as const).map(([key, label]) => (
                       <View key={key} style={styles.rangeField}>
                         <Text style={[styles.rangeLabel, { color: colors.textBody }]}>{label}</Text>
-                        <Input
+                        <NumberSettingInput
                           value={String(settings?.[key] ?? '')}
-                          onChangeText={(text) => saveNumberSetting(key, text)}
+                          onCommit={(text) => saveNumberSetting(key, text)}
                           keyboardType="decimal-pad"
                           accessibilityLabel={label}
                         />
@@ -1849,9 +1849,9 @@ export default function SettingsScreen() {
                     ] as const).map(([key, label]) => (
                       <View key={key} style={styles.rangeField}>
                         <Text style={[styles.rangeLabel, { color: colors.textBody }]}>{label}</Text>
-                        <Input
+                        <NumberSettingInput
                           value={String(settings?.[key] ?? '')}
-                          onChangeText={(text) => saveNumberSetting(key, text)}
+                          onCommit={(text) => saveNumberSetting(key, text)}
                           keyboardType="decimal-pad"
                           accessibilityLabel={label}
                         />
@@ -1878,18 +1878,18 @@ export default function SettingsScreen() {
                 <View style={styles.rangesGrid}>
                   <View style={styles.rangeField}>
                     <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Água (ml/dia)</Text>
-                    <Input
+                    <NumberSettingInput
                       value={Number(settings?.dailyWaterGoalMl) > 0 ? String(settings?.dailyWaterGoalMl) : '2000'}
-                      onChangeText={(text) => saveNumberSetting('dailyWaterGoalMl', text, { max: 20000 })}
+                      onCommit={(text) => saveNumberSetting('dailyWaterGoalMl', text, { max: 20000 })}
                       keyboardType="number-pad"
                       accessibilityLabel="Meta diária de água em ml"
                     />
                   </View>
                   <View style={styles.rangeField}>
                     <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Proteína (g/dia)</Text>
-                    <Input
+                    <NumberSettingInput
                       value={Number(settings?.dailyProteinGoalG) > 0 ? String(settings?.dailyProteinGoalG) : ''}
-                      onChangeText={(text) =>
+                      onCommit={(text) =>
                         saveNumberSetting('dailyProteinGoalG', text, { allowZero: true, max: 1000 })
                       }
                       placeholder="Ex.: 100"
@@ -1899,9 +1899,9 @@ export default function SettingsScreen() {
                   </View>
                   <View style={styles.rangeField}>
                     <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Calorias (kcal/dia)</Text>
-                    <Input
+                    <NumberSettingInput
                       value={Number(settings?.dailyCalorieGoalKcal) > 0 ? String(settings?.dailyCalorieGoalKcal) : ''}
-                      onChangeText={(text) =>
+                      onCommit={(text) =>
                         saveNumberSetting('dailyCalorieGoalKcal', text, { allowZero: true, max: 20000 })
                       }
                       placeholder="Ex.: 1800"
@@ -1982,9 +1982,9 @@ export default function SettingsScreen() {
                       Quantos dias após a data agendada a dose ainda conta como no prazo (0 a 14).
                     </Text>
                   </View>
-                  <Input
+                  <NumberSettingInput
                     value={String(settings?.adherenceToleranceDays ?? 2)}
-                    onChangeText={(text) => {
+                    onCommit={(text) => {
                       const cleaned = text.replace(/\D/g, '').slice(0, 2);
                       const value = Number(cleaned || '0');
                       if (cleaned !== '')
@@ -2006,13 +2006,13 @@ export default function SettingsScreen() {
                       : 'Cadastre um tratamento ativo para ajustar a meia-vida.'}
                   </Text>
                   {primaryTreatment && (
-                    <Input
+                    <NumberSettingInput
                       value={String(
                         Number(settings?.[`halfLifeOverride:${primaryTreatment.id}`]) > 0
                           ? settings?.[`halfLifeOverride:${primaryTreatment.id}`]
                           : ''
                       )}
-                      onChangeText={(text) => {
+                      onCommit={(text) => {
                         const parsed = parseFloat(text.replace(',', '.'));
                         updateSetting.mutate({
                           key: `halfLifeOverride:${primaryTreatment.id}`,
@@ -2041,22 +2041,22 @@ export default function SettingsScreen() {
                     <Text style={[styles.rangeLabel, { color: colors.textBody }]}>
                       Avisar validade (dias antes)
                     </Text>
-                    <Input
+                    <NumberSettingInput
                       value={Number(settings?.expiryAlertDays) > 0 ? String(settings?.expiryAlertDays) : '30'}
-                      onChangeText={(text) => saveNumberSetting('expiryAlertDays', text, { max: 365 })}
+                      onCommit={(text) => saveNumberSetting('expiryAlertDays', text, { max: 365 })}
                       keyboardType="number-pad"
                       accessibilityLabel="Dias de antecedência do aviso de validade"
                     />
                   </View>
                   <View style={styles.rangeField}>
                     <Text style={[styles.rangeLabel, { color: colors.textBody }]}>Cobrir próximas N doses</Text>
-                    <Input
+                    <NumberSettingInput
                       value={
                         Number(settings?.lowStockUpcomingDoses) > 0
                           ? String(settings?.lowStockUpcomingDoses)
                           : '3'
                       }
-                      onChangeText={(text) => saveNumberSetting('lowStockUpcomingDoses', text, { max: 60 })}
+                      onCommit={(text) => saveNumberSetting('lowStockUpcomingDoses', text, { max: 60 })}
                       keyboardType="number-pad"
                       accessibilityLabel="Quantas próximas doses o estoque deve cobrir"
                     />
@@ -2075,26 +2075,24 @@ export default function SettingsScreen() {
               />
 
               <SurfaceCard style={styles.subPanel}>
-                <View style={[styles.rowBetween, styles.rowWrap]}>
-                  <View style={styles.themeCopy}>
-                    <View style={styles.titleWithIcon}>
-                      <IconTile source={ICONS.moon} tone="dose" size={30} />
-                      <View style={styles.flex1}>
-                        <Text style={[styles.rowTitleStrong, { color: colors.text }]}>Tema do app</Text>
-                        <Text style={[styles.rowSummary, { color: colors.textMuted }]}>
-                          Claro, escuro ou igual ao sistema
-                        </Text>
-                      </View>
+                <View style={styles.themeCopy}>
+                  <View style={styles.titleWithIcon}>
+                    <IconTile source={ICONS.moon} tone="dose" size={30} />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.rowTitleStrong, { color: colors.text }]}>Tema do app</Text>
+                      <Text style={[styles.rowSummary, { color: colors.textMuted }]}>
+                        Claro, escuro ou igual ao sistema
+                      </Text>
                     </View>
                   </View>
-                  <Segmented
-                    options={THEME_OPTIONS}
-                    value={scheme}
-                    onChange={setScheme}
-                    label="Tema do app"
-                    fullWidth={width < 480}
-                  />
                 </View>
+                <Segmented
+                  options={THEME_OPTIONS}
+                  value={scheme}
+                  onChange={setScheme}
+                  label="Tema do app"
+                  fullWidth
+                />
                 <View style={[styles.infoRow, { borderTopColor: colors.border }]}>
                   <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Idioma</Text>
                   <Text style={[styles.infoValue, { color: colors.text }]}>Português (Brasil)</Text>
@@ -3266,6 +3264,62 @@ function OptionChip({
   );
 }
 
+/**
+ * Campo numérico de configuração com rascunho local.
+ *
+ * Antes o valor exibido era o próprio dado salvo: ao apagar para digitar
+ * outro número, o texto virava vazio/inválido, a gravação era ignorada e o
+ * campo voltava ao valor antigo — impossível editar no Android. Agora o texto
+ * fica local enquanto o campo está em edição e só é gravado ao sair/confirmar.
+ */
+function NumberSettingInput({
+  value,
+  onCommit,
+  keyboardType = 'decimal-pad',
+  accessibilityLabel,
+  placeholder,
+  style,
+  helperText,
+}: {
+  value: string;
+  onCommit: (text: string) => void;
+  keyboardType?: ComponentProps<typeof Input>['keyboardType'];
+  accessibilityLabel?: string;
+  placeholder?: string;
+  style?: StyleProp<ViewStyle>;
+  helperText?: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+  const commit = () => {
+    setEditing(false);
+    if (draft.trim() !== value.trim()) onCommit(draft);
+  };
+  return (
+    <Input
+      value={editing ? draft : value}
+      onChangeText={(text) => {
+        if (!editing) setEditing(true);
+        setDraft(text);
+      }}
+      onFocus={() => {
+        setEditing(true);
+        setDraft(value);
+      }}
+      onBlur={commit}
+      onSubmitEditing={commit}
+      keyboardType={keyboardType}
+      accessibilityLabel={accessibilityLabel}
+      placeholder={placeholder}
+      style={style}
+      helperText={helperText}
+    />
+  );
+}
+
 function Segmented<T extends string>({
   options,
   value,
@@ -4154,7 +4208,7 @@ const styles = themed({
   rangeReference: { fontSize: 11.5, lineHeight: 16.5, color: '#6b7a90' },
 
   // Tema
-  themeCopy: { flexGrow: 1, flexBasis: 190, minWidth: 0 },
+  themeCopy: { minWidth: 0 },
   segmented: {
     flexDirection: 'row',
     alignItems: 'center',

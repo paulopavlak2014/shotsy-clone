@@ -67,7 +67,28 @@ export function useUpdateSetting() {
         set: { value: v, type: t, updatedAt: Date.now() },
       }).run();
     },
-    onSuccess: (_, variables) => {
+    // Atualiza o cache antes da gravação: campos controlados pelas configurações
+    // (ex.: faixas de pressão/glicemia em Ajustes) refletem o valor na hora,
+    // sem "voltar" para o valor antigo enquanto a mutação termina.
+    onMutate: async ({ key, value, type }) => {
+      const t = type || inferType(value);
+      const decoded =
+        t === 'json' ? value : t === 'number' ? Number(value) : t === 'boolean' ? Boolean(value) : String(value);
+      await queryClient.cancelQueries({ queryKey: ['settings'] });
+      const previous = queryClient.getQueryData<Record<string, any>>(['settings']);
+      const previousKey = queryClient.getQueryData(['settings', key]);
+      queryClient.setQueryData<Record<string, any>>(['settings'], (old) =>
+        old ? { ...old, [key]: decoded } : old
+      );
+      queryClient.setQueryData(['settings', key], decoded);
+      return { previous, previousKey, key };
+    },
+    onError: (_error, _variables, context) => {
+      if (!context) return;
+      if (context.previous !== undefined) queryClient.setQueryData(['settings'], context.previous);
+      queryClient.setQueryData(['settings', context.key], context.previousKey);
+    },
+    onSettled: (_, __, variables) => {
       queryClient.invalidateQueries({ queryKey: ['settings', variables.key] });
       queryClient.invalidateQueries({ queryKey: ['settings'] });
     },

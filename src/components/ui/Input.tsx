@@ -27,6 +27,8 @@ interface InputProps {
   inputStyle?: StyleProp<TextStyle>;
   onSubmitEditing?: () => void;
   autoFocus?: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
   accessibilityLabel?: string;
 }
 
@@ -57,6 +59,8 @@ export function Input({
   inputStyle,
   onSubmitEditing,
   autoFocus = false,
+  onFocus,
+  onBlur,
   accessibilityLabel,
 }: InputProps) {
   const { colors, isDark } = useTheme();
@@ -106,8 +110,14 @@ export function Input({
           maxLength={maxLength}
           onSubmitEditing={onSubmitEditing}
           autoFocus={autoFocus}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
           accessibilityLabel={accessibilityLabel ?? label}
         />
         {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}

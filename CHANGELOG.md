@@ -2,6 +2,16 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.12.1] — 2026-12-18
+
+### Correções — Ajustes e campos numéricos (Android)
+- **Tema do app:** o seletor Claro/Escuro/Sistema agora fica em uma linha própria, com os três botões visíveis e sem sobreposição no celular; a troca aplica e persiste o tema corretamente.
+- **Campos numéricos em Ajustes** (faixas de pressão e glicemia, metas diárias, tolerância de adesão, meia-vida, validade e cobertura do estoque): agora usam rascunho local e gravam o valor ao sair do campo. Antes o valor era controlado direto pelo banco e voltava ao número antigo a cada tecla, impedindo apagar/digitar (ex.: trocar 140 por 135) no Android.
+- `Input` ganhou `onFocus`/`onBlur` (compatível com os usos existentes).
+- Cache de configurações atualizado de forma otimista em `useUpdateSetting`, evitando piscar o valor antigo após salvar.
+- Regra de conversão dos campos numéricos extraída para `src/utils/settingsInput.ts` com testes de regressão (campo vazio/inválido, vírgula decimal, zero opcional e limite máximo). Total: 114 testes.
+- Inclui a correção do `Dockerfile` que copia `.npmrc` e `pnpm-workspace.yaml` antes do `pnpm install` (layout hoisted exigido pelo Metro no Linux).
+
 ## [1.12.0] — 2026-12-18
 
 ### Marca e identidade VITRACK
