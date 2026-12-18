@@ -2,7 +2,7 @@
 FROM node:20-alpine AS web-builder
 WORKDIR /app
 RUN npm install -g pnpm@9
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
 # --ignore-scripts: o better-sqlite3 (nativo) só é necessário na API, não no bundle web
 RUN pnpm install --no-frozen-lockfile --ignore-scripts
 COPY . .
