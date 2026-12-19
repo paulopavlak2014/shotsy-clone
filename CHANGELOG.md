@@ -2,6 +2,31 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.13.0] — 2026-12-18
+
+### Lembretes — adiar direto da notificação
+- Ações nas notificações locais: **Adiar 30 min / 1 h / 2 h** (conforme Ajustes → Lembretes → Adiar lembrete) e **Já apliquei**. Injeção e remédio diário têm as duas ações; água, pressão e glicemia têm somente “Adiar”.
+- O adiamento reagenda uma nova notificação com o mesmo conteúdo e canal, sem abrir o app; limite de **2 adiamentos por lembrete** (depois o botão “Adiar” some).
+- Novo roteamento de respostas (`mapNotificationResponse`) e listener registrado no app: “Já apliquei” abre o registro da dose (`/injection/…`); toques abrem a tela correspondente (Injeções, Pressão e glicemia, Diário, Progresso, Medidas ou Estoque).
+- O lembrete adiado é cancelado quando a dose é registrada por qualquer caminho. Nova configuração `snoozeMinutes` (padrão 60).
+- Limitação conhecida do Expo SDK 50 (expo-notifications 0.27): com o processo totalmente encerrado pelo Android, a resposta da ação é entregue pelo Expo ao abrir o app; com o app em segundo plano/aberto funciona na hora.
+
+### Sequência de adesão e conquistas
+- **Sequência de adesão:** semanas locais (segunda a domingo) seguidas com aplicação registrada dentro da tolerância configurada (`adherenceToleranceDays`); dose pendente dentro da tolerância não quebra a sequência. Exibida em **Início** (card de adesão) e no topo de **Progresso**.
+- **Conquistas:** nova tela `app/achievements.tsx` acessível por Progresso → “Ver conquistas”, com desbloqueadas (data) e pendentes. Marcos calculados dos registros: 1, 4, 12 e 24 aplicações; 4 e 12 semanas seguidas; primeiro registro de peso; 7 dias seguidos com água ou proteína; variação absoluta de 2, 5 e 10 kg em relação ao primeiro peso, com texto neutro (só o fato, sem julgamento).
+- Nova tabela **`achievements`** (migração 013 aditiva: `id`, `key`, `unlocked_at`), guardando apenas a data de desbloqueio; o estado é recalculado ao registrar dose, peso, medida ou diário e ao abrir a tela. Backups/restauração/reset incluem as conquistas.
+- Aviso discreto ao desbloquear (sem som nem vibração), com opção em **Ajustes → Rotina e aparência → Aviso de conquistas** (ligado por padrão; `achievementsNotificationsEnabled`).
+
+### Widgets Android (novo APK/build necessário)
+- Dois widgets da tela inicial registrados via `react-native-android-widget@0.14.2` (compatível com Expo SDK 50 / RN 0.73.6), 4×2 células e redimensionáveis, atualização periódica a cada 30 min:
+  - **Próxima dose:** medicamento, dia/hora e dose; sem agenda mostra “Sem próxima aplicação”. Toque abre a dose pendente (ou o planejador).
+  - **Nível estimado:** valor atual da curva pela meia-vida com a legenda fixa “estimado, não é medição”; sem aplicação registrada mostra estado vazio. Toque abre Progresso.
+- Dados lidos do mesmo SQLite local, sem duplicar a curva (`resolveHalfLifeHours`/`levelAt`) e sem rede. Tema claro/escuro seguindo o app. Atualizam ao abrir/voltar ao app, ao registrar/editar/excluir doses ou alterar tratamento, tema, privacidade e meia-vida, no horário da próxima dose com o app aberto e pelo menos a cada 30 min pelo Android.
+- Privacidade: **Ajustes → Rotina e aparência → Widget na tela inicial → “Ocultar nome do medicamento no widget”** (ligado por padrão; mostra “Próxima aplicação”; `widgetHideMedicationName: true`) e instruções de como adicionar.
+- Entry customizado `index.js` registra o handler headless só no Android; plugin configurado no `app.json`. **Não funciona no Expo Go** — requer build de desenvolvimento/prebuild.
+- Correção do texto `infoPlist` do iOS de “inje??es” para “injeções”.
+- Testes unitários novos de adiamento/roteamento, sequência semanal, conquistas e dados dos widgets (147 testes no total).
+
 ## [1.12.2] — 2026-12-18
 
 ### Injeções

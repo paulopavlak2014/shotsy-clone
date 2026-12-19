@@ -3,7 +3,7 @@
     "name": "VITRACK",
     "slug": "shotsy-clone",
     "scheme": "shotsy",
-    "version": "1.12.2",
+    "version": "1.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.shotsy.app",
       "infoPlist": {
-        "NSUserNotificationsUsageDescription": "VITRACK precisa enviar lembretes para suas inje??es e medicamentos"
+        "NSUserNotificationsUsageDescription": "VITRACK precisa enviar lembretes para suas injeções e medicamentos"
       }
     },
     "android": {
@@ -28,7 +28,7 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.shotsy.app",
-      "versionCode": 41,
+      "versionCode": 42,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
