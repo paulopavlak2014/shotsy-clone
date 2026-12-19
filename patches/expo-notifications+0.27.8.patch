@@ -25,7 +25,7 @@ index 259f136..361282d 100644
      sendBroadcast(broadcastIntent)
      finish()
 diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
-index 4843fed..0d21695 100644
+index 4843fed..1b6454e 100644
 --- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
 +++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
 @@ -3,16 +3,21 @@ package expo.modules.notifications.service.delegates
@@ -142,7 +142,7 @@ index 4843fed..0d21695 100644
 +     * (o broadcast chega ao NotificationsService sem depender do JS), agenda no
 +     * mesmo canal com o mesmo conteúdo e limita a 2 adiamentos por lembrete.
 +     */
-+    private fun handleSnoozeNatively(notificationResponse: NotificationResponse): Boolean {
++    private fun handleSnoozeNatively(context: Context, notificationResponse: NotificationResponse): Boolean {
 +      val request = notificationResponse.notification.notificationRequest
 +      val content = request.content
 +      val data = content.body ?: return true
@@ -220,7 +220,7 @@ index 4843fed..0d21695 100644
 +    // "Adiar": resolve no nativo, sem abrir o app (funciona com o app fechado).
 +    if (actionIdentifier == ACTION_SNOOZE) {
 +      try {
-+        if (handleSnoozeNatively(notificationResponse)) return
++        if (handleSnoozeNatively(context, notificationResponse)) return
 +      } catch (error: Exception) {
 +        Log.w("expo-notifications", "Falha ao adiar lembrete no nativo: " + error.message)
 +      }
