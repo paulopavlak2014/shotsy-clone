@@ -15,12 +15,17 @@ export const DEFAULT_SNOOZE_MINUTES = 60;
 export const SNOOZE_MINUTE_OPTIONS = [30, 60, 120] as const;
 export type SnoozeMinutes = (typeof SNOOZE_MINUTE_OPTIONS)[number];
 
+/**
+ * Categorias registradas no Android/iOS. Não usar `-` nem `:` nos ids
+ * (recomendação do expo-notifications). Estes valores também são usados pelo
+ * patch nativo do expo-notifications que trata "Adiar" com o app fechado.
+ */
 export const NOTIFICATION_CATEGORY = {
-  injection: 'injecao-lembrete',
-  injectionFinal: 'injecao-lembrete-final',
-  medication: 'remedio-lembrete',
-  medicationFinal: 'remedio-lembrete-final',
-  snoozeOnly: 'adiar-somente',
+  injection: 'vitrack_injection',
+  injectionFinal: 'vitrack_injection_final',
+  medication: 'vitrack_medication',
+  medicationFinal: 'vitrack_medication_final',
+  snoozeOnly: 'vitrack_snooze_only',
 } as const;
 
 export type NotificationCategoryId = (typeof NOTIFICATION_CATEGORY)[keyof typeof NOTIFICATION_CATEGORY];

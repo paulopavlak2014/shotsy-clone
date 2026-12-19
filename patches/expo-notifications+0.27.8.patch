@@ -1,0 +1,240 @@
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationForwarderActivity.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationForwarderActivity.kt
+index 259f136..361282d 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationForwarderActivity.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/NotificationForwarderActivity.kt
+@@ -17,6 +17,21 @@ class NotificationForwarderActivity : Activity() {
+     val broadcastIntent =
+       NotificationsService.createNotificationResponseBroadcastIntent(applicationContext, intent.extras)
+     val notificationResponse = NotificationsService.getNotificationResponseFromBroadcastIntent(broadcastIntent)
++    val actionIdentifier = notificationResponse.actionIdentifier
++
++    // VITRACK: para "Já apliquei" e toque comum em lembretes conhecidos, abre
++    // o app direto na tela certa via deep link (funciona com o app fechado e
++    // evita a resposta depender do listener JS). Para outros casos mantém o
++    // fluxo original do expo-notifications.
++    if (actionIdentifier == ExpoHandlingDelegate.ACTION_APPLY || actionIdentifier == ExpoHandlingDelegate.ACTION_DEFAULT) {
++      val route = ExpoHandlingDelegate.routeForResponse(notificationResponse)
++      if (route != null) {
++        ExpoHandlingDelegate.openDeepLink(applicationContext, route)
++        finish()
++        return
++      }
++    }
++
+     ExpoHandlingDelegate.openAppToForeground(this, notificationResponse)
+     sendBroadcast(broadcastIntent)
+     finish()
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
+index 4843fed..0d21695 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/service/delegates/ExpoHandlingDelegate.kt
+@@ -3,16 +3,21 @@ package expo.modules.notifications.service.delegates
+ import android.app.PendingIntent
+ import android.content.Context
+ import android.content.Intent
++import android.net.Uri
+ import android.os.Build
+ import android.util.Log
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.ProcessLifecycleOwner
+ import expo.modules.notifications.notifications.NotificationManager
+ import expo.modules.notifications.notifications.model.Notification
++import expo.modules.notifications.notifications.model.NotificationContent
++import expo.modules.notifications.notifications.model.NotificationRequest
+ import expo.modules.notifications.notifications.model.NotificationResponse
++import expo.modules.notifications.notifications.triggers.TimeIntervalTrigger
+ import expo.modules.notifications.service.NotificationForwarderActivity
+ import expo.modules.notifications.service.NotificationsService
+ import expo.modules.notifications.service.interfaces.HandlingDelegate
++import org.json.JSONObject
+ import java.lang.ref.WeakReference
+ import java.util.*
+ 
+@@ -20,6 +25,16 @@ class ExpoHandlingDelegate(protected val context: Context) : HandlingDelegate {
+   companion object {
+     const val OPEN_APP_INTENT_ACTION = "expo.modules.notifications.OPEN_APP_ACTION"
+ 
++    // Ações dos lembretes do VITRACK. O patching nativo trata "Adiar" sem
++    // depender do JS rodando e abre o app na rota certa para "Já apliquei".
++    const val ACTION_SNOOZE = "snooze"
++    const val ACTION_APPLY = "apply"
++    const val ACTION_DEFAULT = "expo.modules.notifications.actions.DEFAULT"
++
++    private const val MAX_SNOOZES = 2
++    private const val DEFAULT_SNOOZE_MINUTES = 60
++    private const val STALE_GRACE_MS = 5 * 60 * 1000L
++
+     protected var sPendingNotificationResponses: MutableCollection<NotificationResponse> = ArrayList()
+ 
+     /**
+@@ -99,6 +114,143 @@ class ExpoHandlingDelegate(protected val context: Context) : HandlingDelegate {
+ 
+     private fun getMainActivityLauncher(context: Context) =
+       context.packageManager.getLaunchIntentForPackage(context.packageName)
++
++    private fun bodyDataOf(notificationResponse: NotificationResponse): JSONObject? {
++      return try {
++        val content = notificationResponse.notification.notificationRequest.content
++        content.body
++      } catch (error: Exception) {
++        null
++      }
++    }
++
++    private fun routeForData(data: JSONObject?): String? {
++      if (data == null) return null
++      when (data.optString("kind", "")) {
++        "injection-reminder" -> {
++          val id = data.optString("injectionId", "")
++          val validId = id.length in 1..120 && id.all {
++            (it in 'a'..'z') || (it in 'A'..'Z') || (it in '0'..'9') || it == '_' || it == '-'
++          }
++          return if (validId) {
++            "injection/" + Uri.encode(id)
++          } else {
++            "injections"
++          }
++        }
++        "vital-medication" -> return "vitals"
++        "routine-reminder" -> return when (data.optString("routine", "")) {
++          "water" -> "daily-log"
++          "pressure", "glucose" -> "vitals"
++          "weekly-weight" -> "progress"
++          "weekly-measures" -> "measurements"
++          "stock" -> "inventory"
++          else -> null
++        }
++      }
++      return null
++    }
++
++    /** Rota interna do app para respostas de lembrete (ou null se desconhecida). */
++    fun routeForResponse(notificationResponse: NotificationResponse): String? {
++      return routeForData(bodyDataOf(notificationResponse))
++    }
++
++    /** Abre o app direto na rota interna (ex.: injection/<id>) via deep link do Expo Router. */
++    fun openDeepLink(context: Context, route: String) {
++      try {
++        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
++        launchIntent.action = Intent.ACTION_VIEW
++        launchIntent.data = Uri.parse("shotsy:///" + route.trimStart('/'))
++        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++        context.startActivity(launchIntent)
++      } catch (error: Exception) {
++        Log.w("expo-notifications", "Falha ao abrir deep link do lembrete: " + error.message)
++      }
++    }
++
++    private fun snoozeMinutesFor(notificationResponse: NotificationResponse, data: JSONObject): Int {
++      // O título do botão ("Adiar 30 min" / "Adiar 1 h" / "Adiar 2 h") é
++      // atualizado quando o usuário muda o tempo em Ajustes.
++      val title = notificationResponse.action.title ?: ""
++      if (title.contains("30 min")) return 30
++      if (title.contains("2 h")) return 120
++      if (title.contains("1 h")) return 60
++      val raw = data.optInt("snoozeMinutes", DEFAULT_SNOOZE_MINUTES)
++      return if (raw == 30 || raw == 120) raw else DEFAULT_SNOOZE_MINUTES
++    }
++
++    /**
++     * Trata o botão "Adiar" inteiramente no nativo. Funciona com o app fechado
++     * (o broadcast chega ao NotificationsService sem depender do JS), agenda no
++     * mesmo canal com o mesmo conteúdo e limita a 2 adiamentos por lembrete.
++     */
++    private fun handleSnoozeNatively(notificationResponse: NotificationResponse): Boolean {
++      val request = notificationResponse.notification.notificationRequest
++      val content = request.content
++      val data = content.body ?: return true
++      val kind = data.optString("kind", "")
++      if (kind != "injection-reminder" && kind != "vital-medication" && kind != "routine-reminder") {
++        return false
++      }
++      val current = Math.max(0, data.optInt("snoozeCount", 0))
++      if (current >= MAX_SNOOZES) return true
++      val minutes = snoozeMinutesFor(notificationResponse, data)
++      val deliveredAt = notificationResponse.notification.date.time
++      if (deliveredAt > 0 && System.currentTimeMillis() - deliveredAt > minutes * 60_000L + STALE_GRACE_MS) {
++        return true
++      }
++      val nextCount = current + 1
++      val newData = JSONObject(data.toString())
++      newData.put("snoozeCount", nextCount)
++      newData.put("snoozed", true)
++      newData.put("snoozeMinutes", minutes)
++      val snoozeKey = data.optString("snoozeKey", "").ifEmpty {
++        request.identifier + ":" + deliveredAt.toString()
++      }
++      newData.put("snoozeKey", snoozeKey)
++
++      val nextCategory = when (kind) {
++        "injection-reminder" -> if (nextCount >= MAX_SNOOZES) "vitrack_injection_final" else "vitrack_injection"
++        "vital-medication" -> if (nextCount >= MAX_SNOOZES) "vitrack_medication_final" else "vitrack_medication"
++        else -> if (nextCount >= MAX_SNOOZES) null else "vitrack_snooze_only"
++      }
++      val channelId = when (kind) {
++        "injection-reminder" -> "lembretes-injecao"
++        "vital-medication" -> "lembretes-remedio"
++        else -> "lembretes-rotina"
++      }
++
++      val builder = NotificationContent.Builder()
++      builder.setTitle(content.title)
++      builder.setSubtitle(content.subtitle)
++      builder.setText(content.text)
++      builder.setBody(newData)
++      builder.setPriority(content.priority)
++      builder.setColor(content.color)
++      builder.setAutoDismiss(content.isAutoDismiss)
++      builder.setSticky(content.isSticky)
++      if (nextCategory != null) {
++        builder.setCategoryId(nextCategory)
++      }
++
++      val newRequest = NotificationRequest(
++        "snooze_" + UUID.randomUUID().toString(),
++        builder.build(),
++        TimeIntervalTrigger((minutes * 60).toLong(), false, channelId)
++      )
++      val store = SharedPreferencesNotificationsStore(context)
++      val delegate = ExpoSchedulingDelegate(context)
++      val existingSnoozed = store.allNotificationRequests.filter { item ->
++        val body = item.content.body
++        body != null && body.optBoolean("snoozed", false) && body.optString("snoozeKey", "") == snoozeKey
++      }.map { it.identifier }
++      if (existingSnoozed.isNotEmpty()) {
++        delegate.removeScheduledNotifications(existingSnoozed)
++      }
++      delegate.scheduleNotification(newRequest)
++      return true
++    }
+   }
+ 
+   fun isAppInForeground() = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+@@ -125,6 +277,26 @@ class ExpoHandlingDelegate(protected val context: Context) : HandlingDelegate {
+   }
+ 
+   override fun handleNotificationResponse(notificationResponse: NotificationResponse) {
++    val actionIdentifier = notificationResponse.actionIdentifier
++
++    // "Adiar": resolve no nativo, sem abrir o app (funciona com o app fechado).
++    if (actionIdentifier == ACTION_SNOOZE) {
++      try {
++        if (handleSnoozeNatively(notificationResponse)) return
++      } catch (error: Exception) {
++        Log.w("expo-notifications", "Falha ao adiar lembrete no nativo: " + error.message)
++      }
++    }
++
++    // App sem JS rodando: "Já apliquei" e toque abrem direto a tela certa.
++    if (getListeners().isEmpty() && (actionIdentifier == ACTION_APPLY || actionIdentifier == ACTION_DEFAULT)) {
++      val route = routeForResponse(notificationResponse)
++      if (route != null) {
++        openDeepLink(context, route)
++        return
++      }
++    }
++
+     if (notificationResponse.action.opensAppToForeground()) {
+       openAppToForeground(context, notificationResponse)
+     }

@@ -40,6 +40,14 @@ const ROUTINE_TITLE_PREFIXES = [
 const REMINDER_ID_KEY = 'shotsy.injectionReminderId';
 const GLOBAL_KEY = '__shotsyReminderId';
 
+/**
+ * Canal Android vai no trigger (o expo-notifications 0.27 ignora channelId
+ * dentro de content e usava o canal fallback). No iOS não é enviado.
+ */
+function androidChannel(channelId: string): { channelId?: string } {
+  return Platform.OS === 'android' ? { channelId } : {};
+}
+
 function setReminderId(id: string | null) {
   (globalThis as any)[GLOBAL_KEY] = id;
 }
@@ -198,7 +206,6 @@ async function scheduleInner(options: InjectionReminderOptions): Promise<boolean
     content: {
       title: `Hora da injeção — ${options.medicationName}`,
       body: `Não esqueça da sua aplicação de hoje.${doseText}`,
-      ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
       categoryIdentifier: categoryIdentifierFor('injection', 0),
       data: {
         kind: 'injection-reminder',
@@ -208,15 +215,16 @@ async function scheduleInner(options: InjectionReminderOptions): Promise<boolean
     },
     trigger: when
       ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ({ date: when } as any)
+        ({ date: when, ...androidChannel(CHANNEL_ID) } as any)
       : options.daily
-      ? { hour, minute, repeats: true }
+      ? { hour, minute, repeats: true, ...androidChannel(CHANNEL_ID) }
       : {
           // expo usa 1 = domingo … 7 = sábado
           weekday: ((options.weekday ?? 0) % 7) + 1,
           hour,
           minute,
           repeats: true,
+          ...androidChannel(CHANNEL_ID),
         },
   });
 
@@ -323,11 +331,10 @@ export async function syncVitalMedicationReminders(
           content: {
             title: `${VITAL_TITLE_PREFIX} — ${entry.name}`,
             body: `${details ? `${details}. ` : ''}Toque para abrir o VITRACK.`,
-            ...(Platform.OS === 'android' ? { channelId: VITAL_CHANNEL_ID } : {}),
             categoryIdentifier: categoryIdentifierFor('medication', 0),
             data: { kind: 'vital-medication', medicationId: entry.id, snoozeCount: 0 },
           },
-          trigger: { hour, minute, repeats: true } as any,
+          trigger: { hour, minute, repeats: true, ...androidChannel(VITAL_CHANNEL_ID) } as any,
         });
         scheduled++;
       }
@@ -480,12 +487,11 @@ export async function syncRoutineReminders(
           content: {
             title: item.title,
             body: item.body,
-            ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
             // Água, pressão e glicemia têm somente o botão "Adiar".
             categoryIdentifier: categoryIdentifierFor('routine', 0, { routineAllowed: true }),
             data,
           },
-          trigger: { hour, minute, repeats: true } as any,
+          trigger: { hour, minute, repeats: true, ...androidChannel(ROUTINE_CHANNEL_ID) } as any,
         });
         scheduled++;
       }
@@ -497,10 +503,9 @@ export async function syncRoutineReminders(
         content: {
           title: item.title,
           body: item.body,
-          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
           data: { kind: ROUTINE_KIND, routine: item.key },
         },
-        trigger: { weekday: 1, hour, minute, repeats: true } as any,
+        trigger: { weekday: 1, hour, minute, repeats: true, ...androidChannel(ROUTINE_CHANNEL_ID) } as any,
       });
       scheduled++;
     }
@@ -509,10 +514,9 @@ export async function syncRoutineReminders(
         content: {
           title: stock.title || 'Estoque acabando',
           body: stock.body || 'Confira seu estoque no VITRACK.',
-          ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
           data: { kind: ROUTINE_KIND, routine: 'stock' },
         },
-        trigger: { date: stock.at } as any,
+        trigger: { date: stock.at, ...androidChannel(ROUTINE_CHANNEL_ID) } as any,
       });
       scheduled++;
     }
@@ -614,7 +618,6 @@ export async function handleNotificationSnoozeAction(
       content: {
         title: content.title ?? undefined,
         body: content.body ?? undefined,
-        ...(Platform.OS === 'android' ? { channelId } : {}),
         ...(plan.categoryIdentifier ? { categoryIdentifier: plan.categoryIdentifier } : {}),
         data: {
           ...data,
@@ -624,7 +627,7 @@ export async function handleNotificationSnoozeAction(
           snoozeKey,
         },
       },
-      trigger: { seconds: minutes * 60 } as any,
+      trigger: { seconds: minutes * 60, ...androidChannel(channelId) } as any,
     });
     return { scheduled: true, nextCount: plan.nextCount };
   } catch (error) {

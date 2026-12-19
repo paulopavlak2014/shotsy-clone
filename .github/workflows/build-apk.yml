@@ -86,6 +86,9 @@ jobs:
       - name: Instalar dependências
         run: pnpm install --no-frozen-lockfile
 
+      - name: Aplicar patches de dependências
+        run: pnpm exec patch-package
+
       - name: Gerar projeto Android nativo (prebuild)
         run: pnpm exec expo prebuild --platform android --no-install
 

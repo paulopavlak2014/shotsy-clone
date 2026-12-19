@@ -28,6 +28,19 @@ function response(actionIdentifier: string, content: any, date = 1_000) {
   };
 }
 
+test('ids de categoria nao usam hifen nem dois-pontos e ficam alinhados ao patch nativo', () => {
+  for (const id of Object.values(NOTIFICATION_CATEGORY)) {
+    assert.match(id, /^[A-Za-z0-9_]+$/);
+  }
+  assert.deepEqual(NOTIFICATION_CATEGORY, {
+    injection: 'vitrack_injection',
+    injectionFinal: 'vitrack_injection_final',
+    medication: 'vitrack_medication',
+    medicationFinal: 'vitrack_medication_final',
+    snoozeOnly: 'vitrack_snooze_only',
+  });
+});
+
 test('tempo de adiamento aceita 30/60/120 e cai em 60 no restante', () => {
   assert.equal(DEFAULT_SNOOZE_MINUTES, 60);
   assert.equal(normalizeSnoozeMinutes(30), 30);
