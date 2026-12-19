@@ -39,7 +39,7 @@ import { useActiveMedication, useNextInjection, useLatestWeight, useActiveSideEf
 import { formatCurrency, formatDate, formatDateOnly, formatDose, formatTimeAgo, frequencyLabel, parseJson } from '@/utils/format';
 import { formatGlucose, formatPressure, glucoseStatus, normalizeVitalRanges, pressureStatus } from '@/utils/vitals';
 import { pickReferenceWeight, previousWeightChange } from '@/utils/weight';
-import { normalizeToleranceDays, scopeAdherenceByPhase, summarizeAdherence } from '@/utils/adherence';
+import { computeAdherenceStreak, normalizeToleranceDays, scopeAdherenceByPhase, summarizeAdherence } from '@/utils/adherence';
 import { daysSince, normalizePhase } from '@/utils/treatmentPhase';
 import { costPerAppliedDose, restockAlerts, spendingInMonth, totalSpent } from '@/utils/inventory';
 import { buildInsights } from '@/utils/insights';
@@ -587,6 +587,16 @@ export default function Dashboard() {
     return count;
   }, [dailyLogs, injections]);
 
+  // Sequência de adesão: semanas seguidas com aplicação dentro da tolerância.
+  const adherenceStreak = useMemo(
+    () =>
+      computeAdherenceStreak(injections, {
+        now: Date.now(),
+        toleranceDays: normalizeToleranceDays(settings?.adherenceToleranceDays),
+      }),
+    [injections, settings?.adherenceToleranceDays]
+  );
+
   const weightValues = periodData.weights.map((point) => point.weight);
   const weightValueText =
     currentWeight != null ? currentWeight.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—';
@@ -1088,6 +1098,30 @@ export default function Dashboard() {
                 {treatmentLabel ? (
                   <Text style={[styles.adherenceTreat, { color: colors.textMuted }]}>{treatmentLabel}</Text>
                 ) : null}
+
+                <View
+                  style={[
+                    styles.adherenceStreakRow,
+                    { backgroundColor: isDark ? colors.cardAlt : colors.card, borderColor: colors.border },
+                  ]}
+                  accessibilityLabel={`Sequência de adesão: ${adherenceStreak.current} ${
+                    adherenceStreak.current === 1 ? 'semana seguida' : 'semanas seguidas'
+                  }`}
+                >
+                  <Ionicons name="calendar-outline" size={17} color={toneInk('dose', isDark, colors)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.adherenceStreakValue, { color: colors.text }]}>
+                      {adherenceStreak.current === 0
+                        ? 'Sem semanas seguidas no momento'
+                        : `${adherenceStreak.current} ${
+                            adherenceStreak.current === 1 ? 'semana seguida' : 'semanas seguidas'
+                          } de adesão`}
+                    </Text>
+                    <Text style={[styles.adherenceStreakHint, { color: colors.textMuted }]}>
+                      Sequência de adesão: semanas com aplicação dentro da tolerância configurada.
+                    </Text>
+                  </View>
+                </View>
 
                 <View style={[styles.adherenceFoot, { borderTopColor: colors.border }]}>
                   <Text style={[styles.adherenceFootText, { color: colors.textMuted }]}>
@@ -1975,6 +2009,17 @@ const styles = themed({
   adherenceEmpty: { alignItems: 'center', gap: 8, paddingVertical: 18, paddingHorizontal: 8, flex: 1 },
   adherenceEmptyText: { fontSize: 12.5, textAlign: 'center', lineHeight: 18 },
   adherenceTreat: { fontSize: 12, fontWeight: '600' },
+  adherenceStreakRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  adherenceStreakValue: { fontSize: 12.5, fontWeight: '800' },
+  adherenceStreakHint: { fontSize: 11, lineHeight: 15, marginTop: 1 },
   adherenceFoot: { borderTopWidth: 1, paddingTop: 8, marginTop: 'auto' },
   adherenceFootText: { fontSize: 11.5, lineHeight: 15 },
 

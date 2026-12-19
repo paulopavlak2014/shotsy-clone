@@ -51,7 +51,9 @@ import {
   useBodyMeasurements,
   useVitalSigns,
   useTreatmentPhaseHistory,
+  useAchievements,
 } from '@/hooks';
+import { computeAdherenceStreak, normalizeToleranceDays } from '@/utils/adherence';
 import { exportReportCsv, exportReportPdf, dateOnly } from '@/utils/export';
 import { buildConsultationReport } from '@/utils/consultationReport';
 import { buildLevelSeries, isValidHalfLife, levelAt, peakLevel, resolveHalfLifeHours, type DoseEvent } from '@/utils/medicationLevel';
@@ -142,6 +144,19 @@ export default function ProgressScreen() {
   const { data: bodyMeasurements = [] } = useBodyMeasurements();
   const { data: vitalSigns = [] } = useVitalSigns();
   const { data: phaseHistory = [] } = useTreatmentPhaseHistory(activeMed?.id);
+  const { data: achievementStates = [] } = useAchievements();
+  const unlockedAchievements = useMemo(
+    () => achievementStates.filter((item) => item.unlocked).length,
+    [achievementStates]
+  );
+  const adherenceStreak = useMemo(
+    () =>
+      computeAdherenceStreak(injections, {
+        now: Date.now(),
+        toleranceDays: normalizeToleranceDays(settings?.adherenceToleranceDays),
+      }),
+    [injections, settings?.adherenceToleranceDays]
+  );
   const weightHistoryPage = useProgressiveList(entries, { pageSize: 6 });
   const groupedWeightHistory = useMemo(
     () => groupByMonth(weightHistoryPage.visibleItems, (entry) => entry.measuredAt),
@@ -727,6 +742,48 @@ export default function ProgressScreen() {
               accessibilityLabel="Registrar peso"
             >
               Registrar peso
+            </Button>
+          </View>
+        </View>
+
+        {/* Sequência de adesão + atalho para Conquistas */}
+        <View style={[styles.progressInsightsRow, isNarrow && styles.progressInsightsRowNarrow]}>
+          <View
+            style={[styles.progressInsightCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            accessibilityLabel={`Sequência de adesão: ${adherenceStreak.current} ${
+              adherenceStreak.current === 1 ? 'semana seguida' : 'semanas seguidas'
+            }`}
+          >
+            <View style={styles.progressInsightHead}>
+              <IconTile source={ICONS.phases} tone="dose" size={34} />
+              <Text style={[styles.progressInsightLabel, { color: colors.textMuted }]}>Sequência de adesão</Text>
+            </View>
+            <Text style={[styles.progressInsightValue, { color: colors.text }]}>
+              {adherenceStreak.current} {adherenceStreak.current === 1 ? 'semana' : 'semanas'}
+            </Text>
+            <Text style={[styles.progressInsightHint, { color: colors.textMuted }]}>
+              Semanas seguidas com registro dentro da tolerância configurada.
+            </Text>
+          </View>
+          <View style={[styles.progressInsightCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.progressInsightHead}>
+              <IconTile source={ICONS.goal} tone="goal" size={34} />
+              <Text style={[styles.progressInsightLabel, { color: colors.textMuted }]}>Conquistas</Text>
+            </View>
+            <Text style={[styles.progressInsightValue, { color: colors.text }]}>
+              {unlockedAchievements} de {achievementStates.length}
+            </Text>
+            <Text style={[styles.progressInsightHint, { color: colors.textMuted }]}>
+              Marcos desbloqueados a partir dos seus registros.
+            </Text>
+            <Button
+              variant="secondary"
+              size="small"
+              onPress={() => router.push('/achievements' as never)}
+              accessibilityLabel="Abrir tela de conquistas"
+              style={{ alignSelf: 'flex-start' }}
+            >
+              Ver conquistas
             </Button>
           </View>
         </View>
@@ -1928,6 +1985,13 @@ const styles = themed({
   registerBtnNarrow: { width: '100%' },
 
   // Grade principal
+  progressInsightsRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  progressInsightsRowNarrow: { flexDirection: 'column' },
+  progressInsightCard: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 18, padding: 14, gap: 4 },
+  progressInsightHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  progressInsightLabel: { fontSize: 11.5, fontWeight: '800', letterSpacing: 0.3 },
+  progressInsightValue: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4, marginTop: 2 },
+  progressInsightHint: { fontSize: 11.5, lineHeight: 16, fontWeight: '600', marginBottom: 2 },
   grid: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
   gridStack: { flexDirection: 'column', alignItems: 'stretch' },
   colMain: { minWidth: 0, gap: 16 },

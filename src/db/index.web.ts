@@ -343,6 +343,7 @@ export function resetDatabase(): Promise<void> {
       'food_favorites',
       'food_portions',
       'vital_medications',
+      'achievements',
       'reminders',
       'side_effects',
       'injections',

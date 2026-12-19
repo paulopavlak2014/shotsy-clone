@@ -315,4 +315,11 @@ export const migrations: string[] = [
     updated_at INTEGER ${NOW_DEFAULT}
   );`,
   `CREATE INDEX IF NOT EXISTS idx_vital_medications_enabled ON vital_medications(enabled);`,
+  // Migration 013: conquistas (marcos). Guarda só a data de desbloqueio; o
+  // estado pendente/desbloqueado é sempre recalculado a partir dos registros.
+  `CREATE TABLE IF NOT EXISTS achievements (
+    id TEXT PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    unlocked_at INTEGER NOT NULL
+  );`,
 ];

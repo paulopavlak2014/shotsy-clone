@@ -11,7 +11,9 @@ import { planStockReminder } from '@/utils/stockReminder';
 import { PHASE_DOSE_NOTICE, TREATMENT_PHASES, normalizePhase, phaseLabel, type TreatmentPhase } from '@/utils/treatmentPhase';
 import { useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
-import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos, treatmentPhaseHistory, vitalMedications } from '@/db/schema';
+import { dailyLogs, foodEntries, customFoods, savedMeals, foodFavorites, foodPortions, bodyMeasurements, progressPhotos, treatmentPhaseHistory, vitalMedications, achievements } from '@/db/schema';
+import { achievementDefinition } from '@/utils/achievements';
+import { refreshAchievements, setAchievementNotificationsSuppressed } from '@/services/achievements';
 import { normalizeMedKind, parseMedTimes, vitalMedicationKindInfo } from '@/utils/vitalMedications';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -800,12 +802,14 @@ export default function SettingsScreen() {
         const photoRows = includePhotos ? db.select().from(progressPhotos).all() : [];
         const phaseRows = db.select().from(treatmentPhaseHistory).all();
         const vitalMedRows = db.select().from(vitalMedications).all();
+        const achievementRows = db.select().from(achievements).all();
         content = JSON.stringify(
           {
             ...base,
             photos: photoRows,
             phaseHistory: phaseRows,
             vitalMedications: vitalMedRows,
+            achievements: achievementRows,
             medications: allMeds,
             treatments: userMeds,
             weights: weightEntries,
@@ -947,6 +951,7 @@ export default function SettingsScreen() {
     const importedPhotos = Array.isArray(data?.photos) ? data.photos : [];
     const importedPhases = Array.isArray(data?.phaseHistory) ? data.phaseHistory : [];
     const importedVitalMeds = Array.isArray(data?.vitalMedications) ? data.vitalMedications : [];
+    const importedAchievements = Array.isArray(data?.achievements) ? data.achievements : [];
 
     if (!meds.length && !treatments.length && !weights.length && !importedVitalMeds.length) {
       AppAlert.alert('Backup vazio', 'O arquivo não contém medicamentos, tratamentos ou pesos.');
@@ -955,6 +960,7 @@ export default function SettingsScreen() {
 
     let created = 0;
     let skipped = 0;
+    setAchievementNotificationsSuppressed(true);
     try {
       for (const med of meds) {
         if (!med?.id || !med?.name) continue;
@@ -1184,6 +1190,20 @@ export default function SettingsScreen() {
           }))
         );
       }
+      const existingAchievementKeys = new Set(db.select().from(achievements).all().map((row) => row.key));
+      for (const ach of importedAchievements) {
+        const key = typeof ach?.key === 'string' ? ach.key : '';
+        const definition = achievementDefinition(key);
+        const unlockedAt = Number(ach?.unlockedAt ?? ach?.unlocked_at);
+        if (!definition || !Number.isFinite(unlockedAt) || existingAchievementKeys.has(definition.key)) continue;
+        db.insert(achievements)
+          .values({ id: definition.key, key: definition.key, unlockedAt })
+          .onConflictDoNothing()
+          .run();
+        existingAchievementKeys.add(definition.key);
+        created++;
+      }
+      await refreshAchievements(queryClient, { notify: false });
       setImportVisible(false);
       setImportText('');
       setImportFileName('');
@@ -1197,6 +1217,8 @@ export default function SettingsScreen() {
         'Erro na importação',
         error instanceof Error ? error.message : 'Alguns registros não puderam ser importados.'
       );
+    } finally {
+      setAchievementNotificationsSuppressed(false);
     }
   };
 
@@ -1226,6 +1248,7 @@ export default function SettingsScreen() {
           injections: allInjections,
           sideEffects: allSideEffects,
           vitalMedications: db.select().from(vitalMedications).all(),
+          achievements: db.select().from(achievements).all(),
         },
         null,
         2
@@ -2104,6 +2127,23 @@ export default function SettingsScreen() {
                 <View style={[styles.infoRow, styles.rowLast, { borderTopColor: colors.border }]}>
                   <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Unidades</Text>
                   <Text style={[styles.infoValue, { color: colors.text }]}>Sistema métrico (kg/cm)</Text>
+                </View>
+              </SurfaceCard>
+
+              <SurfaceCard style={styles.subPanel}>
+                <View style={styles.switchRowTop}>
+                  <IconTile source={ICONS.trophy} tone="goal" size={30} />
+                  <View style={styles.flex1}>
+                    <Text style={[styles.switchTitle, { color: colors.text }]}>Aviso de conquistas</Text>
+                    <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                      Mostra um aviso discreto ao desbloquear uma conquista, sem som nem vibração. As conquistas
+                      ficam em Progresso.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={settings?.achievementsNotificationsEnabled !== false}
+                    onValueChange={(v) => toggleSetting('achievementsNotificationsEnabled', v)}
+                  />
                 </View>
               </SurfaceCard>
 
@@ -3036,6 +3076,7 @@ const ICONS = {
   lock: require('../../assets/flaticon/lock.png') as ImageSourcePropType,
   backup: require('../../assets/flaticon/backup.png') as ImageSourcePropType,
   info: require('../../assets/flaticon/info.png') as ImageSourcePropType,
+  trophy: require('../../assets/flaticon/trophy.png') as ImageSourcePropType,
   help: require('../../assets/flaticon/help.png') as ImageSourcePropType,
   trash: require('../../assets/flaticon/trash.png') as ImageSourcePropType,
   calendar: require('../../assets/flaticon/calendar.png') as ImageSourcePropType,

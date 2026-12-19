@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { dailyLogs, eq, desc } from '@/db/schema';
+import { refreshAchievements } from '@/services/achievements';
 
 export interface DailyLogInput {
   logDate: string;
@@ -77,6 +78,7 @@ export function useSaveDailyLog() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dailyLogs'] });
+      void refreshAchievements(queryClient, { notify: true });
     },
   });
 }

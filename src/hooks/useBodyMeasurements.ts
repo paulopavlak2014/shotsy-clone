@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { bodyMeasurements, eq, desc } from '@/db/schema';
+import { refreshAchievements } from '@/services/achievements';
 
 export function useBodyMeasurements() {
   return useQuery({
@@ -14,7 +15,10 @@ export function useCreateBodyMeasurement() {
   return useMutation({
     mutationFn: async (data: typeof bodyMeasurements.$inferInsert) =>
       db.insert(bodyMeasurements).values(data).run(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bodyMeasurements'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bodyMeasurements'] });
+      void refreshAchievements(queryClient, { notify: true });
+    },
   });
 }
 
@@ -23,7 +27,10 @@ export function useUpdateBodyMeasurement() {
   return useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<typeof bodyMeasurements.$inferInsert> }) =>
       db.update(bodyMeasurements).set(data).where(eq(bodyMeasurements.id, id)).run(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bodyMeasurements'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bodyMeasurements'] });
+      void refreshAchievements(queryClient, { notify: true });
+    },
   });
 }
 

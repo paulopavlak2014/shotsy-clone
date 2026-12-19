@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { weightEntries, eq, desc, asc } from '@/db/schema';
+import { refreshAchievements } from '@/services/achievements';
 
 export function useWeightEntries() {
   return useQuery({
@@ -72,6 +73,7 @@ export function useCreateWeightEntry() {
       queryClient.invalidateQueries({ queryKey: ['weightEntries'] });
       queryClient.invalidateQueries({ queryKey: ['weightEntries', 'latest'] });
       queryClient.invalidateQueries({ queryKey: ['weightEntries', 'stats'] });
+      void refreshAchievements(queryClient, { notify: true });
     },
   });
 }
@@ -94,6 +96,7 @@ export function useUpdateWeightEntry() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['weightEntries'] });
+      void refreshAchievements(queryClient, { notify: true });
     },
   });
 }

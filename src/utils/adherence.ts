@@ -142,3 +142,199 @@ export function scopeAdherenceByPhase<T extends AdherenceInjection>(
     return start == null ? true : injection.scheduledAt >= start;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Sequência de adesão (semanas consecutivas dentro da tolerância)
+// ---------------------------------------------------------------------------
+
+const STREAK_MILESTONES = [4, 12] as const;
+export type AdherenceStreakMilestoneWeeks = (typeof STREAK_MILESTONES)[number];
+
+export interface AdherenceStreakMilestone {
+  weeks: AdherenceStreakMilestoneWeeks;
+  /** Momento em que a sequência atingiu o marco (última aplicação no prazo da semana). */
+  at: number;
+}
+
+export interface AdherenceStreakResult {
+  /** Semanas consecutivas contando a semana atual (ou a última semana concluída). */
+  current: number;
+  /** Maior sequência já alcançada no histórico. */
+  best: number;
+  /** Marcos de 4 e 12 semanas, com a data em que foram atingidos. */
+  milestones: AdherenceStreakMilestone[];
+}
+
+interface WeekBucket {
+  weekStart: number;
+  total: number;
+  onTime: number;
+  late: number;
+  missed: number;
+  overdue: number;
+  waiting: number;
+  future: number;
+  lastOnTimeAt: number | null;
+}
+
+/** Segunda-feira 00:00 local da semana da data informada. */
+export function startOfWeek(timestamp: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  const day = date.getDay(); // 0 = domingo … 6 = sábado
+  date.setDate(date.getDate() + (day === 0 ? -6 : 1 - day));
+  return date.getTime();
+}
+
+function addLocalDays(timestamp: number, days: number): number {
+  const date = new Date(timestamp);
+  date.setDate(date.getDate() + days);
+  return date.getTime();
+}
+
+function hasWeekFailure(bucket: WeekBucket): boolean {
+  return bucket.late > 0 || bucket.missed > 0 || bucket.overdue > 0;
+}
+
+function isAdherentWeek(bucket: WeekBucket): boolean {
+  return bucket.onTime > 0 && !hasWeekFailure(bucket);
+}
+
+/**
+ * Calcula a sequência de semanas aderentes.
+ *
+ * Regra:
+ * - A semana é local, de segunda a domingo, pela data agendada da dose.
+ * - Uma semana conta quando tem pelo menos 1 dose aplicada dentro da janela de
+ *   tolerância e nenhuma dose atrasada, pulada, perdida ou vencida.
+ * - Dose pendente ainda dentro da tolerância (inclusive de uma semana anterior
+ *   que cruza o prazo) não quebra nem conta a sequência; quando a janela fecha
+ *   sem aplicação, a semana falha.
+ * - Semana sem nenhuma dose no histórico encerra a sequência.
+ */
+export function computeAdherenceStreak(
+  injections: AdherenceInjection[],
+  options: { now?: number; toleranceDays?: number } = {}
+): AdherenceStreakResult {
+  const now = options.now ?? Date.now();
+  const toleranceDays = normalizeToleranceDays(options.toleranceDays ?? DEFAULT_ADHERENCE_TOLERANCE_DAYS);
+  const currentWeekStart = startOfWeek(now);
+  const buckets = new Map<number, WeekBucket>();
+
+  for (const injection of injections) {
+    if (!Number.isFinite(injection.scheduledAt)) continue;
+    const weekStart = startOfWeek(injection.scheduledAt);
+    if (weekStart > currentWeekStart) continue;
+
+    let bucket = buckets.get(weekStart);
+    if (!bucket) {
+      bucket = {
+        weekStart,
+        total: 0,
+        onTime: 0,
+        late: 0,
+        missed: 0,
+        overdue: 0,
+        waiting: 0,
+        future: 0,
+        lastOnTimeAt: null,
+      };
+      buckets.set(weekStart, bucket);
+    }
+    bucket.total += 1;
+
+    const scheduledAt = injection.scheduledAt;
+    const administeredRaw = Number(injection.administeredAt);
+    const administeredAt =
+      injection.administeredAt != null && Number.isFinite(administeredRaw) ? administeredRaw : null;
+
+    if (injection.status === 'administered' && administeredAt != null) {
+      if (administeredAt <= toleranceWindowEnd(scheduledAt, toleranceDays)) {
+        bucket.onTime += 1;
+        if (bucket.lastOnTimeAt == null || administeredAt > bucket.lastOnTimeAt) {
+          bucket.lastOnTimeAt = administeredAt;
+        }
+      } else {
+        bucket.late += 1;
+      }
+      continue;
+    }
+
+    if (injection.status === 'skipped' || injection.status === 'missed') {
+      bucket.missed += 1;
+      continue;
+    }
+
+    if (scheduledAt > now) {
+      bucket.future += 1;
+    } else if (toleranceWindowEnd(scheduledAt, toleranceDays) < now) {
+      bucket.overdue += 1;
+    } else {
+      bucket.waiting += 1;
+    }
+  }
+
+  const weekStarts = Array.from(buckets.keys()).sort((a, b) => a - b);
+  const milestones: AdherenceStreakMilestone[] = [];
+  let best = 0;
+  let bestRun = 0;
+  const reached = new Set<AdherenceStreakMilestoneWeeks>();
+
+  if (weekStarts.length > 0) {
+    const earliest = weekStarts[0];
+    let cursor = earliest;
+    let guard = 0;
+    while (cursor <= currentWeekStart && guard++ < 3000) {
+      const bucket = buckets.get(cursor);
+      if (!bucket) {
+        bestRun = 0;
+      } else if (hasWeekFailure(bucket)) {
+        bestRun = 0;
+      } else if (isAdherentWeek(bucket)) {
+        bestRun += 1;
+        if (bestRun > best) best = bestRun;
+        for (const milestone of STREAK_MILESTONES) {
+          if (bestRun >= milestone && !reached.has(milestone)) {
+            reached.add(milestone);
+            milestones.push({
+              weeks: milestone,
+              at: bucket.lastOnTimeAt ?? addLocalDays(cursor, 7),
+            });
+          }
+        }
+      }
+      // Semana só com doses futuras ou pendentes dentro da tolerância:
+      // não conta ainda, mas também não quebra a sequência.
+      cursor = addLocalDays(cursor, 7);
+    }
+  }
+
+  let current = 0;
+  let cursor = currentWeekStart;
+  let guard = 0;
+  while (guard++ < 1000) {
+    const bucket = buckets.get(cursor);
+    if (!bucket) {
+      // Semana atual ainda sem doses: olha a semana anterior. Semana anterior
+      // sem doses encerra a sequência.
+      if (cursor === currentWeekStart) {
+        cursor = addLocalDays(cursor, -7);
+        continue;
+      }
+      break;
+    }
+    if (hasWeekFailure(bucket)) break;
+    if (isAdherentWeek(bucket)) {
+      current += 1;
+      cursor = addLocalDays(cursor, -7);
+      continue;
+    }
+    if (bucket.waiting > 0 || (cursor === currentWeekStart && bucket.future > 0)) {
+      cursor = addLocalDays(cursor, -7);
+      continue;
+    }
+    break;
+  }
+
+  return { current, best, milestones };
+}

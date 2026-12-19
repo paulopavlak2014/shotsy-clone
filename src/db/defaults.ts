@@ -45,6 +45,8 @@ export const DEFAULT_SETTINGS = {
   autoBackupEnabled: false,
   autoBackupIntervalDays: 7,
   lastAutoBackupAt: 0,
+  /** Aviso discreto ao desbloquear uma conquista (sem som nem vibração). */
+  achievementsNotificationsEnabled: true,
   /** Unidade de exibição das medidas (os valores são sempre salvos em cm). */
   measurementUnit: 'cm',
   /** Medidas acompanhadas na tela Medidas. */

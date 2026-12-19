@@ -360,6 +360,19 @@ export const vitalMedications = sqliteTable('vital_medications', {
 
 export type VitalMedication = typeof vitalMedications.$inferSelect;
 export type NewVitalMedication = typeof vitalMedications.$inferInsert;
+
+/**
+ * Conquistas (marcos): guarda apenas a data de desbloqueio por chave.
+ * O estado pendente e as datas derivadas vêm de src/utils/achievements.ts.
+ */
+export const achievements = sqliteTable('achievements', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  unlockedAt: integer('unlocked_at').notNull(),
+});
+
+export type Achievement = typeof achievements.$inferSelect;
+export type NewAchievement = typeof achievements.$inferInsert;
 export type ExportRecord = typeof exportRecords.$inferSelect;
 
 /** @deprecated Use `ExportRecord`. */

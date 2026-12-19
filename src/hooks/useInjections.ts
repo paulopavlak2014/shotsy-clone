@@ -6,6 +6,7 @@ import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/ut
 import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
 import { scopeAdherenceByPhase } from '@/utils/adherence';
 import { cancelSnoozedInjectionReminders } from '@/services/notifications';
+import { refreshAchievements } from '@/services/achievements';
 
 /**
  * Ajusta o estoque em +1/-1 dose para o tratamento.
@@ -164,6 +165,7 @@ export function useUpdateInjection() {
       if (variables?.data?.status === 'administered') {
         void cancelSnoozedInjectionReminders();
       }
+      void refreshAchievements(queryClient, { notify: true });
     },
   });
 }
@@ -211,6 +213,7 @@ export function useAdministerInjection() {
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       // Dose registrada por qualquer tela: cancela um lembrete que estava adiado.
       void cancelSnoozedInjectionReminders();
+      void refreshAchievements(queryClient, { notify: true });
     },
   });
 }

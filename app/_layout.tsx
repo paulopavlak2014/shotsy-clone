@@ -8,6 +8,7 @@ import { DialogHost, WebShell, ErrorBoundary, BrandMark } from '@/components/ui'
 import { SecurityGate } from '@/components/security/SecurityGate';
 import { AutoBackup } from '@/components/AutoBackup';
 import { NotificationResponseHandler } from '@/components/NotificationResponseHandler';
+import { AchievementToast } from '@/components/AchievementToast';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 import { initNotificationsHandler } from '@/services/notifications';
@@ -50,12 +51,14 @@ function AppShell() {
           <Stack.Screen name="food" />
           <Stack.Screen name="body-measurements" />
           <Stack.Screen name="measurements" />
+          <Stack.Screen name="achievements" />
           <Stack.Screen name="admin" />
         </Stack>
       </WebShell>
       <DialogHost />
       <AutoBackup />
       <NotificationResponseHandler />
+      <AchievementToast />
     </NavThemeProvider>
   );
 }
