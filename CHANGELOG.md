@@ -2,6 +2,17 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.13.1] — 2026-12-19
+
+### Correções
+- **Notificações Android (Adiar e Já apliquei):** os botões agora funcionam mesmo com o app fechado. Um patch nativo do `expo-notifications@0.27.8` (`patches/expo-notifications+0.27.8.patch`, aplicado no `postinstall` e no workflow do APK) trata **Adiar** direto no `NotificationsService`, sem depender do JS: agenda no mesmo canal, mantém o conteúdo, respeita o tempo do botão (30 min / 1 h / 2 h), limita a 2 adiamentos e evita duplicatas. **Já apliquei** e o toque comum abrem o app direto na tela certa via deep link (`/injection/…`, `/vitals`, `/daily-log`, `/progress`, `/measurements`, `/inventory`), com o app fechado ou em segundo plano.
+- IDs de categoria sem hífen (recomendação do expo-notifications) e alinhados ao patch nativo.
+- Canal Android movido para o gatilho de cada notificação (o `channelId` dentro de `content` era ignorado pelo expo-notifications 0.27 e caía no canal fallback).
+- **Manter a dose:** ao ativar “Manter a dose” (em Ajustes ou no Planejador), as doses pendentes já agendadas — inclusive as geradas antes pela titulação, como a 13ª dose — passam a usar a dose atual. Regenerar a agenda com “Manter a dose” também atualiza essas doses pendentes e informa quantas foram atualizadas.
+- **Lembretes semanais:** Ajustes → Lembretes agora permite escolher o horário do lembrete semanal de **pesagem** (padrão 09:00) e de **medidas** (padrão 09:30), além de ligar/desligar cada um; a mudança reagenda o lembrete de domingo.
+- **Pressão e glicemia:** corrigido o botão “Adicionar” sobrepondo o título “Remédios e horários” em telas estreitas.
+- Versão 1.13.1 (versionCode 43).
+
 ## [1.13.0] — 2026-12-18
 
 ### Lembretes — adiar direto da notificação

@@ -3,7 +3,7 @@
     "name": "VITRACK",
     "slug": "shotsy-clone",
     "scheme": "shotsy",
-    "version": "1.13.0",
+    "version": "1.13.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -28,7 +28,7 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.shotsy.app",
-      "versionCode": 42,
+      "versionCode": 43,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
