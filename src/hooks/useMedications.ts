@@ -13,6 +13,7 @@ import {
   desc,
 } from '@/db/schema';
 import { refreshWidgets } from '@/widgets/widgetUpdater';
+import { pendingHoldDoseUpdates } from '@/utils/dosing';
 
 export interface UserMedicationWithInfo {
   id: string;
@@ -287,11 +288,29 @@ export function useUpdateUserMedication() {
       id: string;
       data: Partial<typeof userMedications.$inferInsert>;
     }) => {
-      return db
+      const now = Date.now();
+      const result = db
         .update(userMedications)
-        .set({ ...data, updatedAt: Date.now() })
+        .set({ ...data, updatedAt: now })
         .where(eq(userMedications.id, id))
         .run();
+      const updated = db.select().from(userMedications).where(eq(userMedications.id, id)).get();
+      // "Manter a dose" ligado: as doses já agendadas (inclusive as geradas
+      // antes pela titulação, como a 13ª dose) passam a usar a dose atual.
+      if (updated?.holdDose === true) {
+        const pending = db
+          .select()
+          .from(injections)
+          .where(and(eq(injections.userMedicationId, id), eq(injections.status, 'pending')))
+          .all();
+        for (const row of pendingHoldDoseUpdates(pending, updated.currentDose, updated.doseUnit)) {
+          db.update(injections)
+            .set({ dose: updated.currentDose, doseUnit: updated.doseUnit, updatedAt: now })
+            .where(eq(injections.id, row.id))
+            .run();
+        }
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });

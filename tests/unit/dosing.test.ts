@@ -6,6 +6,7 @@ import {
   doseAtTime,
   stepStartDays,
   isIntervalBelowMinimum,
+  pendingHoldDoseUpdates,
 } from '../../src/utils/dosing';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -55,4 +56,19 @@ test('intervalo menor que o minimo do catalogo exige aviso', () => {
   assert.equal(isIntervalBelowMinimum(7, 7), false);
   assert.equal(isIntervalBelowMinimum(5, null), false);
   assert.equal(isIntervalBelowMinimum(0, 7), false);
+});
+
+test('manter dose atualiza somente doses pendentes com dose ou unidade diferente', () => {
+  const rows = [
+    { id: 'a', dose: 2, doseUnit: 'mg', status: 'pending' }, // já igual: não muda
+    { id: 'b', dose: 5, doseUnit: 'mg', status: 'pending' }, // titulação antiga: atualiza
+    { id: 'c', dose: 2, doseUnit: 'mg', status: 'administered' }, // registrada: nunca muda
+    { id: 'd', dose: 2, doseUnit: 'un', status: 'pending' }, // unidade diferente: atualiza
+  ];
+  assert.deepEqual(
+    pendingHoldDoseUpdates(rows, 2, 'mg').map((row) => row.id),
+    ['b', 'd']
+  );
+  assert.deepEqual(pendingHoldDoseUpdates(rows, 0, 'mg'), []);
+  assert.deepEqual(pendingHoldDoseUpdates(rows, Number.NaN, 'mg'), []);
 });

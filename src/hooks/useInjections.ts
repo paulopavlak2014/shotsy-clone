@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } from '@/db/schema';
 
-import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
+import { doseAtTime, intervalDaysFor, normalizeSteps, pendingHoldDoseUpdates, TitrationStep } from '@/utils/dosing';
 import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
 import { scopeAdherenceByPhase } from '@/utils/adherence';
 import { cancelSnoozedInjectionReminders } from '@/services/notifications';
@@ -395,12 +395,28 @@ export function useGenerateInjectionSchedule() {
           .all();
         const existingTimes = new Set(existing.map((row) => row.scheduledAt));
         const fresh = schedule.filter((item) => !existingTimes.has(item.scheduledAt));
-        ignored = schedule.length - fresh.length;
+        let updated = 0;
+        let updatedInSchedule = 0;
+        if (holdDose) {
+          // Regenerar com "Manter a dose" também corrige doses pendentes que
+          // tinham ficado com valores antigos da titulação.
+          const now = Date.now();
+          const updates = pendingHoldDoseUpdates(existing, resolvedDose ?? 0, resolvedUnit);
+          for (const row of updates) {
+            db.update(injections)
+              .set({ dose: resolvedDose ?? row.dose, doseUnit: resolvedUnit, updatedAt: now })
+              .where(eq(injections.id, row.id))
+              .run();
+            updated += 1;
+            if (existingTimes.has(row.scheduledAt)) updatedInSchedule += 1;
+          }
+        }
+        ignored = Math.max(0, schedule.length - fresh.length - updatedInSchedule);
         if (fresh.length > 0) {
           db.insert(injections).values(fresh).run();
           createdIds.push(...fresh.map((item) => item.id));
         }
-        return { created: fresh.length, ignored, replaced: 0, firstPendingId: fresh[0]?.id ?? null, createdIds };
+        return { created: fresh.length, ignored, updated, replaced: 0, firstPendingId: fresh[0]?.id ?? null, createdIds };
       }
       if (schedule.length > 0) {
         // Substitui a agenda pendente em vez de acumular: gerar duas vezes
@@ -419,7 +435,7 @@ export function useGenerateInjectionSchedule() {
         createdIds.push(...schedule.map((item) => item.id));
       }
 
-      return { created: schedule.length, ignored, replaced, firstPendingId: schedule[0]?.id ?? null, createdIds };
+      return { created: schedule.length, ignored, updated: 0, replaced, firstPendingId: schedule[0]?.id ?? null, createdIds };
     },
     // Sem invalidar, a lista de agendadas continuava vazia depois de gerar.
     onSuccess: () => {

@@ -84,6 +84,33 @@ export function titrationIndexAtTime(
   return index;
 }
 
+export interface PendingDoseLike {
+  id: string;
+  dose: number;
+  doseUnit?: string | null;
+  status?: string | null;
+}
+
+/**
+ * Doses pendentes que precisam ser reescritas quando "Manter a dose" está
+ * ativo: só entram as que ainda estão pendentes e cuja dose/unidade difere da
+ * dose mantida. Evita reescrever linhas já iguais ou administradas.
+ */
+export function pendingHoldDoseUpdates<T extends PendingDoseLike>(
+  rows: T[],
+  dose: number,
+  doseUnit?: string | null
+): T[] {
+  if (!Number.isFinite(dose) || dose <= 0) return [];
+  const targetUnit = doseUnit || 'mg';
+  return rows.filter((row) => {
+    if ((row.status ?? 'pending') !== 'pending') return false;
+    const sameDose = Math.abs(Number(row.dose) - dose) <= 1e-9;
+    const sameUnit = (row.doseUnit || 'mg') === targetUnit;
+    return !sameDose || !sameUnit;
+  });
+}
+
 /** True quando o intervalo escolhido é menor que o mínimo cadastrado no catálogo. */
 export function isIntervalBelowMinimum(
   intervalDays: number | null | undefined,

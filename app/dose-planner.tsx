@@ -415,6 +415,7 @@ export default function DosePlannerScreen() {
         const summary =
           `${result.created} dose(s) criada(s)` +
           (result.ignored ? `, ${result.ignored} ignorada(s) por já estarem agendadas` : '') +
+          (result.updated ? `, ${result.updated} atualizada(s) para a dose mantida` : '') +
           '.';
         if (result.createdIds.length > 0) {
           AppAlert.alert('Agenda atualizada', summary, [
