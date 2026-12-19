@@ -51,6 +51,35 @@
         {
           "photosPermission": "Permitir que o VITRACK acesse suas fotos para registrar fotos de progresso localmente."
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "NextDose",
+              "label": "Próxima dose",
+              "description": "Mostra a próxima aplicação agendada: medicamento, dia, hora e dose.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "EstimatedLevel",
+              "label": "Nível estimado",
+              "description": "Nível estimado pela meia-vida — não é medição.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

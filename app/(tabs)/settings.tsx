@@ -2148,6 +2148,43 @@ export default function SettingsScreen() {
               </SurfaceCard>
 
               <Disclosure
+                title="Widget na tela inicial"
+                summary="Próxima dose e nível estimado no Android"
+                icon={ICONS.dose}
+                tone="dose"
+              >
+                <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
+                  Disponível no app Android instalado (build/prebuild), não no Expo Go. Na tela inicial do celular,
+                  toque e segure um espaço vazio → Widgets → VITRACK e escolha “Próxima dose” ou “Nível estimado”.
+                </Text>
+                <View
+                  style={[
+                    styles.switchRow,
+                    { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <IconTile source={ICONS.dose} tone="dose" size={30} />
+                  <View style={styles.flex1}>
+                    <Text style={[styles.switchTitle, { color: colors.text }]}>
+                      Ocultar nome do medicamento no widget
+                    </Text>
+                    <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                      Mostra só “Próxima aplicação” no widget de próxima dose. Ligado por padrão.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={settings?.widgetHideMedicationName !== false}
+                    onValueChange={(v) => toggleSetting('widgetHideMedicationName', v)}
+                  />
+                </View>
+                <Text style={[styles.reminderNote, { color: colors.textMuted }]}>
+                  O nível estimado no widget é calculado pela meia-vida — é uma estimativa, não uma medição. Os
+                  widgets atualizam ao abrir o app, ao registrar, editar ou excluir doses e a cada 30 minutos pelo
+                  Android.
+                </Text>
+              </Disclosure>
+
+              <Disclosure
                 title="Lembretes e notificações"
                 summary="Água, pressão, glicemia, estoque, resumos semanais e remédios diários"
                 icon={ICONS.bell}

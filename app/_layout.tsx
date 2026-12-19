@@ -9,6 +9,7 @@ import { SecurityGate } from '@/components/security/SecurityGate';
 import { AutoBackup } from '@/components/AutoBackup';
 import { NotificationResponseHandler } from '@/components/NotificationResponseHandler';
 import { AchievementToast } from '@/components/AchievementToast';
+import { WidgetSync } from '@/components/WidgetSync';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 import { initNotificationsHandler } from '@/services/notifications';
@@ -59,6 +60,7 @@ function AppShell() {
       <AutoBackup />
       <NotificationResponseHandler />
       <AchievementToast />
+      <WidgetSync />
     </NavThemeProvider>
   );
 }

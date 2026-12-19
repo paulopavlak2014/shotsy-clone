@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   lastAutoBackupAt: 0,
   /** Aviso discreto ao desbloquear uma conquista (sem som nem vibração). */
   achievementsNotificationsEnabled: true,
+  /** Widget Android: oculta o nome do medicamento (mostra "Próxima aplicação"). */
+  widgetHideMedicationName: true,
   /** Unidade de exibição das medidas (os valores são sempre salvos em cm). */
   measurementUnit: 'cm',
   /** Medidas acompanhadas na tela Medidas. */

@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db, resetDatabase } from '@/db';
 import { settings, eq } from '@/db/schema';
 import { DEFAULT_SETTINGS } from '@/db/defaults';
+import { refreshWidgets } from '@/widgets/widgetUpdater';
 
 export function useSettings() {
   return useQuery({
@@ -91,6 +92,14 @@ export function useUpdateSetting() {
     onSettled: (_, __, variables) => {
       queryClient.invalidateQueries({ queryKey: ['settings', variables.key] });
       queryClient.invalidateQueries({ queryKey: ['settings'] });
+      // Tema, privacidade do widget e meia-vida mudam o que os widgets mostram.
+      if (
+        variables.key === 'theme' ||
+        variables.key === 'widgetHideMedicationName' ||
+        variables.key.startsWith('halfLifeOverride:')
+      ) {
+        void refreshWidgets();
+      }
     },
   });
 }

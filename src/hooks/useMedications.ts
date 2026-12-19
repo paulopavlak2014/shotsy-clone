@@ -12,6 +12,7 @@ import {
   and,
   desc,
 } from '@/db/schema';
+import { refreshWidgets } from '@/widgets/widgetUpdater';
 
 export interface UserMedicationWithInfo {
   id: string;
@@ -180,6 +181,7 @@ export function useUpdateMedication() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['medications'] });
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });
+      void refreshWidgets();
     },
   });
 }
@@ -270,6 +272,7 @@ export function useCreateUserMedication() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });
+      void refreshWidgets();
     },
   });
 }
@@ -293,6 +296,7 @@ export function useUpdateUserMedication() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      void refreshWidgets();
     },
   });
 }
@@ -313,6 +317,7 @@ export function useDeactivateUserMedication() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });
+      void refreshWidgets();
     },
   });
 }
@@ -330,6 +335,7 @@ export function useReactivateUserMedication() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userMedications'] });
+      void refreshWidgets();
     },
   });
 }
@@ -353,6 +359,7 @@ export function useDeleteUserMedication() {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['sideEffects'] });
       queryClient.invalidateQueries({ queryKey: ['reminders'] });
+      void refreshWidgets();
     },
   });
 }
@@ -490,6 +497,7 @@ export function useSetTreatmentPhase() {
       queryClient.invalidateQueries({ queryKey: ['treatmentPhaseHistory'] });
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      void refreshWidgets();
     },
   });
 }

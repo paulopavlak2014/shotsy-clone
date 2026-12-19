@@ -7,6 +7,7 @@ import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
 import { scopeAdherenceByPhase } from '@/utils/adherence';
 import { cancelSnoozedInjectionReminders } from '@/services/notifications';
 import { refreshAchievements } from '@/services/achievements';
+import { refreshWidgets } from '@/widgets/widgetUpdater';
 
 /**
  * Ajusta o estoque em +1/-1 dose para o tratamento.
@@ -136,6 +137,7 @@ export function useCreateInjection() {
       queryClient.invalidateQueries({ queryKey: ['injections', 'upcoming', variables.userMedicationId] });
       queryClient.invalidateQueries({ queryKey: ['injections', 'next', variables.userMedicationId] });
       queryClient.invalidateQueries({ queryKey: ['injections', 'stats', variables.userMedicationId] });
+      void refreshWidgets();
     },
   });
 }
@@ -166,6 +168,7 @@ export function useUpdateInjection() {
         void cancelSnoozedInjectionReminders();
       }
       void refreshAchievements(queryClient, { notify: true });
+      void refreshWidgets();
     },
   });
 }
@@ -214,6 +217,7 @@ export function useAdministerInjection() {
       // Dose registrada por qualquer tela: cancela um lembrete que estava adiado.
       void cancelSnoozedInjectionReminders();
       void refreshAchievements(queryClient, { notify: true });
+      void refreshWidgets();
     },
   });
 }
@@ -229,6 +233,7 @@ export function useSkipInjection() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      void refreshWidgets();
     },
   });
 }
@@ -248,6 +253,7 @@ export function useDeleteInjection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      void refreshWidgets();
     },
   });
 }
@@ -278,6 +284,7 @@ export function useDeleteInjections() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      void refreshWidgets();
     },
   });
 }
@@ -417,6 +424,7 @@ export function useGenerateInjectionSchedule() {
     // Sem invalidar, a lista de agendadas continuava vazia depois de gerar.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
+      void refreshWidgets();
     },
   });
 }
