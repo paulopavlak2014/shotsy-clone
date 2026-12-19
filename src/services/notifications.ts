@@ -358,8 +358,9 @@ export interface RoutineReminderOptions {
   pressure?: { enabled: boolean; times?: string[] | string | null };
   glucose?: { enabled: boolean; times?: string[] | string | null };
   stock?: { enabled: boolean; at?: Date | null; title?: string; body?: string } | null;
-  weeklyWeight?: { enabled: boolean };
-  weeklyMeasures?: { enabled: boolean };
+  /** Lembretes semanais (domingo) com horário configurável em Ajustes. */
+  weeklyWeight?: { enabled: boolean; time?: string | null };
+  weeklyMeasures?: { enabled: boolean; time?: string | null };
 }
 
 function isRoutineReminder(item: Notifications.NotificationRequest): boolean {
@@ -439,20 +440,20 @@ export async function syncRoutineReminders(
         .filter((value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
       return Array.from(new Set(valid)).sort().slice(0, 3);
     };
-    const weekly: { key: string; enabled: boolean; title: string; body: string; minute: number }[] = [
+    const weekly: { key: string; enabled: boolean; title: string; body: string; time: string }[] = [
       {
         key: 'weekly-weight',
         enabled: !!options.weeklyWeight?.enabled,
         title: 'Hora de se pesar',
         body: 'Um lembrete semanal para registrar seu peso, se fizer sentido para você.',
-        minute: 0,
+        time: options.weeklyWeight?.time || '09:00',
       },
       {
         key: 'weekly-measures',
         enabled: !!options.weeklyMeasures?.enabled,
         title: 'Hora de medir as medidas',
         body: 'Um lembrete semanal para registrar suas medidas, se fizer sentido para você.',
-        minute: 10,
+        time: options.weeklyMeasures?.time || '09:30',
       },
     ];
     const stock = options.stock?.enabled && options.stock.at && options.stock.at.getTime() > Date.now()
@@ -491,6 +492,7 @@ export async function syncRoutineReminders(
     }
     for (const item of weekly) {
       if (!item.enabled) continue;
+      const { hour, minute } = parseHourMinute(item.time);
       await Notifications.scheduleNotificationAsync({
         content: {
           title: item.title,
@@ -498,7 +500,7 @@ export async function syncRoutineReminders(
           ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
           data: { kind: ROUTINE_KIND, routine: item.key },
         },
-        trigger: { weekday: 1, hour: 9, minute: item.minute, repeats: true } as any,
+        trigger: { weekday: 1, hour, minute, repeats: true } as any,
       });
       scheduled++;
     }

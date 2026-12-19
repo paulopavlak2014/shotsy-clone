@@ -403,8 +403,14 @@ export default function SettingsScreen() {
                   body: stockReminderPlan.body,
                 }
               : null,
-          weeklyWeight: { enabled: !!settings?.weeklyWeightReminderEnabled },
-          weeklyMeasures: { enabled: !!settings?.weeklyMeasuresReminderEnabled },
+          weeklyWeight: {
+            enabled: !!settings?.weeklyWeightReminderEnabled,
+            time: String(settings?.weeklyWeightReminderTime ?? '09:00'),
+          },
+          weeklyMeasures: {
+            enabled: !!settings?.weeklyMeasuresReminderEnabled,
+            time: String(settings?.weeklyMeasuresReminderTime ?? '09:30'),
+          },
         });
         if (result.permissionDenied) {
           if (!cancelled) setRoutineReminderState('Permissão de notificações não concedida');
@@ -432,7 +438,9 @@ export default function SettingsScreen() {
     settings?.stockReminderEnabled,
     settings?.stockReminderTime,
     settings?.weeklyWeightReminderEnabled,
+    settings?.weeklyWeightReminderTime,
     settings?.weeklyMeasuresReminderEnabled,
+    settings?.weeklyMeasuresReminderTime,
     stockReminderPlan?.at,
     stockReminderPlan?.title,
     stockReminderPlan?.body,
@@ -2280,13 +2288,22 @@ export default function SettingsScreen() {
                     <View style={styles.flex1}>
                       <Text style={[styles.switchTitle, { color: colors.text }]}>Lembrete semanal de pesagem</Text>
                       <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
-                        Todo domingo às 09:00 no app do celular. Não substitui orientação profissional.
+                        Todo domingo às {String(settings?.weeklyWeightReminderTime ?? '09:00')} no app do celular.
+                        Não substitui orientação profissional.
                       </Text>
                     </View>
-                    <Switch
-                      value={!!settings?.weeklyWeightReminderEnabled}
-                      onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
-                    />
+                    <View style={styles.reminderInlineControls}>
+                      <TimeField
+                        value={String(settings?.weeklyWeightReminderTime ?? '09:00')}
+                        onChange={(time) => updateSetting.mutate({ key: 'weeklyWeightReminderTime', value: time })}
+                        step={30}
+                        style={{ width: 108 }}
+                      />
+                      <Switch
+                        value={!!settings?.weeklyWeightReminderEnabled}
+                        onValueChange={(v) => toggleSetting('weeklyWeightReminderEnabled', v)}
+                      />
+                    </View>
                   </View>
 
                   <View
@@ -2299,13 +2316,21 @@ export default function SettingsScreen() {
                     <View style={styles.flex1}>
                       <Text style={[styles.switchTitle, { color: colors.text }]}>Lembrete semanal de medidas</Text>
                       <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
-                        Todo domingo às 09:10 no app do celular.
+                        Todo domingo às {String(settings?.weeklyMeasuresReminderTime ?? '09:30')} no app do celular.
                       </Text>
                     </View>
-                    <Switch
-                      value={!!settings?.weeklyMeasuresReminderEnabled}
-                      onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
-                    />
+                    <View style={styles.reminderInlineControls}>
+                      <TimeField
+                        value={String(settings?.weeklyMeasuresReminderTime ?? '09:30')}
+                        onChange={(time) => updateSetting.mutate({ key: 'weeklyMeasuresReminderTime', value: time })}
+                        step={30}
+                        style={{ width: 108 }}
+                      />
+                      <Switch
+                        value={!!settings?.weeklyMeasuresReminderEnabled}
+                        onValueChange={(v) => toggleSetting('weeklyMeasuresReminderEnabled', v)}
+                      />
+                    </View>
                   </View>
 
                   {renderMultiTimeReminder(
