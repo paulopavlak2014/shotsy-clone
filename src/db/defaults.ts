@@ -3,6 +3,8 @@ export const DEFAULT_SETTINGS = {
   // Lembretes locais (agendados no aparelho; na web não disparam).
   injectionReminderEnabled: true,
   injectionReminderTime: '09:00',
+  /** Tempo do botão "Adiar" nas notificações: 30, 60 (1 h) ou 120 (2 h) minutos. */
+  snoozeMinutes: 60,
   waterReminderEnabled: false,
   waterReminderTimes: ['10:00'],
   pressureReminderEnabled: false,

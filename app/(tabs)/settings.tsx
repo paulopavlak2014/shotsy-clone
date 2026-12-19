@@ -32,6 +32,7 @@ import { decryptBackup, encryptBackup, isEncryptedBackup } from '@/utils/encrypt
 import { biometricsAvailable } from '@/services/biometrics';
 import { AUTO_BACKUP_INTERVAL_DAYS, persistentStorageStatus, requestPersistentStorage, type PersistResult } from '@/utils/autoBackup';
 import { parseNumberSetting } from '@/utils/settingsInput';
+import { SNOOZE_MINUTE_OPTIONS, formatSnoozeDuration, normalizeSnoozeMinutes } from '@/utils/notificationActions';
 
 const FREQUENCY_OPTIONS = [
   { value: 'weekly', label: 'Semanal' },
@@ -286,6 +287,7 @@ export default function SettingsScreen() {
                 medicationName: primaryTreatment.name,
                 dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
                 at,
+                injectionId: nextPendingInjection.id,
               });
             } else {
               await cancelInjectionReminder();
@@ -301,6 +303,8 @@ export default function SettingsScreen() {
               time: String(settings?.injectionReminderTime ?? '09:00'),
               dose: `${primaryTreatment.currentDose} ${primaryTreatment.doseUnit}`,
               daily: primaryTreatment.frequency === 'daily',
+              // "Já apliquei" abre direto o registro da próxima dose pendente, se houver.
+              injectionId: nextPendingInjection?.id ?? null,
             });
           }
         } else if (!enabled) {
@@ -2152,6 +2156,36 @@ export default function SettingsScreen() {
                         style={{ width: 130 }}
                       />
                     </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.switchRow,
+                      styles.switchRowColumn,
+                      { backgroundColor: isDark ? colors.card : colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.switchRowTop}>
+                      <IconTile source={ICONS.bell} tone="effect" size={30} />
+                      <View style={styles.flex1}>
+                        <Text style={[styles.switchTitle, { color: colors.text }]}>Adiar lembrete</Text>
+                        <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
+                          Tempo do botão “Adiar” nas notificações de injeção, remédio, água e pressão. O botão
+                          aparece até 2 vezes por lembrete.
+                        </Text>
+                      </View>
+                    </View>
+                    <Segmented
+                      options={SNOOZE_MINUTE_OPTIONS.map((minutes) => ({
+                        value: String(minutes),
+                        label: formatSnoozeDuration(minutes),
+                        accessibilityLabel: `Adiar por ${formatSnoozeDuration(minutes)}`,
+                      }))}
+                      value={String(normalizeSnoozeMinutes(settings?.snoozeMinutes))}
+                      onChange={(value) => updateSetting.mutate({ key: 'snoozeMinutes', value: Number(value) })}
+                      label="Tempo do adiamento do lembrete"
+                      fullWidth
+                    />
                   </View>
 
                   <Text style={[styles.reminderNote, { color: colors.textMuted }]}>

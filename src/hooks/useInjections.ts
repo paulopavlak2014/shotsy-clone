@@ -5,6 +5,7 @@ import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } 
 import { doseAtTime, intervalDaysFor, normalizeSteps, TitrationStep } from '@/utils/dosing';
 import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
 import { scopeAdherenceByPhase } from '@/utils/adherence';
+import { cancelSnoozedInjectionReminders } from '@/services/notifications';
 
 /**
  * Ajusta o estoque em +1/-1 dose para o tratamento.
@@ -156,9 +157,13 @@ export function useUpdateInjection() {
       }
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      // Se a edição marcou a dose como aplicada, o lembrete adiado não vale mais.
+      if (variables?.data?.status === 'administered') {
+        void cancelSnoozedInjectionReminders();
+      }
     },
   });
 }
@@ -204,6 +209,8 @@ export function useAdministerInjection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['injections'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      // Dose registrada por qualquer tela: cancela um lembrete que estava adiado.
+      void cancelSnoozedInjectionReminders();
     },
   });
 }

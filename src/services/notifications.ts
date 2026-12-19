@@ -1,5 +1,18 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import {
+  APPLY_ACTION_ID,
+  NOTIFICATION_CATEGORY,
+  SNOOZE_ACTION_ID,
+  categoryIdentifierFor,
+  isSnoozableRoutine,
+  isStaleSnoozeNotification,
+  normalizeSnoozeMinutes,
+  planSnooze,
+  reminderKindFromContent,
+  snoozeActionTitle,
+  type ReminderKind,
+} from '../utils/notificationActions';
 
 /**
  * Lembretes locais de injeção.
@@ -49,10 +62,43 @@ function configureHandler() {
   handlerConfigured = true;
 }
 
+/**
+ * Registra as categorias (botões) das notificações locais:
+ * - Injeção e remédio diário: "Adiar <tempo>" (não abre o app) + "Já apliquei" (abre o app).
+ * - Rotina diária (água, pressão, glicemia): somente "Adiar <tempo>".
+ * - Categorias finais (após 2 adiamentos): injeção/remédio ficam só com
+ *   "Já apliquei"; a rotina fica sem categoria (sem botão).
+ * O tempo do adiamento vem de Ajustes → Lembretes.
+ */
+export async function registerNotificationCategories(snoozeMinutesInput?: unknown): Promise<void> {
+  if (!notificationsSupported) return;
+  try {
+    const minutes = normalizeSnoozeMinutes(snoozeMinutesInput);
+    const snoozeAction: Notifications.NotificationAction = {
+      identifier: SNOOZE_ACTION_ID,
+      buttonTitle: snoozeActionTitle(minutes),
+      options: { opensAppToForeground: false },
+    };
+    const applyAction: Notifications.NotificationAction = {
+      identifier: APPLY_ACTION_ID,
+      buttonTitle: 'Já apliquei',
+      options: { opensAppToForeground: true },
+    };
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY.injection, [snoozeAction, applyAction]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY.injectionFinal, [applyAction]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY.medication, [snoozeAction, applyAction]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY.medicationFinal, [applyAction]);
+    await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORY.snoozeOnly, [snoozeAction]);
+  } catch (error) {
+    console.warn('[Shotsy] falha ao registrar ações de notificação:', error);
+  }
+}
+
 /** Garante exibição de notificações também com o app aberto em primeiro plano. */
 export function initNotificationsHandler(): void {
   try {
     configureHandler();
+    void registerNotificationCategories();
   } catch {
     // nunca derruba a abertura do app por causa de notificações
   }
@@ -65,6 +111,26 @@ async function ensureChannel() {
     importance: Notifications.AndroidImportance.DEFAULT,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: '#16a34a',
+  });
+}
+
+async function ensureVitalChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(VITAL_CHANNEL_ID, {
+    name: 'Lembretes de medicamentos',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#8b5cf6',
+  });
+}
+
+async function ensureRoutineChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(ROUTINE_CHANNEL_ID, {
+    name: 'Lembretes do dia',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    vibrationPattern: [0, 250, 250, 250],
+    lightColor: '#0ea5e9',
   });
 }
 
@@ -92,6 +158,8 @@ export interface InjectionReminderOptions {
    * cabem no agendamento semanal/diário do sistema.
    */
   at?: Date | null;
+  /** Dose que o botão "Já apliquei" deve abrir (quando já existe uma pendente). */
+  injectionId?: string | null;
 }
 
 /**
@@ -131,6 +199,12 @@ async function scheduleInner(options: InjectionReminderOptions): Promise<boolean
       title: `Hora da injeção — ${options.medicationName}`,
       body: `Não esqueça da sua aplicação de hoje.${doseText}`,
       ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+      categoryIdentifier: categoryIdentifierFor('injection', 0),
+      data: {
+        kind: 'injection-reminder',
+        snoozeCount: 0,
+        ...(options.injectionId ? { injectionId: options.injectionId } : {}),
+      },
     },
     trigger: when
       ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -235,14 +309,7 @@ export async function syncVitalMedicationReminders(
     const granted = await ensurePermission();
     if (!granted) return { scheduled: 0, permissionDenied: true };
 
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(VITAL_CHANNEL_ID, {
-        name: 'Lembretes de medicamentos',
-        importance: Notifications.AndroidImportance.DEFAULT,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#8b5cf6',
-      });
-    }
+    await ensureVitalChannel();
 
     let scheduled = 0;
     for (const entry of active) {
@@ -257,7 +324,8 @@ export async function syncVitalMedicationReminders(
             title: `${VITAL_TITLE_PREFIX} — ${entry.name}`,
             body: `${details ? `${details}. ` : ''}Toque para abrir o VITRACK.`,
             ...(Platform.OS === 'android' ? { channelId: VITAL_CHANNEL_ID } : {}),
-            data: { kind: 'vital-medication', medicationId: entry.id },
+            categoryIdentifier: categoryIdentifierFor('medication', 0),
+            data: { kind: 'vital-medication', medicationId: entry.id, snoozeCount: 0 },
           },
           trigger: { hour, minute, repeats: true } as any,
         });
@@ -398,14 +466,7 @@ export async function syncRoutineReminders(
     const granted = await ensurePermission();
     if (!granted) return { scheduled: 0, permissionDenied: true };
 
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(ROUTINE_CHANNEL_ID, {
-        name: 'Lembretes do dia',
-        importance: Notifications.AndroidImportance.DEFAULT,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#0ea5e9',
-      });
-    }
+    await ensureRoutineChannel();
 
     let scheduled = 0;
     for (const item of daily) {
@@ -413,12 +474,15 @@ export async function syncRoutineReminders(
       const times = normalizeTimes(item.times);
       for (const time of times.length ? times : ['09:00']) {
         const { hour, minute } = parseHourMinute(time);
+        const data = { kind: ROUTINE_KIND, routine: item.key, time, snoozeCount: 0 };
         await Notifications.scheduleNotificationAsync({
           content: {
             title: item.title,
             body: item.body,
             ...(Platform.OS === 'android' ? { channelId: ROUTINE_CHANNEL_ID } : {}),
-            data: { kind: ROUTINE_KIND, routine: item.key, time },
+            // Água, pressão e glicemia têm somente o botão "Adiar".
+            categoryIdentifier: categoryIdentifierFor('routine', 0, { routineAllowed: true }),
+            data,
           },
           trigger: { hour, minute, repeats: true } as any,
         });
@@ -454,6 +518,116 @@ export async function syncRoutineReminders(
   } catch (error) {
     console.warn('[Shotsy] falha ao agendar lembretes do dia:', error);
     return { scheduled: 0, permissionDenied: false };
+  }
+}
+
+/**
+ * Cancela somente os lembretes de injeção que foram adiados (uma vez), sem
+ * mexer no lembrete recorrente original. Chamado quando a dose é registrada
+ * por qualquer caminho no app.
+ */
+export async function cancelSnoozedInjectionReminders(): Promise<void> {
+  if (!notificationsSupported) return;
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of all) {
+      const content = item.content as any;
+      const data = content?.data ?? {};
+      const isInjection =
+        data.kind === 'injection-reminder' || String(content?.title ?? '').startsWith('Hora da injeção');
+      if (isInjection && data.snoozed === true) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {
+    // lista indisponível: nada a cancelar
+  }
+}
+
+export interface SnoozeResult {
+  scheduled: boolean;
+  nextCount?: number;
+  reason?: 'unsupported' | 'limit' | 'stale' | 'error';
+}
+
+async function ensureChannelForKind(kind: ReminderKind) {
+  if (kind === 'injection') await ensureChannel();
+  else if (kind === 'medication') await ensureVitalChannel();
+  else await ensureRoutineChannel();
+}
+
+/**
+ * Reagenda o lembrete adiado mantendo título, corpo e canal originais.
+ * Limita a 2 adiamentos por lembrete e evita duplicar agendamentos do mesmo
+ * lembrete (cancela o adiamento pendente antes de criar o próximo).
+ */
+export async function handleNotificationSnoozeAction(
+  response: Notifications.NotificationResponse,
+  snoozeMinutesInput?: unknown
+): Promise<SnoozeResult> {
+  if (!notificationsSupported) return { scheduled: false, reason: 'unsupported' };
+  try {
+    const minutes = normalizeSnoozeMinutes(snoozeMinutesInput);
+    const request = response?.notification?.request;
+    const content = (request?.content ?? {}) as any;
+    const kind = reminderKindFromContent(content);
+    if (!kind) return { scheduled: false, reason: 'unsupported' };
+    const routineAllowed = kind === 'routine' ? isSnoozableRoutine(content) : true;
+    if (!routineAllowed) return { scheduled: false, reason: 'unsupported' };
+
+    const data = content.data && typeof content.data === 'object' ? content.data : {};
+    const plan = planSnooze(kind, data, { routineAllowed });
+    if (!plan.allowed) return { scheduled: false, nextCount: plan.nextCount, reason: 'limit' };
+    if (isStaleSnoozeNotification(response?.notification?.date, Date.now(), minutes)) {
+      return { scheduled: false, nextCount: plan.nextCount, reason: 'stale' };
+    }
+
+    await ensureChannelForKind(kind);
+
+    const snoozeKey =
+      typeof data.snoozeKey === 'string' && data.snoozeKey
+        ? data.snoozeKey
+        : `${request?.identifier ?? 'lembrete'}:${response?.notification?.date ?? Date.now()}`;
+
+    // Evita notificação duplicada se o usuário tocar duas vezes em "Adiar".
+    try {
+      const all = await Notifications.getAllScheduledNotificationsAsync();
+      for (const item of all) {
+        const itemData = (item.content as any)?.data ?? {};
+        if (itemData.snoozed === true && itemData.snoozeKey === snoozeKey) {
+          await Notifications.cancelScheduledNotificationAsync(item.identifier);
+        }
+      }
+    } catch {
+      // lista indisponível: segue com o agendamento
+    }
+
+    const channelId =
+      kind === 'injection' ? CHANNEL_ID : kind === 'medication' ? VITAL_CHANNEL_ID : ROUTINE_CHANNEL_ID;
+    const kindValue =
+      data.kind ||
+      (kind === 'injection' ? 'injection-reminder' : kind === 'medication' ? 'vital-medication' : ROUTINE_KIND);
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: content.title ?? undefined,
+        body: content.body ?? undefined,
+        ...(Platform.OS === 'android' ? { channelId } : {}),
+        ...(plan.categoryIdentifier ? { categoryIdentifier: plan.categoryIdentifier } : {}),
+        data: {
+          ...data,
+          kind: kindValue,
+          snoozeCount: plan.nextCount,
+          snoozed: true,
+          snoozeKey,
+        },
+      },
+      trigger: { seconds: minutes * 60 } as any,
+    });
+    return { scheduled: true, nextCount: plan.nextCount };
+  } catch (error) {
+    console.warn('[Shotsy] falha ao adiar lembrete:', error);
+    return { scheduled: false, reason: 'error' };
   }
 }
 

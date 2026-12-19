@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from '@/theme';
 import { DialogHost, WebShell, ErrorBoundary, BrandMark } from '@/components/ui';
 import { SecurityGate } from '@/components/security/SecurityGate';
 import { AutoBackup } from '@/components/AutoBackup';
+import { NotificationResponseHandler } from '@/components/NotificationResponseHandler';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '@/db';
 import { initNotificationsHandler } from '@/services/notifications';
@@ -54,6 +55,7 @@ function AppShell() {
       </WebShell>
       <DialogHost />
       <AutoBackup />
+      <NotificationResponseHandler />
     </NavThemeProvider>
   );
 }
