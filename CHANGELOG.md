@@ -2,6 +2,14 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.14.0] — 2026-12-20
+
+### Planejador — dose personalizada por N aplicações
+- Além de “Manter a dose atual”, o Planejador agora permite informar uma **dose personalizada** (ex.: 0,5 mg) e **por quantas aplicações** usá-la antes de retomar a titulação. A prévia mostra o bloco nessa dose e, depois, a titulação segue na próxima etapa maior do plano (ex.: 0,5 mg por 4 aplicações → depois 1 mg), respeitando a duração original de cada etapa; sem etapa maior, permanece na última dose do plano.
+- O plano fica salvo no tratamento (colunas `custom_dose` e `custom_dose_count`, migration 014 aditiva e idempotente) e aparece no resumo em Ajustes e Início (“4 aplicações em 0,5 mg”). Backups preservam os novos campos.
+- “Criar” no Planejador usa as etapas efetivas mostradas na prévia e atualiza as doses pendentes já agendadas nos mesmos horários para refletirem a dose personalizada, informando quantas foram atualizadas; a aba Injeções também respeita o plano salvo.
+- Versão 1.14.0 (versionCode 45).
+
 ## [1.13.2] — 2026-12-20
 
 ### Correções
