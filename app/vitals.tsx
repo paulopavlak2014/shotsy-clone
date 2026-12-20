@@ -606,11 +606,13 @@ export default function VitalsScreen() {
             {pressureSeries.length > 0 && (
               <Card style={styles.chartCard} tone="pressure">
                 <View style={styles.chartHeader}>
-                  <View style={styles.titleRow}>
+                  <View style={styles.chartTitleRow}>
                     <ToneIcon name="pulse" tone="pressure" />
                     <Text style={[styles.chartTitle, { color: categoryInk.pressure }]}>Pressão arterial (mmHg)</Text>
                   </View>
-                  {pressureAvg && <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {pressureAvg}</Text>}
+                  {pressureAvg ? (
+                    <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {pressureAvg}</Text>
+                  ) : null}
                 </View>
                 <VitalsChart
                   series={pressureChart}
@@ -628,11 +630,13 @@ export default function VitalsScreen() {
             {glucoseSeries.length > 0 && (
               <Card style={styles.chartCard} tone="glucose">
                 <View style={styles.chartHeader}>
-                  <View style={styles.titleRow}>
+                  <View style={styles.chartTitleRow}>
                     <ToneIcon name="water" tone="glucose" />
                     <Text style={[styles.chartTitle, { color: categoryInk.glucose }]}>Glicemia ({preferredUnit})</Text>
                   </View>
-                  {glucoseAvg && <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {glucoseAvg}</Text>}
+                  {glucoseAvg ? (
+                    <Text style={[styles.chartAvg, { color: colors.textBody }]}>Média: {glucoseAvg}</Text>
+                  ) : null}
                 </View>
                 <VitalsChart
                   series={glucoseChart}
@@ -1297,15 +1301,18 @@ const styles = themed({
   summaryLabel: { fontSize: 12, fontWeight: '700', color: '#71717a', textTransform: 'uppercase', letterSpacing: 0.5 },
   summaryValue: { fontSize: 24, fontWeight: '800', color: '#18181b' },
   summaryHint: { fontSize: 12, color: '#71717a' },
-  periodRow: { flexDirection: 'row', gap: 8 },
+  periodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   periodChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0' },
   periodChipActive: { backgroundColor: '#e0f2fe' },
   periodChipText: { fontSize: 12.5, fontWeight: '600', color: '#737373' },
   periodChipTextActive: { color: '#0369a1', fontWeight: '700' },
   chartCard: { padding: 16, gap: 8 },
-  chartHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  chartTitle: { fontSize: 14, fontWeight: '700', color: '#171717' },
-  chartAvg: { fontSize: 12.5, fontWeight: '700', color: '#0369a1' },
+  // Título e média ficam empilhados para nunca se sobreporem em telas estreitas
+  // ou com fonte ampliada (o baseline em linha única encavalava os textos).
+  chartHeader: { gap: 4, alignItems: 'stretch' },
+  chartTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0 },
+  chartTitle: { fontSize: 14, fontWeight: '700', color: '#171717', flexShrink: 1, minWidth: 0 },
+  chartAvg: { fontSize: 12.5, fontWeight: '700', color: '#0369a1', marginLeft: 41, flexShrink: 1 },
   chartHint: { fontSize: 11.5, color: '#737373', textAlign: 'center' },
   tipCard: { padding: 16, gap: 8 },
   tipHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
