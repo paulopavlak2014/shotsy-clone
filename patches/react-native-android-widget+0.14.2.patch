@@ -1,0 +1,148 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+index acc7924..a8b1c21 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidget.java
+@@ -113,12 +113,12 @@ public class RNWidget {
+         List<ClickableView> clickableViews = widgetWithViews.getClickableViews();
+         for (int i = 0; i < clickableViews.size(); i++) {
+             ClickableView clickableView = clickableViews.get(i);
+-            addClickableArea(remoteWidgetView, rootView, clickableView, widgetId);
++            addClickableArea(remoteWidgetView, rootView, clickableView, widgetId, i);
+         }
+     }
+ 
+     @RequiresApi(Build.VERSION_CODES.N)
+-    private void addClickableArea(RemoteViews widgetView, ViewGroup rootWidget, ClickableView clickableView, int widgetId) {
++    private void addClickableArea(RemoteViews widgetView, ViewGroup rootWidget, ClickableView clickableView, int widgetId, int clickableIndex) {
+         View clickableWidget = clickableView.getView();
+         Rect offsetViewBounds = new Rect();
+         clickableWidget.getDrawingRect(offsetViewBounds);
+@@ -135,22 +135,33 @@ public class RNWidget {
+ 
+         clickableRemoteView.setInt(R.id.rn_widget_clickable_area, "setMinimumHeight", offsetViewBounds.height());
+ 
+-        registerClickTask(widgetId, clickableView, clickableRemoteView, R.id.rn_widget_clickable_area);
++        registerClickTask(widgetId, clickableIndex, clickableView, clickableRemoteView, R.id.rn_widget_clickable_area);
+ 
+         widgetView.addView(R.id.rn_widget_clickable_container, clickableRemoteView);
+     }
+ 
+-    private void registerClickTask(int id, ClickableView clickableView, RemoteViews widgetView, Integer button) {
++    private void registerClickTask(int id, int clickableIndex, ClickableView clickableView, RemoteViews widgetView, Integer button) {
+         Intent intent = new Intent(appContext.getPackageName() + ".WIDGET_CLICK");
+         intent.setComponent(new ComponentName(appContext, RNWidgetUtil.getWidgetProviderClassName(appContext, widgetName)));
++        // PendingIntent matching ignores extras, so use stable data to identify each clickable
++        // area while updating its action data in place on every widget render.
++        intent.setData(
++            new Uri.Builder()
++                .scheme("rnwidget")
++                .authority(appContext.getPackageName())
++                .appendPath(widgetName)
++                .appendPath(Integer.toString(id))
++                .appendPath(Integer.toString(clickableIndex))
++                .build()
++        );
+         intent.putExtra("widgetId", id);
+         intent.putExtra("clickAction", clickableView.getClickAction());
+         intent.putExtra("clickActionData", Arguments.toBundle(clickableView.getClickActionData()));
+         PendingIntent pendingIntent = PendingIntent.getBroadcast(
+             appContext,
+-            (int) System.currentTimeMillis(),
++            0,
+             intent,
+-            PendingIntent.FLAG_CANCEL_CURRENT
++            PendingIntent.FLAG_UPDATE_CURRENT
+                 | PendingIntent.FLAG_MUTABLE
+         );
+         widgetView.setOnClickPendingIntent(button, pendingIntent);
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetCollectionService.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetCollectionService.java
+index cd1f891..9ce5466 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetCollectionService.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetCollectionService.java
+@@ -8,6 +8,7 @@ import android.content.ContextWrapper;
+ import android.content.Intent;
+ import android.graphics.Bitmap;
+ import android.graphics.BitmapFactory;
++import android.net.Uri;
+ import android.os.Build;
+ import android.os.Bundle;
+ import android.widget.RemoteViews;
+@@ -139,8 +140,8 @@ class ListRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
+         ArrayList<Bundle> clickableAreas = bundle.getParcelableArrayList("clickableAreas");
+ 
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+-            for (Bundle clickableArea : clickableAreas) {
+-                addClickableArea(listItemView, clickableArea, bitmapAt.getWidth());
++            for (int i = 0; i < clickableAreas.size(); i++) {
++                addClickableArea(listItemView, clickableAreas.get(i), bitmapAt.getWidth(), position, i);
+             }
+         }
+ 
+@@ -148,7 +149,7 @@ class ListRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
+     }
+ 
+     @RequiresApi(Build.VERSION_CODES.N)
+-    private void addClickableArea(RemoteViews widgetView, Bundle clickableArea, int imageWidth) {
++    private void addClickableArea(RemoteViews widgetView, Bundle clickableArea, int imageWidth, int position, int clickableAreaIndex) {
+         RemoteViews clickableRemoteView = new RemoteViews(mContext.getPackageName(), R.layout.rn_widget_clickable);
+ 
+         clickableRemoteView.setViewPadding(
+@@ -161,7 +162,7 @@ class ListRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
+ 
+         clickableRemoteView.setInt(R.id.rn_widget_clickable_area, "setMinimumHeight", clickableArea.getInt("height"));
+ 
+-        PendingIntent pendingIntent = createPendingIntent(clickableArea);
++        PendingIntent pendingIntent = createPendingIntent(clickableArea, position, clickableAreaIndex);
+         clickableRemoteView.setOnClickPendingIntent(R.id.rn_widget_clickable_area, pendingIntent);
+ 
+         Intent fillInIntent = createFillInIntent(clickableArea);
+@@ -182,17 +183,29 @@ class ListRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
+         return fillInIntent;
+     }
+ 
+-    private PendingIntent createPendingIntent(Bundle clickableArea) {
++    private PendingIntent createPendingIntent(Bundle clickableArea, int position, int clickableAreaIndex) {
+         Intent intent = new Intent(mContext.getPackageName() + ".WIDGET_CLICK");
+         intent.setComponent(new ComponentName(mContext, RNWidgetUtil.getWidgetProviderClassName(mContext, widgetName)));
++        intent.setData(
++            new Uri.Builder()
++                .scheme("rnwidget")
++                .authority(mContext.getPackageName())
++                .appendPath(widgetName)
++                .appendPath(Integer.toString(mAppWidgetId))
++                .appendPath("collection")
++                .appendPath(Integer.toString(mCollectionId))
++                .appendPath(Integer.toString(position))
++                .appendPath(Integer.toString(clickableAreaIndex))
++                .build()
++        );
+         intent.putExtra("widgetId", mAppWidgetId);
+         intent.putExtra("clickAction", clickableArea.getString("clickAction"));
+         intent.putExtra("clickActionData", clickableArea.getBundle("clickActionData"));
+         return PendingIntent.getBroadcast(
+             mContext,
+-            (int) System.currentTimeMillis(),
++            0,
+             intent,
+-            PendingIntent.FLAG_CANCEL_CURRENT
++            PendingIntent.FLAG_UPDATE_CURRENT
+                 | PendingIntent.FLAG_MUTABLE
+         );
+     }
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+index 889a8b4..e9eb960 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+@@ -193,6 +193,12 @@ public class RNWidgetProvider extends AppWidgetProvider {
+         try {
+             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            // Deep links to the app's own scheme (shotsy://...) are opened explicitly so
++            // another app or Android 14+ implicit-intent rules cannot take them over.
++            Intent ownIntent = new Intent(intent).setPackage(context.getPackageName());
++            if (ownIntent.resolveActivity(context.getPackageManager()) != null) {
++                intent = ownIntent;
++            }
+             context.startActivity(intent);
+         } catch (Exception e) {
+             e.printStackTrace();
