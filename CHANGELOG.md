@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.13.2] — 2026-12-20
+
+### Correções
+- **Widgets Android (toque não abria o app):** o toque nos widgets “Próxima dose” e “Nível estimado” parava de funcionar depois das atualizações automáticas. Patch do `react-native-android-widget@0.14.2` (`patches/react-native-android-widget+0.14.2.patch`, aplicado no `postinstall` e no workflow do APK), alinhado ao upstream 0.24.0: os `PendingIntent` de toque usavam `System.currentTimeMillis()` como request code com `FLAG_CANCEL_CURRENT`, então cada re-render invalidava o toque que o launcher segurava. Agora usam data estável (`rnwidget://…`) com `FLAG_UPDATE_CURRENT`, inclusive no `ListWidget`. O `OPEN_URI` também abre o deep link do próprio app com pacote explícito (`setPackage`), evitando intents implícitos no Android 14+ e outro app assumindo o esquema `shotsy`.
+- **Pressão e glicemia (textos encavalados na tendência):** o cabeçalho dos gráficos usava `alignItems: 'baseline'` em linha com quebra e o título sem `flexShrink`, sobrepondo “Pressão arterial (mmHg)” e “Média: …”. Título e média agora ficam empilhados, com a média alinhada abaixo; a linha de período ganhou `flexWrap`.
+- Versão 1.13.2 (versionCode 44).
+
 ## [1.13.1] — 2026-12-19
 
 ### Correções

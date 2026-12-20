@@ -22,7 +22,7 @@ FROM node:20-alpine AS runner
 RUN apk add --no-cache nginx wget && mkdir -p /run/nginx /data
 WORKDIR /app
 
-ARG APP_VERSION=1.13.1
+ARG APP_VERSION=1.13.2
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION}
 
