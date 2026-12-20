@@ -27,6 +27,9 @@ export interface UserMedicationWithInfo {
   intervalDays: number | null;
   /** Mantém a dose atual, sem seguir a titulação para cima. */
   holdDose: boolean | null;
+  /** Dose personalizada por N aplicações antes de retomar a titulação. */
+  customDose: number | null;
+  customDoseCount: number | null;
   titrationStep: number | null;
   /** Fase definida pelo usuário: titration | maintenance | reduction | off. */
   phase: string;
@@ -75,6 +78,8 @@ function toUserMedicationWithInfo(row: JoinedRow): UserMedicationWithInfo {
     injectionTime: um.injectionTime,
     intervalDays: um.intervalDays,
     holdDose: um.holdDose,
+    customDose: um.customDose ?? null,
+    customDoseCount: um.customDoseCount ?? null,
     phase: um.phase ?? 'titration',
     phaseStartedAt: um.phaseStartedAt ?? um.startDate,
     titrationStep: um.titrationStep,

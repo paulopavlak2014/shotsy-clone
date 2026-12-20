@@ -79,6 +79,10 @@ test('migrações preservam banco/backup antigo v1.10.1 e criam os novos recurso
   const dailyColumns = rows(db, 'PRAGMA table_info(daily_logs)').map((c) => c.name);
   assert.ok(dailyColumns.includes('protein_override'));
   assert.ok(dailyColumns.includes('calories'));
+  const treatmentColumns = rows(db, 'PRAGMA table_info(user_medications)').map((c) => c.name);
+  for (const column of ['hold_dose', 'custom_dose', 'custom_dose_count', 'phase_started_at']) {
+    assert.ok(treatmentColumns.includes(column), `user_medications.${column}`);
+  }
   const tables = rows(db, "SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
   for (const table of [
     'food_entries',

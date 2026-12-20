@@ -883,7 +883,13 @@ export default function Dashboard() {
                           {activeMed.intervalDays
                             ? `a cada ${activeMed.intervalDays} dias`
                             : frequencyLabel(activeMed.frequency)}
-                          {activeMed.holdDose ? ' · dose mantida' : ''}
+                          {activeMed.holdDose
+                            ? ' · dose mantida'
+                            : activeMed.customDose != null && activeMed.customDoseCount != null
+                            ? ` · ${activeMed.customDoseCount} ${
+                                activeMed.customDoseCount === 1 ? 'aplicação' : 'aplicações'
+                              } em ${formatDose(activeMed.customDose, activeMed.doseUnit)}`
+                            : ''}
                         </Text>
                       </View>
                     </View>

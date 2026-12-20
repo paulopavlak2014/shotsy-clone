@@ -357,6 +357,8 @@ export default function InjectionsScreen() {
       titrationSteps: parseJson(activeMed.titrationSchedule, []),
       intervalDays: scheduleData.intervalDays ?? activeMed.intervalDays,
       holdDose: !!activeMed.holdDose,
+      customDose: activeMed.holdDose ? undefined : activeMed.customDose,
+      customDoseCount: activeMed.holdDose ? undefined : activeMed.customDoseCount,
     });
     setShowScheduleModal(false);
     AppAlert.alert(

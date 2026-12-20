@@ -6,7 +6,17 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, Button, Input, Badge, ScreenHeader, AppAlert, DateField, TimeField, Switch, AppIcon, ToneIcon } from '@/components/ui';
 import { formatDateOnly, formatDose, frequencyLabel, titrationStepLabel, generateId, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
-import { normalizeSteps, doseAtTime, intervalDaysFor, stepStartDays, titrationIndexAtTime, isIntervalBelowMinimum } from '@/utils/dosing';
+import {
+  normalizeSteps,
+  doseAtTime,
+  intervalDaysFor,
+  stepStartDays,
+  titrationIndexAtTime,
+  isIntervalBelowMinimum,
+  normalizeCustomDoseHold,
+  customHoldDoseSequence,
+  resumedTitrationDose,
+} from '@/utils/dosing';
 import { dosageAlerts, stockCoverage } from '@/utils/inventory';
 import { PHASE_DOSE_NOTICE, isFreePlanPhase, normalizePhase } from '@/utils/treatmentPhase';
 import { dateKey, monthLabel, monthMatrix, parseDateKey } from '@/utils/dailyLog';
@@ -58,6 +68,12 @@ export default function DosePlannerScreen() {
   const freePlan = isFreePlanPhase(medPhase);
   const isOffPhase = medPhase === 'off';
   const [holdDose, setHoldDose] = useState(!!selectedMed?.holdDose);
+  const [customDoseText, setCustomDoseText] = useState(
+    selectedMed?.customDose != null ? doseInputValue(selectedMed.customDose) : ''
+  );
+  const [customCountText, setCustomCountText] = useState(
+    selectedMed?.customDoseCount != null ? String(selectedMed.customDoseCount) : ''
+  );
   const [horizon, setHorizon] = useState<'12w' | 'stage' | 'custom'>('12w');
   const [stepShift, setStepShift] = useState(0);
   const [formData, setFormData] = useState({
@@ -83,6 +99,13 @@ export default function DosePlannerScreen() {
   useEffect(() => {
     setHoldDose(!!selectedMed?.holdDose);
   }, [selectedMed?.id, selectedMed?.holdDose]);
+
+  // Dose personalizada salva no tratamento: recarrega ao trocar de medicamento.
+  useEffect(() => {
+    setCustomDoseText(selectedMed?.customDose != null ? doseInputValue(selectedMed.customDose) : '');
+    setCustomCountText(selectedMed?.customDoseCount != null ? String(selectedMed.customDoseCount) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMed?.id]);
 
   useEffect(() => {
     if (selectedMed) {
@@ -147,6 +170,21 @@ export default function DosePlannerScreen() {
     });
   }, [titrationSteps, effectiveStep, medPhase]);
 
+  // Dose personalizada por N aplicações (opcional, só na fase de titulação).
+  const customDoseFilled = customDoseText.trim() !== '';
+  const customCountFilled = customCountText.trim() !== '';
+  const parsedCustomDose = parseDoseValue(customDoseText);
+  const parsedCustomCount = customCountText.trim() ? Number.parseInt(customCountText, 10) : NaN;
+  const customPlan = normalizeCustomDoseHold(parsedCustomDose, parsedCustomCount);
+  const customPlanActive = medPhase === 'titration' && !holdDose && customPlan != null;
+  const customPlanIncomplete = (customDoseFilled || customCountFilled) && customPlan == null;
+  const customDoseValue = customPlan?.dose ?? null;
+  const customCountValue = customPlan?.count ?? null;
+  const resumedDose =
+    customPlanActive && customDoseValue != null
+      ? resumedTitrationDose(effectiveSteps, customDoseValue)
+      : null;
+
   const preview = useMemo(() => {
     if (!selectedMed) return { schedule: [] as { date: number; dose: number }[], invalidEnd: false };
 
@@ -168,29 +206,47 @@ export default function DosePlannerScreen() {
     }
 
     let current = new Date(start);
-    const schedule: { date: number; dose: number }[] = [];
+    const dates: number[] = [];
     const steps = holdDose ? [] : effectiveSteps;
     const fallback = parseDoseValue(dose) || 0;
     const stepDays = intervalDaysFor(frequency, intervalDays);
     let guard = 0;
 
-    while (current <= end && schedule.length < 200 && guard++ < 800) {
+    while (current <= end && dates.length < 200 && guard++ < 800) {
       if (frequency === 'weekly' && stepDays === 7) {
         if (injectionDay !== undefined && current.getDay() !== injectionDay) {
           current.setDate(current.getDate() + 1);
           continue;
         }
-        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
+        dates.push(current.getTime());
         current.setDate(current.getDate() + 7);
       } else if (stepDays > 0) {
-        schedule.push({ date: current.getTime(), dose: doseAtTime(steps, start.getTime(), current.getTime(), fallback) });
+        dates.push(current.getTime());
         current.setDate(current.getDate() + stepDays);
       } else {
         break;
       }
     }
+    // Dose personalizada por N aplicações antes de retomar a titulação.
+    const customDoses =
+      customPlanActive && customDoseValue != null && customCountValue != null
+        ? customHoldDoseSequence({
+            dose: customDoseValue,
+            count: customCountValue,
+            totalApplications: dates.length,
+            intervalDays: stepDays,
+            steps: effectiveSteps,
+            fallbackDose: fallback,
+          })
+        : null;
+    const schedule = dates.map((date, index) => ({
+      date,
+      dose: customDoses
+        ? customDoses[index] ?? fallback
+        : doseAtTime(steps, start.getTime(), date, fallback),
+    }));
     return { schedule, invalidEnd };
-  }, [selectedMed, formData, holdDose, horizon, effectiveSteps]);
+  }, [selectedMed, formData, holdDose, horizon, effectiveSteps, customPlanActive, customDoseValue, customCountValue]);
 
   const previewSchedule = preview.schedule;
 
@@ -368,6 +424,46 @@ export default function DosePlannerScreen() {
     }
   };
 
+  /** Salva a dose personalizada no tratamento (ao sair do campo). */
+  const persistCustomPlan = async () => {
+    if (!selectedMed || medPhase !== 'titration') return;
+    const empty = !customDoseFilled && !customCountFilled;
+    const data = empty
+      ? { customDose: null, customDoseCount: null }
+      : customPlan
+      ? { customDose: customPlan.dose, customDoseCount: customPlan.count }
+      : null;
+    if (!data) return; // preenchimento parcial ou inválido: não salva
+    const savedDose = selectedMed.customDose ?? null;
+    const savedCount = selectedMed.customDoseCount ?? null;
+    if (data.customDose === savedDose && data.customDoseCount === savedCount) return;
+    try {
+      await updateMedication.mutateAsync({ id: selectedMed.id, data });
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível salvar a dose personalizada',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    }
+  };
+
+  const clearCustomPlan = async () => {
+    setCustomDoseText('');
+    setCustomCountText('');
+    if (!selectedMed) return;
+    try {
+      await updateMedication.mutateAsync({
+        id: selectedMed.id,
+        data: { customDose: null, customDoseCount: null },
+      });
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível limpar a dose personalizada',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    }
+  };
+
   const handleGenerate = async () => {
     if (!selectedMed) return;
     if (isOffPhase) {
@@ -398,6 +494,9 @@ export default function DosePlannerScreen() {
 
     const run = async () => {
       try {
+        // Garante que a dose personalizada digitada fica salva no tratamento mesmo
+        // se o usuário tocar em Criar sem sair do campo antes.
+        await persistCustomPlan();
         const result = await generateSchedule.mutateAsync({
           userMedicationId: selectedMed.id,
           startDate: formData.startDate,
@@ -407,15 +506,19 @@ export default function DosePlannerScreen() {
           injectionTime: formData.injectionTime,
           dose: Number.isFinite(withDose) && withDose > 0 ? withDose : undefined,
           doseUnit: selectedMed.doseUnit || 'mg',
-          titrationSteps: medPhase === 'titration' ? parseJson<any[]>(selectedMed.titrationSchedule, []) : [],
+          // effectiveSteps já está ancorado na data de início desta agenda,
+          // igual à prévia (antes ia o plano cru, relativo ao início do tratamento).
+          titrationSteps: medPhase === 'titration' ? effectiveSteps : [],
           intervalDays: formData.intervalDays,
           holdDose: medPhase === 'titration' ? holdDose : true,
+          customDose: customPlanActive ? customDoseValue : undefined,
+          customDoseCount: customPlanActive ? customCountValue : undefined,
           skipExisting: true,
         });
         const summary =
           `${result.created} dose(s) criada(s)` +
           (result.ignored ? `, ${result.ignored} ignorada(s) por já estarem agendadas` : '') +
-          (result.updated ? `, ${result.updated} atualizada(s) para a dose mantida` : '') +
+          (result.updated ? `, ${result.updated} atualizada(s) para a dose planejada` : '') +
           '.';
         if (result.createdIds.length > 0) {
           AppAlert.alert('Agenda atualizada', summary, [
@@ -533,22 +636,95 @@ export default function DosePlannerScreen() {
 
       {medPhase === 'titration' && (
         <>
-      <View style={styles.holdRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.holdTitle}>Manter a dose atual</Text>
-          <Text style={styles.holdDesc}>Não aumenta com a titulação.</Text>
-        </View>
-        <Switch value={holdDose} onValueChange={toggleHoldDose} />
-      </View>
+          <View style={styles.holdRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.holdTitle}>Manter a dose atual</Text>
+              <Text style={styles.holdDesc}>Não aumenta com a titulação.</Text>
+            </View>
+            <Switch value={holdDose} onValueChange={toggleHoldDose} />
+          </View>
 
+          {!holdDose && (
+            <View style={styles.customDoseBox}>
+              <View style={styles.customDoseHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.holdTitle}>Dose personalizada por algumas aplicações</Text>
+                  <Text style={styles.holdDesc}>
+                    Escolha a dose e quantas aplicações usar nela antes de retomar a titulação.
+                  </Text>
+                </View>
+                {(customDoseFilled || customCountFilled) && (
+                  <Button variant="ghost" size="small" onPress={clearCustomPlan}>
+                    Limpar
+                  </Button>
+                )}
+              </View>
+
+              <View style={styles.customDoseRow}>
+                <Input
+                  label={`Dose (${selectedMed?.doseUnit ?? 'mg'})`}
+                  value={customDoseText}
+                  onChangeText={(v) =>
+                    setCustomDoseText(v.replace('.', ',').replace(/[^0-9,]/g, ''))
+                  }
+                  onBlur={persistCustomPlan}
+                  placeholder={selectedMed ? doseInputValue(selectedMed.currentDose) : '0,5'}
+                  keyboardType="decimal-pad"
+                  style={{ flex: 1 }}
+                />
+                <Input
+                  label="Aplicações"
+                  value={customCountText}
+                  onChangeText={(v) => setCustomCountText(v.replace(/[^0-9]/g, '').slice(0, 3))}
+                  onBlur={persistCustomPlan}
+                  placeholder="4"
+                  keyboardType="number-pad"
+                  style={{ flex: 1 }}
+                />
+              </View>
+
+              {customPlanIncomplete ? (
+                <Text style={styles.customDoseWarn}>
+                  Preencha a dose (maior que zero) e a quantidade de aplicações (1 ou mais) para usar
+                  esta opção.
+                </Text>
+              ) : customPlanActive && customDoseValue != null && customCountValue != null ? (
+                <Text style={styles.customDoseOk}>
+                  {customCountValue} {customCountValue === 1 ? 'aplicação' : 'aplicações'} em{' '}
+                  {formatDose(customDoseValue, selectedMed?.doseUnit ?? 'mg')}
+                  {resumedDose != null
+                    ? `; depois a titulação segue em ${formatDose(resumedDose, selectedMed?.doseUnit ?? 'mg')}.`
+                    : '; depois volta à dose base.'}{' '}
+                  A prévia já mostra o resultado; toque em Criar para aplicar à agenda.
+                </Text>
+              ) : (
+                <Text style={styles.customDoseHint}>
+                  Opcional. Ex.: 0,5 mg por 4 aplicações; depois segue a titulação. Deixe em branco
+                  para não usar.
+                </Text>
+              )}
+            </View>
+          )}
         </>
       )}
       {medPhase === 'titration' && !holdDose && nextDoseChange && (
         <View style={styles.titrationInfo}>
           <Ionicons name="information-circle" size={16} color="#0369a1" />
           <Text style={styles.titrationInfoText}>
-            A titulação aumentará para {formatDose(nextDoseChange.dose, selectedMed?.doseUnit ?? 'mg')} em{' '}
-            {formatDateOnly(nextDoseChange.date)}.
+            {customPlanActive && customCountValue != null && customDoseValue != null
+              ? `Depois de ${customCountValue} ${
+                  customCountValue === 1 ? 'aplicação' : 'aplicações'
+                } em ${formatDose(
+                  customDoseValue,
+                  selectedMed?.doseUnit ?? 'mg'
+                )}, a dose passa para ${formatDose(
+                  nextDoseChange.dose,
+                  selectedMed?.doseUnit ?? 'mg'
+                )} em ${formatDateOnly(nextDoseChange.date)}.`
+              : `A titulação aumentará para ${formatDose(
+                  nextDoseChange.dose,
+                  selectedMed?.doseUnit ?? 'mg'
+                )} em ${formatDateOnly(nextDoseChange.date)}.`}
           </Text>
         </View>
       )}
@@ -736,7 +912,9 @@ export default function DosePlannerScreen() {
 
           {previewDuplicates > 0 && (
             <Text style={styles.previewMore}>
-              {previewDuplicates} dose(s) já agendada(s) serão ignoradas (não duplicam).
+              {customPlanActive
+                ? `${previewDuplicates} dose(s) já agendada(s): as que mudam de dose serão atualizadas ao criar.`
+                : `${previewDuplicates} dose(s) já agendada(s) serão ignoradas (não duplicam).`}
             </Text>
           )}
 
@@ -1130,6 +1308,19 @@ const styles = themed({
   holdRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   holdTitle: { fontSize: 13.5, fontWeight: '600', color: '#18181b' },
   holdDesc: { fontSize: 11, color: '#71717a', marginTop: 1 },
+  customDoseBox: {
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  customDoseHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  customDoseRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  customDoseHint: { fontSize: 11, color: '#71717a', lineHeight: 16 },
+  customDoseOk: { fontSize: 11.5, color: '#166534', fontWeight: '600', lineHeight: 16 },
+  customDoseWarn: { fontSize: 11.5, color: '#b45309', fontWeight: '600', lineHeight: 16 },
   holdHint: { fontSize: 11.5, color: '#9a3412', lineHeight: 16 },
   titrationInfo: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e0f2fe', borderRadius: 14, padding: 12 },
   titrationInfoText: { flex: 1, fontSize: 12.5, color: '#075985', fontWeight: '600', lineHeight: 18 },

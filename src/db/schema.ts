@@ -69,6 +69,9 @@ export const userMedications = sqliteTable('user_medications', {
   intervalDays: integer('interval_days'),
   /** Mantém a dose atual: não segue a titulação para cima. */
   holdDose: integer('hold_dose', { mode: 'boolean' }).default(false),
+  /** Dose personalizada opcional: usada por customDoseCount aplicações antes de retomar a titulação. */
+  customDose: real('custom_dose'),
+  customDoseCount: integer('custom_dose_count'),
   /** Fase definida pelo usuário: titration | maintenance | reduction | off. */
   phase: text('phase').default('titration'),
   phaseStartedAt: integer('phase_started_at'),

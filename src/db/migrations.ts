@@ -322,4 +322,8 @@ export const migrations: string[] = [
     key TEXT NOT NULL UNIQUE,
     unlocked_at INTEGER NOT NULL
   );`,
+  // Migration 014: dose personalizada por N aplicações no Planejador (usada
+  // antes de retomar a titulação). Nulo = recurso desligado.
+  `ALTER TABLE user_medications ADD COLUMN custom_dose REAL;`,
+  `ALTER TABLE user_medications ADD COLUMN custom_dose_count INTEGER;`,
 ];

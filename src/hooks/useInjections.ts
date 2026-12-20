@@ -2,7 +2,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '@/db';
 import { injections, userMedications, inventoryItems, eq, and, desc, asc, sql } from '@/db/schema';
 
-import { doseAtTime, intervalDaysFor, normalizeSteps, pendingHoldDoseUpdates, TitrationStep } from '@/utils/dosing';
+import {
+  customHoldDoseSequence,
+  doseAtTime,
+  intervalDaysFor,
+  normalizeCustomDoseHold,
+  normalizeSteps,
+  pendingHoldDoseUpdates,
+  TitrationStep,
+} from '@/utils/dosing';
 import { pickItemToDecrement, pickItemToRestore } from '@/utils/inventory';
 import { scopeAdherenceByPhase } from '@/utils/adherence';
 import { cancelSnoozedInjectionReminders } from '@/services/notifications';
@@ -304,6 +312,8 @@ export function useGenerateInjectionSchedule() {
       titrationSteps,
       intervalDays,
       holdDose,
+      customDose,
+      customDoseCount,
       skipExisting,
     }: { 
       userMedicationId: string; 
@@ -320,6 +330,10 @@ export function useGenerateInjectionSchedule() {
       intervalDays?: number | null;
       /** Mantém a dose atual sem aumentar. */
       holdDose?: boolean;
+      /** Dose personalizada usada nas primeiras `customDoseCount` aplicações. */
+      customDose?: number | null;
+      /** Quantidade de aplicações na dose personalizada antes de retomar a titulação. */
+      customDoseCount?: number | null;
       /** Se true, não apaga pendentes e ignora doses já agendadas no mesmo horário. */
       skipExisting?: boolean;
     }) => {
@@ -333,11 +347,13 @@ export function useGenerateInjectionSchedule() {
         resolvedDose = um?.currentDose ?? 0;
         resolvedUnit = um?.doseUnit ?? doseUnit;
       }
+      const baseDose = resolvedDose ?? 0;
       // "Manter dose": ignora a titulação, sempre a dose atual.
       const steps = holdDose ? [] : normalizeSteps(titrationSteps);
+      // Dose personalizada por N aplicações: só vale quando não está "mantendo".
+      const customHold = !holdDose ? normalizeCustomDoseHold(customDose, customDoseCount) : null;
       const stepDays = intervalDaysFor(frequency, intervalDays);
 
-      const schedule: (typeof injections.$inferInsert)[] = [];
       const [hour, minute] = (injectionTime || '09:00').split(':').map(Number);
       const start = new Date(startDate);
       start.setHours(hour, minute, 0, 0);
@@ -346,43 +362,56 @@ export function useGenerateInjectionSchedule() {
       const end = endDate ? new Date(endDate) : new Date(startDate + 365 * 24 * 60 * 60 * 1000);
       // Protege contra laços infinitos em configs malformadas.
       let guard = 0;
+      const times: number[] = [];
 
-      const push = (when: Date) => {
-        const at = when.getTime();
-        schedule.push({
-          id: `inj_${at}_${Math.random().toString(36).slice(2, 7)}`,
-          userMedicationId,
-          scheduledAt: at,
-          dose: steps.length ? doseAtTime(steps, start.getTime(), at, resolvedDose) : resolvedDose,
-          doseUnit: resolvedUnit,
-          status: 'pending',
-        });
-      };
-      
       while (current <= end && guard++ < 800) {
         if (frequency === 'weekly' && stepDays === 7) {
           if (injectionDay !== undefined && current.getDay() !== injectionDay) {
             current.setDate(current.getDate() + 1);
             continue;
           }
-          push(current);
+          times.push(current.getTime());
           current.setDate(current.getDate() + 7);
         } else if (frequency === 'twice-daily') {
           // Duas aplicações no mesmo dia, ~6 h apartadas (padrão da bula).
-          push(current);
+          times.push(current.getTime());
           const second = new Date(current);
           second.setHours(current.getHours() + 6, current.getMinutes(), 0, 0);
-          push(second);
+          times.push(second.getTime());
           current.setDate(current.getDate() + 1);
         } else if (stepDays > 0) {
           // Intervalo personalizado (5, 10, 15, 30 dias...): uma aplicação a
           // cada N dias, contando a partir da data inicial.
-          push(current);
+          times.push(current.getTime());
           current.setDate(current.getDate() + stepDays);
         } else {
           break;
         }
       }
+
+      const customDoses = customHold
+        ? customHoldDoseSequence({
+            dose: customHold.dose,
+            count: customHold.count,
+            totalApplications: times.length,
+            intervalDays: stepDays,
+            steps,
+            fallbackDose: baseDose,
+          })
+        : null;
+
+      const schedule: (typeof injections.$inferInsert)[] = times.map((at, index) => ({
+        id: `inj_${at}_${Math.random().toString(36).slice(2, 7)}`,
+        userMedicationId,
+        scheduledAt: at,
+        dose: customDoses
+          ? customDoses[index] ?? baseDose
+          : steps.length
+          ? doseAtTime(steps, start.getTime(), at, baseDose)
+          : baseDose,
+        doseUnit: resolvedUnit,
+        status: 'pending',
+      }));
       
       let replaced = 0;
       const createdIds: string[] = [];
@@ -401,14 +430,33 @@ export function useGenerateInjectionSchedule() {
           // Regenerar com "Manter a dose" também corrige doses pendentes que
           // tinham ficado com valores antigos da titulação.
           const now = Date.now();
-          const updates = pendingHoldDoseUpdates(existing, resolvedDose ?? 0, resolvedUnit);
+          const updates = pendingHoldDoseUpdates(existing, baseDose, resolvedUnit);
           for (const row of updates) {
             db.update(injections)
-              .set({ dose: resolvedDose ?? row.dose, doseUnit: resolvedUnit, updatedAt: now })
+              .set({ dose: baseDose, doseUnit: resolvedUnit, updatedAt: now })
               .where(eq(injections.id, row.id))
               .run();
             updated += 1;
             if (existingTimes.has(row.scheduledAt)) updatedInSchedule += 1;
+          }
+        } else if (customHold) {
+          // Dose personalizada: doses pendentes já agendadas nos mesmos
+          // horários são atualizadas para refletir a prévia (N aplicações na
+          // dose escolhida e depois a retomada da titulação).
+          const now = Date.now();
+          const byTime = new Map(existing.map((row) => [row.scheduledAt, row]));
+          for (const item of schedule) {
+            const row = byTime.get(item.scheduledAt);
+            if (!row) continue;
+            const sameDose = Math.abs(Number(row.dose) - Number(item.dose)) <= 1e-9;
+            const sameUnit = (row.doseUnit || 'mg') === (item.doseUnit || 'mg');
+            if (sameDose && sameUnit) continue;
+            db.update(injections)
+              .set({ dose: item.dose, doseUnit: item.doseUnit, updatedAt: now })
+              .where(eq(injections.id, row.id))
+              .run();
+            updated += 1;
+            updatedInSchedule += 1;
           }
         }
         ignored = Math.max(0, schedule.length - fresh.length - updatedInSchedule);

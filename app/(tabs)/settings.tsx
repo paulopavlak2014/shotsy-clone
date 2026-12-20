@@ -1009,6 +1009,14 @@ export default function SettingsScreen() {
           injectionTime: t.injectionTime ?? '09:00',
           intervalDays: t.intervalDays ?? null,
           holdDose: !!t.holdDose,
+          customDose:
+            t.customDose != null && Number.isFinite(Number(t.customDose)) && Number(t.customDose) > 0
+              ? Number(t.customDose)
+              : null,
+          customDoseCount:
+            t.customDoseCount != null && Number.isFinite(Number(t.customDoseCount)) && Number(t.customDoseCount) >= 1
+              ? Math.floor(Number(t.customDoseCount))
+              : null,
           phase: t.phase ?? 'titration',
           phaseStartedAt: t.phaseStartedAt != null ? Number(t.phaseStartedAt) : Number(t.startDate ?? Date.now()),
           titrationStep: t.titrationStep ?? 0,
@@ -3620,7 +3628,11 @@ function TreatmentCard({
           <Text style={[styles.medDetail, { color: colors.textMuted }]}>
             {formatDose(med.currentDose, med.doseUnit)} •{' '}
             {med.intervalDays ? `a cada ${med.intervalDays} dias` : frequencyLabel(med.frequency)}
-            {med.holdDose ? ' • dose mantida' : ''}
+            {med.holdDose
+              ? ' • dose mantida'
+              : med.customDose != null && med.customDoseCount != null
+              ? ` • ${med.customDoseCount} ${med.customDoseCount === 1 ? 'aplicação' : 'aplicações'} em ${formatDose(med.customDose, med.doseUnit)}`
+              : ''}
             {med.form === 'oral' ? ' • comprimido' : ''}
           </Text>
           <Text style={[styles.medDetail, { color: colors.textMuted }]}>

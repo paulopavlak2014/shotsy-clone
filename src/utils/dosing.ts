@@ -122,3 +122,116 @@ export function isIntervalBelowMinimum(
   if (!Number.isFinite(min) || min <= 0) return false;
   return interval < min;
 }
+
+export interface CustomDoseHold {
+  dose: number;
+  /** Quantidade de aplicações nessa dose antes de retomar a titulação. */
+  count: number;
+}
+
+/**
+ * Valida a "dose personalizada por N aplicações" do Planejador.
+ * Retorna null quando dose ou quantidade estão vazias/inválidas.
+ */
+export function normalizeCustomDoseHold(dose: unknown, count: unknown): CustomDoseHold | null {
+  // Aceita número ou texto com vírgula decimal ("0,5").
+  const parsedDose =
+    typeof dose === 'string' ? Number(dose.trim().replace(',', '.')) : Number(dose);
+  if (!Number.isFinite(parsedDose) || parsedDose <= 0) return null;
+  const parsedCount = Math.floor(Number(count));
+  if (!Number.isFinite(parsedCount) || parsedCount < 1) return null;
+  return { dose: parsedDose, count: parsedCount };
+}
+
+/**
+ * Dose em que a titulação é retomada depois da dose personalizada: primeira
+ * etapa do plano com dose maior que a escolhida; se não houver, a última etapa.
+ * Sem plano de titulação, retorna null.
+ */
+export function resumedTitrationDose(
+  steps: TitrationStep[] | null | undefined,
+  customDose: number
+): number | null {
+  const ordered = normalizeSteps(steps);
+  if (ordered.length === 0) return null;
+  const next = ordered.find((step) => step.dose > customDose + 1e-9);
+  return (next ?? ordered[ordered.length - 1]).dose;
+}
+
+/**
+ * Sequência de doses por aplicação quando o usuário escolhe uma dose
+ * personalizada por N aplicações antes de retomar a titulação:
+ * - aplicações 1..N usam `dose`;
+ * - depois a titulação retoma na primeira etapa com dose maior que a escolhida,
+ *   respeitando a duração original de cada etapa (em aplicações);
+ * - sem etapa maior, fica na última etapa do plano; sem plano, usa `fallbackDose`.
+ *
+ * `steps` deve estar ancorado no início da agenda (como `effectiveSteps` do
+ * Planejador), com os offsets em dias/semana contados a partir da 1ª aplicação.
+ */
+export function customHoldDoseSequence(params: {
+  dose: number;
+  count: number;
+  totalApplications: number;
+  intervalDays: number;
+  steps?: TitrationStep[] | null;
+  fallbackDose?: number;
+}): number[] {
+  const total = Math.max(0, Math.floor(Number(params.totalApplications) || 0));
+  if (total === 0) return [];
+  const fallback =
+    Number.isFinite(Number(params.fallbackDose)) && Number(params.fallbackDose) > 0
+      ? Number(params.fallbackDose)
+      : 0;
+  const hold = normalizeCustomDoseHold(params.dose, params.count);
+  if (!hold) {
+    return fallback > 0 ? Array.from({ length: total }, () => fallback) : [];
+  }
+  const out = Array.from({ length: total }, () => hold.dose);
+  if (total <= hold.count) return out;
+
+  const ordered = normalizeSteps(params.steps);
+  if (ordered.length === 0) {
+    const rest = fallback > 0 ? fallback : hold.dose;
+    for (let i = hold.count; i < total; i++) out[i] = rest;
+    return out;
+  }
+
+  const interval = Math.max(1, Math.floor(Number(params.intervalDays) || 1));
+  // Índice (0-based) da aplicação em que cada etapa começa.
+  const starts = ordered.map((step) =>
+    Math.max(0, Math.ceil(stepStartDays(step) / interval - 1e-9))
+  );
+
+  // Blocos de dose com a duração original em aplicações. Etapas sem nenhuma
+  // aplicação (mesmo offset da seguinte) são ignoradas; a última vai até o fim.
+  const blocks: { dose: number; duration: number }[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    if (i < ordered.length - 1) {
+      const span = starts[i + 1] - starts[i];
+      if (span > 0) blocks.push({ dose: ordered[i].dose, duration: span });
+    } else {
+      blocks.push({ dose: ordered[i].dose, duration: Infinity });
+    }
+  }
+  if (blocks.length === 0) blocks.push({ dose: ordered[ordered.length - 1].dose, duration: Infinity });
+
+  // Retoma na primeira etapa com dose maior que a personalizada; senão, na última.
+  let resumeIndex = blocks.findIndex((block) => block.dose > hold.dose + 1e-9);
+  if (resumeIndex < 0) resumeIndex = blocks.length - 1;
+
+  let index = hold.count;
+  for (let b = resumeIndex; b < blocks.length && index < total; b++) {
+    const duration = b === blocks.length - 1 ? total - index : blocks[b].duration;
+    for (let k = 0; k < duration && index < total; k++, index++) {
+      out[index] = blocks[b].dose;
+    }
+  }
+  // Garante preenchimento caso o plano tenha sido inconsistente.
+  const lastDose = blocks[blocks.length - 1].dose;
+  while (index < total) {
+    out[index] = lastDose;
+    index++;
+  }
+  return out;
+}

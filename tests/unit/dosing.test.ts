@@ -7,6 +7,9 @@ import {
   stepStartDays,
   isIntervalBelowMinimum,
   pendingHoldDoseUpdates,
+  normalizeCustomDoseHold,
+  resumedTitrationDose,
+  customHoldDoseSequence,
 } from '../../src/utils/dosing';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -71,4 +74,86 @@ test('manter dose atualiza somente doses pendentes com dose ou unidade diferente
   );
   assert.deepEqual(pendingHoldDoseUpdates(rows, 0, 'mg'), []);
   assert.deepEqual(pendingHoldDoseUpdates(rows, Number.NaN, 'mg'), []);
+});
+
+test('dose personalizada valida dose e quantidade de aplicacoes', () => {
+  assert.deepEqual(normalizeCustomDoseHold('0,5', '4'), { dose: 0.5, count: 4 });
+  assert.deepEqual(normalizeCustomDoseHold(2.5, 3.9), { dose: 2.5, count: 3 });
+  assert.equal(normalizeCustomDoseHold('', 4), null);
+  assert.equal(normalizeCustomDoseHold(0.5, ''), null);
+  assert.equal(normalizeCustomDoseHold(0, 4), null);
+  assert.equal(normalizeCustomDoseHold(-1, 4), null);
+  assert.equal(normalizeCustomDoseHold(0.5, 0), null);
+  assert.equal(normalizeCustomDoseHold('x', 4), null);
+});
+
+test('dose personalizada por N aplicacoes retoma a titulacao na proxima etapa maior', () => {
+  const steps = [
+    { week: 1, dose: 0.25 },
+    { week: 5, dose: 0.5 },
+    { week: 9, dose: 1 },
+  ];
+  // 4 aplicacoes em 0,5 mg e depois segue em 1 mg
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 0.5, count: 4, totalApplications: 12, intervalDays: 7, steps }),
+    [0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 1, 1, 1, 1]
+  );
+  // 2 aplicacoes em 0,25 mg e depois retoma em 0,5 mg pelas 4 aplicacoes da etapa
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 0.25, count: 2, totalApplications: 10, intervalDays: 7, steps }),
+    [0.25, 0.25, 0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1]
+  );
+  // dose fora do plano: retoma na primeira etapa maior (1 mg)
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 0.75, count: 3, totalApplications: 8, intervalDays: 7, steps }),
+    [0.75, 0.75, 0.75, 1, 1, 1, 1, 1]
+  );
+  // etapa efetiva ja deslocada para 0,5 mg
+  const effective = [
+    { week: 1, dose: 0.5 },
+    { week: 5, dose: 1 },
+  ];
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 0.5, count: 2, totalApplications: 5, intervalDays: 7, steps: effective }),
+    [0.5, 0.5, 1, 1, 1]
+  );
+});
+
+test('dose personalizada lida com ultima etapa, dose acima do plano e plano ausente', () => {
+  const steps = [
+    { week: 1, dose: 0.25 },
+    { week: 5, dose: 0.5 },
+  ];
+  // ultima etapa: permanece nela
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 0.5, count: 2, totalApplications: 4, intervalDays: 7, steps }),
+    [0.5, 0.5, 0.5, 0.5]
+  );
+  // dose acima do plano: depois volta para a ultima etapa da titulacao
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 2, count: 2, totalApplications: 5, intervalDays: 7, steps }),
+    [2, 2, 0.5, 0.5, 0.5]
+  );
+  // sem plano: depois usa a dose base
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 1, count: 2, totalApplications: 4, intervalDays: 7, steps: [], fallbackDose: 0.4 }),
+    [1, 1, 0.4, 0.4]
+  );
+  assert.deepEqual(
+    customHoldDoseSequence({ dose: 1, count: 5, totalApplications: 3, intervalDays: 7, steps, fallbackDose: 0.4 }),
+    [1, 1, 1]
+  );
+});
+
+test('resumedTitrationDose aponta a proxima dose da titulacao', () => {
+  const steps = [
+    { week: 1, dose: 0.25 },
+    { week: 5, dose: 0.5 },
+    { week: 9, dose: 1 },
+  ];
+  assert.equal(resumedTitrationDose(steps, 0.25), 0.5);
+  assert.equal(resumedTitrationDose(steps, 0.5), 1);
+  assert.equal(resumedTitrationDose(steps, 0.75), 1);
+  assert.equal(resumedTitrationDose(steps, 1), 1);
+  assert.equal(resumedTitrationDose([], 0.5), null);
 });
