@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, StyleSheet, Modal, Pressable, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Button, Input, Badge, AppAlert, AppIcon } from '@/components/ui';
-import { formatDate, generateId, parseJson } from '@/utils/format';
+import { Card, Button, Input, Badge, AppAlert, AppIcon, DateField, TimeField } from '@/components/ui';
+import { formatDate, formatDose, generateId, parseJson } from '@/utils/format';
+import { buildApplicationTimestamp, combineDateAndTime, timeValueFor } from '@/utils/dateTime';
 import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
 import { useActiveMedication, useInjections, useInjection, useSideEffects, useCreateSideEffect, useAdministerInjection, useSkipInjection, useDeleteInjection, useResolveSideEffect, useUpdateInjection, useSettings } from '@/hooks';
 import { themed, useTheme } from '@/theme';
@@ -69,12 +70,29 @@ export default function InjectionDetailScreen() {
   const [injection, setInjection] = useState<typeof injectionsList[0] | null>(null);
   const [showAdministerModal, setShowAdministerModal] = useState(false);
   const [showSEModal, setShowSEModal] = useState(false);
-  const [formData, setFormData] = useState({
-    dose: '',
-    site: '',
-    notes: '',
-    administeredAt: Date.now(),
+  const [formData, setFormData] = useState(() => {
+    const now = Date.now();
+    return {
+      dose: '',
+      site: '',
+      notes: '',
+      administeredAt: now,
+      administeredTime: timeValueFor(now, 15),
+    };
   });
+  // Edição da aplicação pendente: dose, data e horário programados.
+  const [scheduledDose, setScheduledDose] = useState('');
+  const [scheduledDate, setScheduledDate] = useState(() => Date.now());
+  const [scheduledTime, setScheduledTime] = useState(() => timeValueFor(Date.now(), 15));
+  // Edição de uma aplicação já registrada (data/horário reais, dose, local, notas).
+  const [adminDose, setAdminDose] = useState('');
+  const [adminSite, setAdminSite] = useState('');
+  const [adminNotes, setAdminNotes] = useState('');
+  const [adminDate, setAdminDate] = useState(() => Date.now());
+  const [adminTime, setAdminTime] = useState(() => timeValueFor(Date.now(), 15));
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const hydratedKeyRef = useRef<string | null>(null);
+  const notFoundAlertedRef = useRef(false);
   const [seFormData, setSEFormData] = useState({
     name: '',
     severity: 'mild' as 'mild' | 'moderate' | 'severe',
@@ -87,20 +105,42 @@ export default function InjectionDetailScreen() {
 
   useEffect(() => {
     if (isLoadingInjection) return;
-    if (found) {
-      setInjection(found);
-      if (found.status === 'pending') {
-        setFormData({
-          dose: String(found.dose),
-          site: found.site || recommendedRotationSite || '',
-          notes: found.notes || '',
-          administeredAt: Date.now(),
-        });
+    if (!found) {
+      if (!notFoundAlertedRef.current) {
+        notFoundAlertedRef.current = true;
+        AppAlert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
+          { text: 'OK', onPress: () => router.replace('/injections') },
+        ]);
       }
-    } else {
-      AppAlert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
-        { text: 'OK', onPress: () => router.replace('/injections') },
-      ]);
+      return;
+    }
+    notFoundAlertedRef.current = false;
+    setInjection(found);
+    // Só reidrata os formulários quando o registro muda de verdade (salvamento
+    // ou troca de id/status), sem apagar o que está sendo digitado em refetches.
+    const key = `${found.id}:${found.status}:${found.updatedAt ?? 0}:${found.administeredAt ?? 0}:${found.scheduledAt}`;
+    if (hydratedKeyRef.current === key) return;
+    hydratedKeyRef.current = key;
+    if (found.status === 'pending') {
+      setScheduledDose(String(found.dose).replace('.', ','));
+      setScheduledDate(found.scheduledAt);
+      setScheduledTime(timeValueFor(found.scheduledAt, 15));
+      const now = Date.now();
+      setFormData({
+        dose: String(found.dose).replace('.', ','),
+        site: found.site || recommendedRotationSite || '',
+        notes: found.notes || '',
+        administeredAt: now,
+        administeredTime: timeValueFor(now, 15),
+      });
+    }
+    if (found.status === 'administered') {
+      setAdminDose(String(found.dose).replace('.', ','));
+      setAdminSite(found.site || '');
+      setAdminNotes(found.notes || '');
+      const when = found.administeredAt ?? found.scheduledAt;
+      setAdminDate(when);
+      setAdminTime(timeValueFor(when, 15));
     }
   }, [injectionId, found, isLoadingInjection, router, recommendedRotationSite]);
 
@@ -114,6 +154,18 @@ export default function InjectionDetailScreen() {
 
   const statusConfig = STATUS_CONFIG[injection.status as keyof typeof STATUS_CONFIG];
 
+  const openAdministerModal = () => {
+    const now = Date.now();
+    setFormData({
+      dose: String(injection.dose).replace('.', ','),
+      site: injection.site || recommendedRotationSite || '',
+      notes: injection.notes || '',
+      administeredAt: now,
+      administeredTime: timeValueFor(now, 15),
+    });
+    setShowAdministerModal(true);
+  };
+
   const handleAdminister = async () => {
     if (!formData.dose) {
       AppAlert.alert('Erro', 'Informe a dose');
@@ -124,9 +176,17 @@ export default function InjectionDetailScreen() {
       AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
       return;
     }
+    const { timestamp: administeredAt, isFuture } = buildApplicationTimestamp(
+      formData.administeredAt,
+      formData.administeredTime
+    );
+    if (isFuture) {
+      AppAlert.alert('Data inválida', 'A data e o horário da aplicação não podem estar no futuro.');
+      return;
+    }
     await administerInjection.mutateAsync({
       id: injection.id,
-      administeredAt: formData.administeredAt,
+      administeredAt,
       site: formData.site || undefined,
       notes: formData.notes || undefined,
       // A dose aplicada editada era ignorada: o histórico mostrava a programada.
@@ -136,18 +196,20 @@ export default function InjectionDetailScreen() {
     setShowAdministerModal(false);
   };
 
-  const handleSaveDose = async () => {
-    const dose = parseFloat(String(formData.dose).replace(',', '.'));
+  // Pendente: salva dose + data/horário programados (permite reagendar/atrasar).
+  const handleSaveScheduled = async () => {
+    const dose = parseFloat(String(scheduledDose).replace(',', '.'));
     if (!Number.isFinite(dose) || dose <= 0) {
       AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
       return;
     }
+    const scheduledAt = combineDateAndTime(scheduledDate, scheduledTime);
     setSavingDose(true);
     try {
-      await updateInjection.mutateAsync({ id: injection.id, data: { dose } });
+      await updateInjection.mutateAsync({ id: injection.id, data: { dose, scheduledAt } });
       AppAlert.alert(
-        'Dose atualizada',
-        `A dose programada agora é ${String(dose).replace('.', ',')} ${injection.doseUnit}.`
+        'Aplicação atualizada',
+        `Programada para ${formatDate(scheduledAt)} · ${formatDose(dose, injection.doseUnit)}.`
       );
     } catch (error) {
       AppAlert.alert(
@@ -156,6 +218,43 @@ export default function InjectionDetailScreen() {
       );
     } finally {
       setSavingDose(false);
+    }
+  };
+
+  // Já aplicada: corrige a data/horário reais (inclusive retroativos), dose, local e notas.
+  const handleSaveAdministered = async () => {
+    const dose = parseFloat(String(adminDose).replace(',', '.'));
+    if (!Number.isFinite(dose) || dose <= 0) {
+      AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
+      return;
+    }
+    const { timestamp: administeredAt, isFuture } = buildApplicationTimestamp(adminDate, adminTime);
+    if (isFuture) {
+      AppAlert.alert('Data inválida', 'A data e o horário da aplicação não podem estar no futuro.');
+      return;
+    }
+    setSavingAdmin(true);
+    try {
+      await updateInjection.mutateAsync({
+        id: injection.id,
+        data: {
+          administeredAt,
+          dose,
+          site: adminSite || null,
+          notes: adminNotes.trim() || null,
+        },
+      });
+      AppAlert.alert(
+        'Aplicação atualizada',
+        `Aplicada em ${formatDate(administeredAt)} · ${formatDose(dose, injection.doseUnit)}.`
+      );
+    } catch (error) {
+      AppAlert.alert(
+        'Não foi possível salvar',
+        error instanceof Error ? error.message : 'Tente novamente.'
+      );
+    } finally {
+      setSavingAdmin(false);
     }
   };
 
@@ -285,24 +384,106 @@ export default function InjectionDetailScreen() {
         )}
       </Card>
 
-      {/* Editar dose programada */}
+      {/* Editar dose e data programadas */}
       {injection.status === 'pending' && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Dose programada</Text>
+          <Text style={styles.sectionTitle}>Dose e data programadas</Text>
           <Card style={styles.doseCard} tone="dose">
             <Input
               label="Dose desta aplicação"
-              value={formData.dose}
-              onChangeText={(value) => setFormData({ ...formData, dose: value })}
+              value={scheduledDose}
+              onChangeText={(value) => setScheduledDose(value)}
               keyboardType="decimal-pad"
               placeholder={`${injection.dose} ${injection.doseUnit}`}
             />
+            <View style={styles.dateTimeRow}>
+              <DateField
+                label="Data programada"
+                value={scheduledDate}
+                onChange={setScheduledDate}
+                style={styles.dateTimeField}
+              />
+              <TimeField
+                label="Horário"
+                value={scheduledTime}
+                onChange={setScheduledTime}
+                step={15}
+                style={styles.dateTimeField}
+              />
+            </View>
             <Text style={styles.doseHint}>
-              Altera só esta aplicação. Para manter a mesma dose por várias semanas, use
-              “Manter a dose atual” no Planejador.
+              Altera só esta aplicação — inclusive para adiar ou antecipar o dia. Para manter a mesma
+              dose por várias semanas, use “Manter a dose atual” no Planejador.
             </Text>
-            <Button variant="primary" onPress={handleSaveDose} loading={savingDose}>
-              Salvar dose
+            <Button variant="primary" onPress={handleSaveScheduled} loading={savingDose}>
+              Salvar alterações
+            </Button>
+          </Card>
+        </View>
+      )}
+
+      {/* Editar aplicação já registrada (corrige data/horário reais, inclusive anteriores) */}
+      {injection.status === 'administered' && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Editar aplicação</Text>
+          <Card style={styles.doseCard} tone="dose">
+            <View style={styles.dateTimeRow}>
+              <DateField
+                label="Data da aplicação"
+                value={adminDate}
+                onChange={setAdminDate}
+                style={styles.dateTimeField}
+              />
+              <TimeField
+                label="Horário"
+                value={adminTime}
+                onChange={setAdminTime}
+                step={15}
+                style={styles.dateTimeField}
+              />
+            </View>
+            <Input
+              label="Dose aplicada"
+              value={adminDose}
+              onChangeText={setAdminDose}
+              keyboardType="decimal-pad"
+              placeholder={`${injection.dose} ${injection.doseUnit}`}
+            />
+            <Text style={styles.modalSectionTitle}>Local da Injeção</Text>
+            <View style={styles.sitesGrid}>
+              {INJECTION_SITES.map((site) => {
+                const selected = adminSite === site.id;
+                return (
+                  <TouchableOpacity
+                    key={site.id}
+                    style={[styles.siteOption, selected && styles.siteOptionSelected]}
+                    onPress={() => setAdminSite(selected ? '' : site.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={site.label}
+                  >
+                    <AppIcon name="location" size={16} color={selected ? '#16a34a' : '#71717a'} />
+                    <Text style={[styles.siteLabel, selected && styles.siteLabelSelected]}>
+                      {site.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Input
+              label="Observações"
+              value={adminNotes}
+              onChangeText={setAdminNotes}
+              placeholder="Como foi a aplicação..."
+              multiline
+              numberOfLines={3}
+            />
+            <Text style={styles.doseHint}>
+              Corrija a data e o horário em que a aplicação foi realmente feita (inclusive dias
+              anteriores). A dose já descontada do estoque não é alterada.
+            </Text>
+            <Button variant="primary" onPress={handleSaveAdministered} loading={savingAdmin}>
+              Salvar alterações
             </Button>
           </Card>
         </View>
@@ -313,9 +494,9 @@ export default function InjectionDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Ações</Text>
           <View style={styles.grid}>
-            <Button variant="primary" onPress={() => setShowAdministerModal(true)} style={styles.actionBtn}>
+            <Button variant="primary" onPress={openAdministerModal} style={styles.actionBtn}>
               <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-              <Text> Apliqueição</Text>
+              <Text> Apliquei</Text>
             </Button>
             <Button variant="destructive" onPress={handleSkip} style={styles.actionBtn}>
               <Ionicons name="play-skip-forward-outline" size={18} color="#fff" />
@@ -436,6 +617,26 @@ export default function InjectionDetailScreen() {
                 placeholder={`${injection.dose} ${injection.doseUnit}`}
                 keyboardType="decimal-pad"
               />
+
+              <View style={styles.dateTimeRow}>
+                <DateField
+                  label="Data da aplicação"
+                  value={formData.administeredAt}
+                  onChange={(ms) => setFormData((prev) => ({ ...prev, administeredAt: ms }))}
+                  style={styles.dateTimeField}
+                />
+                <TimeField
+                  label="Horário"
+                  value={formData.administeredTime}
+                  onChange={(time) => setFormData((prev) => ({ ...prev, administeredTime: time }))}
+                  step={15}
+                  style={styles.dateTimeField}
+                />
+              </View>
+              <Text style={styles.doseHint}>
+                Se a aplicação foi em outro dia (por exemplo, atrasada e registrada depois), escolha a
+                data e o horário em que ela foi realmente aplicada.
+              </Text>
 
               <Text style={styles.modalSectionTitle}>Local da Injeção</Text>
               <View style={styles.sitesGrid}>
@@ -583,6 +784,8 @@ const styles = themed({
   unknownHint: { fontSize: 11.5, color: '#737373', marginTop: 8 },
   doseCard: { padding: 16, gap: 10 },
   doseHint: { fontSize: 11.5, color: '#71717a', lineHeight: 16 },
+  dateTimeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' },
+  dateTimeField: { flex: 1, minWidth: 140 },
   emptyCard: { padding: 30, alignItems: 'center' },
   emptyText: { fontSize: 14, color: '#71717a', marginBottom: 12 },
   list: { gap: 10 },

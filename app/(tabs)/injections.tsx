@@ -32,6 +32,7 @@ import { groupByMonth } from '@/utils/history';
 import { formatDateOnly, formatDose, frequencyLabel, maskDateInput, parseDateInput, parseJson } from '@/utils/format';
 import { ALL_FRONT_SITE_IDS, recommendedSiteId, resolveRotationCycle } from '@/utils/rotation';
 import { dateKey, monthLabel, monthMatrix } from '@/utils/dailyLog';
+import { buildApplicationTimestamp, combineDateAndTime, timeValueFor } from '@/utils/dateTime';
 import { isAppliedLate, normalizeToleranceDays } from '@/utils/adherence';
 import { inventoryWarnings } from '@/utils/inventory';
 import { phaseLabel } from '@/utils/treatmentPhase';
@@ -273,11 +274,16 @@ export default function InjectionsScreen() {
   const [bulkFilter, setBulkFilter] = useState<'pending' | 'recorded' | 'all'>('pending');
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
   const [editingInjection, setEditingInjection] = useState<typeof injections[0] | null>(null);
-  const [formData, setFormData] = useState({
-    dose: '',
-    site: '',
-    notes: '',
-    scheduledAt: Date.now(),
+  const [formData, setFormData] = useState(() => {
+    const now = Date.now();
+    return {
+      dose: '',
+      site: '',
+      notes: '',
+      scheduledAt: now,
+      administeredAt: now,
+      administeredTime: timeValueFor(now, 15),
+    };
   });
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [scheduleData, setScheduleData] = useState({
@@ -319,11 +325,24 @@ export default function InjectionsScreen() {
       AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
       return;
     }
+    // A data/horário escolhidos permitem registrar uma aplicação atrasada na
+    // data em que ela realmente aconteceu (inclusive dias anteriores).
+    const { timestamp: administeredAt, isFuture } = buildApplicationTimestamp(
+      formData.administeredAt,
+      formData.administeredTime
+    );
+    if (isFuture) {
+      AppAlert.alert(
+        'Data inválida',
+        'A data e o horário da aplicação não podem estar no futuro.'
+      );
+      return;
+    }
     // A dose editada precisa ser salva: antes o modal pedia a dose e o valor
     // digitado era descartado, ficando a dose programada no histórico.
     await administerInjection.mutateAsync({
       id: inj.id,
-      administeredAt: Date.now(),
+      administeredAt,
       site: formData.site || undefined,
       notes: formData.notes || undefined,
       dose,
@@ -369,7 +388,15 @@ export default function InjectionsScreen() {
   };
 
   const resetForm = () => {
-    setFormData({ dose: '', site: '', notes: '', scheduledAt: Date.now() });
+    const now = Date.now();
+    setFormData({
+      dose: '',
+      site: '',
+      notes: '',
+      scheduledAt: now,
+      administeredAt: now,
+      administeredTime: timeValueFor(now, 15),
+    });
     setEditingInjection(null);
   };
 
@@ -448,6 +475,8 @@ export default function InjectionsScreen() {
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDose, setEditingDose] = useState('');
+  const [editingDate, setEditingDate] = useState(() => Date.now());
+  const [editingTime, setEditingTime] = useState(() => timeValueFor(Date.now(), 15));
   const [initialized, setInitialized] = useState(false);
 
   const pendingByDay = useMemo(() => {
@@ -485,16 +514,22 @@ export default function InjectionsScreen() {
   const startEditing = (injection: typeof pendingInjections[number]) => {
     setEditingId(injection.id);
     setEditingDose(String(injection.dose).replace('.', ','));
+    setEditingDate(injection.scheduledAt);
+    setEditingTime(timeValueFor(injection.scheduledAt, 15));
   };
 
-  const saveDose = async (injection: typeof pendingInjections[number]) => {
+  const savePendingEdit = async (injection: typeof pendingInjections[number]) => {
     const value = parseFloat(editingDose.replace(',', '.'));
     if (!Number.isFinite(value) || value <= 0) {
       AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
       return;
     }
+    const scheduledAt = combineDateAndTime(editingDate, editingTime);
     try {
-      await updateInjection.mutateAsync({ id: injection.id, data: { dose: value } });
+      await updateInjection.mutateAsync({
+        id: injection.id,
+        data: { dose: value, scheduledAt },
+      });
       setEditingId(null);
     } catch (error) {
       AppAlert.alert('Erro ao salvar', error instanceof Error ? error.message : 'Tente novamente.');
@@ -520,12 +555,15 @@ export default function InjectionsScreen() {
   );
 
   const openAdministerModal = (inj: typeof injections[0]) => {
+    const now = Date.now();
     setEditingInjection(inj);
     setFormData({
       dose: String(activeMed?.currentDose || ''),
       site: recommendedRotationSite ?? '',
       notes: '',
       scheduledAt: inj.scheduledAt,
+      administeredAt: now,
+      administeredTime: timeValueFor(now, 15),
     });
     setShowModal(true);
   };
@@ -722,7 +760,7 @@ export default function InjectionsScreen() {
           hitSlop={4}
           onPress={() => startEditing(inj)}
           accessibilityRole="button"
-          accessibilityLabel="Editar dose"
+          accessibilityLabel="Editar dose e data"
         >
           <Ionicons name="create-outline" size={18} color={colors.primary} />
         </TouchableOpacity>
@@ -743,6 +781,48 @@ export default function InjectionsScreen() {
       </View>
     );
   };
+
+  // Edição de uma aplicação pendente: dose, data e horário programados.
+  const renderPendingEditor = (inj: typeof pendingInjections[number]) => (
+    <View style={[styles.editPanel, { backgroundColor: itemSurface, borderColor: colors.border }]}>
+      <View style={styles.editPanelRow}>
+        <Input
+          label="Dose"
+          value={editingDose}
+          onChangeText={setEditingDose}
+          keyboardType="decimal-pad"
+          style={styles.editDoseField}
+          accessibilityLabel="Dose"
+        />
+        <DateField
+          label="Data"
+          value={editingDate}
+          onChange={setEditingDate}
+          style={styles.editField}
+        />
+        <TimeField
+          label="Horário"
+          value={editingTime}
+          onChange={setEditingTime}
+          step={15}
+          style={styles.editField}
+        />
+      </View>
+      <View style={styles.editPanelFooter}>
+        <Button
+          variant="primary"
+          size="small"
+          onPress={() => savePendingEdit(inj)}
+          loading={updateInjection.isPending}
+        >
+          Salvar alterações
+        </Button>
+        <Button variant="outline" size="small" onPress={() => setEditingId(null)}>
+          Cancelar
+        </Button>
+      </View>
+    </View>
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -1349,35 +1429,7 @@ export default function InjectionsScreen() {
                           const time = timeLabel(inj.scheduledAt);
                           const isOverdue = inj.scheduledAt < Date.now();
                           if (editingId === inj.id) {
-                            return (
-                              <View key={inj.id} style={styles.dayEditRow}>
-                                <Text style={[styles.dayTime, { color: colors.textSecondary }]}>{time}</Text>
-                                <Input
-                                  value={editingDose}
-                                  onChangeText={setEditingDose}
-                                  keyboardType="decimal-pad"
-                                  style={{ flex: 1 }}
-                                  accessibilityLabel="Dose"
-                                />
-                                <Button
-                                  variant="primary"
-                                  size="small"
-                                  onPress={() => saveDose(inj)}
-                                  loading={updateInjection.isPending}
-                                >
-                                  Salvar
-                                </Button>
-                                <TouchableOpacity
-                                  style={[styles.rowIconBtn, { backgroundColor: itemSurface, borderColor: colors.border }]}
-                                  hitSlop={4}
-                                  onPress={() => setEditingId(null)}
-                                  accessibilityRole="button"
-                                  accessibilityLabel="Cancelar edição"
-                                >
-                                  <Ionicons name="close" size={18} color={colors.textMuted} />
-                                </TouchableOpacity>
-                              </View>
-                            );
+                            return <View key={inj.id}>{renderPendingEditor(inj)}</View>;
                           }
                           return (
                             <View key={inj.id} style={styles.dayItem}>
@@ -1398,9 +1450,7 @@ export default function InjectionsScreen() {
                                   </Badge>
                                 )}
                               </View>
-                              {renderPendingActions(inj, time, {
-                                onDelete: () => router.push(`/injection/${inj.id}`),
-                              })}
+                              {renderPendingActions(inj, time)}
                             </View>
                           );
                         })}
@@ -1415,41 +1465,7 @@ export default function InjectionsScreen() {
                     const isOverdue = inj.scheduledAt < Date.now();
                     const time = timeLabel(inj.scheduledAt);
                     if (editingId === inj.id) {
-                      return (
-                        <View
-                          key={inj.id}
-                          style={[
-                            styles.dayEditRow,
-                            styles.listEditRow,
-                            { backgroundColor: itemSurface, borderColor: colors.border },
-                          ]}
-                        >
-                          <Text style={[styles.dayTime, { color: colors.textSecondary }]}>{time}</Text>
-                          <Input
-                            value={editingDose}
-                            onChangeText={setEditingDose}
-                            keyboardType="decimal-pad"
-                            style={{ flex: 1 }}
-                            accessibilityLabel="Dose"
-                          />
-                          <Button
-                            variant="primary"
-                            size="small"
-                            onPress={() => saveDose(inj)}
-                            loading={updateInjection.isPending}
-                          >
-                            Salvar
-                          </Button>
-                          <TouchableOpacity
-                            style={[styles.rowIconBtn, { backgroundColor: itemSurface, borderColor: colors.border }]}
-                            onPress={() => setEditingId(null)}
-                            accessibilityRole="button"
-                            accessibilityLabel="Cancelar edição"
-                          >
-                            <Ionicons name="close" size={18} color={colors.textMuted} />
-                          </TouchableOpacity>
-                        </View>
-                      );
+                      return <View key={inj.id}>{renderPendingEditor(inj)}</View>;
                     }
                     return (
                       <View
@@ -1751,8 +1767,12 @@ export default function InjectionsScreen() {
                                 : colors.surfaceAlt
                               : categoryTintFor(statusTone, isDark);
                           return (
-                            <View
+                            <TouchableOpacity
                               key={item.id}
+                              activeOpacity={0.75}
+                              onPress={() => router.push(`/injection/${item.id}` as never)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Abrir aplicação de ${formatDateOnly(at)} para editar data e detalhes`}
                               style={[styles.doseRow, { backgroundColor: itemSurface, borderColor: colors.border }]}
                             >
                               <View style={[styles.doseIco, { backgroundColor: statusBg }]}>
@@ -1786,7 +1806,8 @@ export default function InjectionsScreen() {
                                   {STATUS_LABELS[item.status as keyof typeof STATUS_LABELS]?.label}
                                 </Badge>
                               </View>
-                            </View>
+                              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                            </TouchableOpacity>
                           );
                         })}
                       </Card>
@@ -1853,6 +1874,26 @@ export default function InjectionsScreen() {
                 placeholder={`${activeMed.currentDose} ${activeMed.doseUnit}`}
                 keyboardType="decimal-pad"
               />
+
+              <View style={styles.dateTimeRow}>
+                <DateField
+                  label="Data da aplicação"
+                  value={formData.administeredAt}
+                  onChange={(ms) => setFormData((prev) => ({ ...prev, administeredAt: ms }))}
+                  style={styles.dateTimeField}
+                />
+                <TimeField
+                  label="Horário"
+                  value={formData.administeredTime}
+                  onChange={(time) => setFormData((prev) => ({ ...prev, administeredTime: time }))}
+                  step={15}
+                  style={styles.dateTimeField}
+                />
+              </View>
+              <Text style={[styles.dateTimeHint, { color: colors.textMuted }]}>
+                Se a aplicação foi em outro dia (por exemplo, atrasada e registrada depois), escolha a
+                data e o horário em que ela foi realmente aplicada.
+              </Text>
 
               <View style={{ gap: 8 }}>
                 <Text style={[styles.modalSectionTitle, { color: colors.text }]}>Local da Injeção</Text>
@@ -2582,6 +2623,14 @@ const styles = themed({
   dayItemInfo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   dayEditRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   listEditRow: { padding: 8, borderRadius: 12, borderWidth: 1 },
+  editPanel: { width: '100%', gap: 8, padding: 10, borderRadius: 12, borderWidth: 1 },
+  editPanelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' },
+  editDoseField: { flex: 1, minWidth: 96 },
+  editField: { flex: 1, minWidth: 132 },
+  editPanelFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  dateTimeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' },
+  dateTimeField: { flex: 1, minWidth: 140 },
+  dateTimeHint: { fontSize: 11.5, lineHeight: 16, marginTop: -6 },
   dayTime: { fontSize: 12.5, fontWeight: '800', minWidth: 40 },
   dayDose: { fontSize: 14.5, fontWeight: '800' },
 
