@@ -2,6 +2,15 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.15.0] — 2026-12-29
+
+### Aplicações — escolher e editar data/horário
+- **Registrar aplicação em outro dia:** os modais “Registrar Injeção” (aba Injeções) e “Registrar Aplicação” (detalhe) agora têm **Data da aplicação** e **Horário** (padrão: agora). Se a dose foi adiada e registrada depois, dá para informar a data/horário em que ela realmente aconteceu, inclusive dias anteriores; datas/horas futuras são bloqueadas.
+- **Alterar data de dose pendente:** o lápis de edição na aba Injeções agora altera **dose, data e horário programados**; no detalhe, a seção “Dose e data programadas” faz o mesmo. A lixeira do calendário voltou a excluir o agendamento de verdade (antes abria o detalhe).
+- **Editar aplicação já registrada:** o detalhe de uma injeção realizada ganhou “Editar aplicação” para corrigir data/horário reais (inclusive anteriores), dose, local e observações, sem duplicar o desconto de estoque. As linhas do Histórico ficaram clicáveis e abrem esse detalhe. Botão “Apliqueição” corrigido para “Apliquei”.
+- Utilitários de data/hora em `src/utils/dateTime.ts` com testes unitários (157 testes no total).
+- Versão 1.15.0 (versionCode 46).
+
 ## [1.14.0] — 2026-12-20
 
 ### Planejador — dose personalizada por N aplicações
