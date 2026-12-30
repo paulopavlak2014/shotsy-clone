@@ -558,7 +558,8 @@ export default function InjectionsScreen() {
     const now = Date.now();
     setEditingInjection(inj);
     setFormData({
-      dose: String(activeMed?.currentDose || ''),
+      // Prefixa a dose programada desta aplicação (não a dose-base do tratamento).
+      dose: String(Number.isFinite(inj.dose) && inj.dose > 0 ? inj.dose : activeMed?.currentDose ?? ''),
       site: recommendedRotationSite ?? '',
       notes: '',
       scheduledAt: inj.scheduledAt,

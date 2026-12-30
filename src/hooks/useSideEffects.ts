@@ -6,7 +6,7 @@ const COMMON_SIDE_EFFECTS = [
   'Náusea', 'Vômito', 'Diarreia', 'Constipação', 'Dor abdominal',
   'Dor de cabeça', 'Tontura', 'Fadiga', 'Sonolência',
   'Reação no local da injeção', 'Coceira', 'Vermelhidão', 'Inchaço',
-  'Hipoglicemia', 'Perda de apetite', 'Azazia', 'Gases',
+  'Hipoglicemia', 'Perda de apetite', 'Azia', 'Gases',
   'Boca seca', 'Alteração do paladar', 'Insônia', 'Ansiedade',
 ];
 
