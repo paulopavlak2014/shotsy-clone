@@ -2,6 +2,15 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.15.1] — 2026-12-30
+
+### Auditoria de botões, layout e coerência (correções)
+- **Medidas:** a linha de abas + botão “Registrar” não quebrava linha e o botão ficava cortado fora da tela em larguras de 360–390 px; agora abas e botão quebram linha com alinhamento seguro.
+- **Diário:** os campos Água, Calorias e Proteína dividiam uma linha sem quebra e vazavam o card/viewport em telas estreitas; agora quebram linha com base responsiva. O `Input` também ganhou `minWidth: 0` no texto (no web o input nativo vazava do wrapper em containers flex estreitos; sem efeito no Android).
+- **Registrar aplicação:** o modal da aba Injeções agora prefila a **dose programada daquela aplicação** (ex.: 0,5 mg da titulação) em vez da dose-base do tratamento (0,25 mg), evitando salvar a dose errada por distração — igual ao detalhe.
+- **Efeitos:** sugestão “Azazia” corrigida para “Azia”.
+- Versão 1.15.1 (versionCode 47).
+
 ## [1.15.0] — 2026-12-29
 
 ### Aplicações — escolher e editar data/horário
