@@ -429,23 +429,30 @@ export default function MeasurementsScreen() {
         <ScreenHeader title="Medidas" subtitle="Medidas corporais, composição e tendências" />
 
         <View style={styles.tabs}>
-          {([
-            ['medidas', 'Medidas'],
-            ['composicao', 'Composição'],
-            ['fotos', 'Fotos'],
-          ] as const).map(([id, label]) => (
-            <TouchableOpacity
-              key={id}
-              style={[styles.tab, tab === id && styles.tabActive]}
-              onPress={() => setTab(id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: tab === id }}
-            >
-              <Text style={[styles.tabText, tab === id && styles.tabTextActive]}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-          <View style={{ flex: 1 }} />
-          <Button variant="primary" size="small" onPress={() => (tab === 'medidas' ? openNewMeasure() : tab === 'composicao' ? openNewComp() : addPhoto())} loading={photoBusy}>
+          <View style={styles.tabsChips}>
+            {([
+              ['medidas', 'Medidas'],
+              ['composicao', 'Composição'],
+              ['fotos', 'Fotos'],
+            ] as const).map(([id, label]) => (
+              <TouchableOpacity
+                key={id}
+                style={[styles.tab, tab === id && styles.tabActive]}
+                onPress={() => setTab(id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: tab === id }}
+              >
+                <Text style={[styles.tabText, tab === id && styles.tabTextActive]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Button
+            variant="primary"
+            size="small"
+            style={styles.tabsAction}
+            onPress={() => (tab === 'medidas' ? openNewMeasure() : tab === 'composicao' ? openNewComp() : addPhoto())}
+            loading={photoBusy}
+          >
             Registrar
           </Button>
         </View>
@@ -1089,8 +1096,10 @@ const styles = themed({
   root: { flex: 1, backgroundColor: '#ffffff' },
   scroll: { flex: 1, backgroundColor: '#ffffff' },
   content: { padding: 20, paddingBottom: 90, gap: 14 },
-  tabs: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tab: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999, backgroundColor: '#f0f0f0' },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tabsChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
+  tabsAction: { marginLeft: 'auto' },
+  tab: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f0f0f0' },
   tabActive: { backgroundColor: '#0369a1' },
   tabText: { fontSize: 13, fontWeight: '600', color: '#6b6b6b' },
   tabTextActive: { color: '#ffffff', fontWeight: '700' },
