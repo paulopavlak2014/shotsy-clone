@@ -146,7 +146,7 @@ const styles = themed({
   },
   inputError: { borderColor: '#dc2626' },
   wrapperDisabled: {},
-  input: { flex: 1, fontSize: 15, paddingVertical: 12 },
+  input: { flex: 1, minWidth: 0, fontSize: 15, paddingVertical: 12 },
   inputSecure: { paddingRight: 44 },
   inputWithLeftIcon: { paddingLeft: 8 },
   inputWithRightIcon: { paddingRight: 8 },

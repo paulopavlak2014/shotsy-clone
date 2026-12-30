@@ -595,7 +595,7 @@ export default function DailyLogScreen() {
               onChangeText={setWater}
               placeholder="Ex.: 2000"
               keyboardType="numeric"
-              style={{ flex: 1 }}
+              style={styles.amountField}
             />
             <Input
               label="Calorias (kcal)"
@@ -603,7 +603,7 @@ export default function DailyLogScreen() {
               onChangeText={setCalories}
               placeholder="Ex.: 1800"
               keyboardType="numeric"
-              style={{ flex: 1 }}
+              style={styles.amountField}
             />
             <Input
               label="Proteína (g)"
@@ -615,7 +615,7 @@ export default function DailyLogScreen() {
               }}
               placeholder="Ex.: 90"
               keyboardType="numeric"
-              style={{ flex: 1 }}
+              style={styles.amountField}
             />
           </View>
 
@@ -831,7 +831,8 @@ const styles = themed({
   scaleOptionSelected: { backgroundColor: '#f0fdf4', borderColor: '#16a34a', borderWidth: 1.5 },
   scaleOptionText: { fontSize: 13, fontWeight: '600', color: '#52525b' },
   scaleOptionTextSelected: { color: '#166534', fontWeight: '700' },
-  amountRow: { flexDirection: 'row', gap: 12 },
+  amountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  amountField: { flexBasis: 100, flexGrow: 1, minWidth: 100 },
   draftBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e0f2fe', borderRadius: 14, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
   draftBannerText: { flex: 1, fontSize: 12.5, color: '#075985', fontWeight: '600' },
   goalRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
