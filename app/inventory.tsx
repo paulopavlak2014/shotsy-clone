@@ -545,7 +545,7 @@ const styles = themed({
   itemBadges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   itemNotes: { fontSize: 12, color: '#52525b', fontStyle: 'italic' },
   itemActions: { flexDirection: 'row', gap: 6 },
-  iconButton: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#e4e9f0', alignItems: 'center', justifyContent: 'center' },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: '#eef2f7', overflow: 'hidden' },
   progressFill: { height: 6, borderRadius: 3 },
   progressLabel: { fontSize: 10.5, color: '#71717a' },

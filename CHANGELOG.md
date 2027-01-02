@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.15.2] — 2027-01-01
+
+### Revisão de coerência e acessibilidade
+- **Nomenclatura:** o modal e o botão de registro usam “Registrar aplicação” (antes “Registrar injeção” no modal e na Home).
+- **Estoque:** botões de ação do cabeçalho passaram de 34 px para 44 px, área mínima de toque recomendada.
+- Versão 1.15.2 (versionCode 48).
+
 ## [1.15.1] — 2026-12-30
 
 ### Auditoria de botões, layout e coerência (correções)

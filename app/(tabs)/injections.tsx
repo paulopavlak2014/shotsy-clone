@@ -1853,7 +1853,7 @@ export default function InjectionsScreen() {
           />
           <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Registrar Injeção</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Registrar aplicação</Text>
               <TouchableOpacity
                 style={[styles.modalClose, { backgroundColor: isDark ? colors.cardAlt : colors.card }]}
                 onPress={() => {

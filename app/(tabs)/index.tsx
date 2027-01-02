@@ -973,7 +973,7 @@ export default function Dashboard() {
                             }
                             style={!isWide ? styles.nextActionBtn : undefined}
                           >
-                            {isOverdue ? 'Registrar agora' : 'Registrar injeção'}
+                            {isOverdue ? 'Registrar agora' : 'Registrar aplicação'}
                           </Button>
                           <Button
                             variant="secondary"
