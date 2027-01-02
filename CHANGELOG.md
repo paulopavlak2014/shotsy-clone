@@ -2,6 +2,14 @@
 
 Formato baseado em Keep a Changelog. Versões do app seguem o `app.json`.
 
+## [1.15.3] — 2027-01-01
+
+### Contraste e consistência de texto
+- **Modo escuro:** chips de período e abas de Medidas e Pressão deixaram de usar cores fixas do modo claro; passam a seguir o tema.
+- **Diário:** o título “Como você está” ganhou tom claro no modo escuro.
+- **Termo “aplicação”:** textos visíveis trocam “injeção” por “aplicação” em detalhe, Injeções, Início, Efeitos, Alimentação, Diário, Pressão, Locais e Ajustes. A aba e o título “Injeções” continuam iguais; notificações não mudaram.
+- Versão 1.15.3 (versionCode 49).
+
 ## [1.15.2] — 2027-01-01
 
 ### Revisão de coerência e acessibilidade
