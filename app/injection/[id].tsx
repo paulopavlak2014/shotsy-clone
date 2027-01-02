@@ -108,7 +108,7 @@ export default function InjectionDetailScreen() {
     if (!found) {
       if (!notFoundAlertedRef.current) {
         notFoundAlertedRef.current = true;
-        AppAlert.alert('Injeção não encontrada', 'Ela pode ter sido excluída.', [
+        AppAlert.alert('Aplicação não encontrada', 'Ela pode ter sido excluída.', [
           { text: 'OK', onPress: () => router.replace('/injections') },
         ]);
       }
@@ -208,7 +208,7 @@ export default function InjectionDetailScreen() {
     try {
       await updateInjection.mutateAsync({ id: injection.id, data: { dose, scheduledAt } });
       AppAlert.alert(
-        'Aplicação atualizada',
+        'aplicação atualizada',
         `Programada para ${formatDate(scheduledAt)} · ${formatDose(dose, injection.doseUnit)}.`
       );
     } catch (error) {
@@ -245,7 +245,7 @@ export default function InjectionDetailScreen() {
         },
       });
       AppAlert.alert(
-        'Aplicação atualizada',
+        'aplicação atualizada',
         `Aplicada em ${formatDate(administeredAt)} · ${formatDose(dose, injection.doseUnit)}.`
       );
     } catch (error) {
@@ -259,14 +259,14 @@ export default function InjectionDetailScreen() {
   };
 
   const handleSkip = () => {
-    AppAlert.alert('Pular injeção', 'Confirmar?', [
+    AppAlert.alert('Pular aplicação', 'Confirmar?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Pular', onPress: () => skipInjection.mutate(injection.id), style: 'destructive' },
     ]);
   };
 
   const handleDelete = () => {
-    AppAlert.alert('Excluir', 'Remover esta injeção permanentemente?', [
+    AppAlert.alert('Excluir', 'Remover esta aplicação permanentemente?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', onPress: async () => {
         await deleteInjection.mutateAsync(injection.id);
@@ -320,7 +320,7 @@ export default function InjectionDetailScreen() {
           <Ionicons name="chevron-back-outline" size={28} color="#18181b" />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>Injeção</Text>
+          <Text style={styles.headerTitle}>Aplicação</Text>
           <Text style={styles.headerDate}>{formatDate(injection.scheduledAt)}</Text>
         </View>
         <View style={styles.headerStatus}>
@@ -449,7 +449,7 @@ export default function InjectionDetailScreen() {
               keyboardType="decimal-pad"
               placeholder={`${injection.dose} ${injection.doseUnit}`}
             />
-            <Text style={styles.modalSectionTitle}>Local da Injeção</Text>
+            <Text style={styles.modalSectionTitle}>Local da Aplicação</Text>
             <View style={styles.sitesGrid}>
               {INJECTION_SITES.map((site) => {
                 const selected = adminSite === site.id;
@@ -597,13 +597,13 @@ export default function InjectionDetailScreen() {
         )}
       </View>
 
-      {/* Modal Registrar Aplicação */}
+      {/* Modal Registrar aplicação */}
       <Modal visible={showAdministerModal} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAdministerModal(false)} />
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Registrar Aplicação</Text>
+              <Text style={styles.modalTitle}>Registrar aplicação</Text>
               <TouchableOpacity onPress={() => setShowAdministerModal(false)}>
                 <Ionicons name="close-outline" size={22} color="#71717a" />
               </TouchableOpacity>
@@ -638,7 +638,7 @@ export default function InjectionDetailScreen() {
                 data e o horário em que ela foi realmente aplicada.
               </Text>
 
-              <Text style={styles.modalSectionTitle}>Local da Injeção</Text>
+              <Text style={styles.modalSectionTitle}>Local da Aplicação</Text>
               <View style={styles.sitesGrid}>
                 {INJECTION_SITES.map(site => (
                   <TouchableOpacity

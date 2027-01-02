@@ -673,7 +673,7 @@ export default function DosePlannerScreen() {
                   style={{ flex: 1 }}
                 />
                 <Input
-                  label="Aplicações"
+                  label="aplicações"
                   value={customCountText}
                   onChangeText={(v) => setCustomCountText(v.replace(/[^0-9]/g, '').slice(0, 3))}
                   onBlur={persistCustomPlan}
@@ -1144,7 +1144,7 @@ export default function DosePlannerScreen() {
                     hitSlop={5}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`${key}${hasDoses ? ', com injeção agendada' : ''}`}
+                    accessibilityLabel={`${key}${hasDoses ? ', com aplicação agendada' : ''}`}
                   >
                     <Text style={[styles.dayText, isSelected && styles.dayTextSelected]}>
                       {Number(key.slice(8))}
@@ -1164,8 +1164,8 @@ export default function DosePlannerScreen() {
               <Text style={styles.cardTitle}>{dayTitle(selectedDay)}</Text>
               <Text style={styles.cardHint}>
                 {dayInjections.length === 0
-                  ? 'Nenhuma injeção neste dia'
-                  : `${dayInjections.length} injeção${dayInjections.length > 1 ? 'ões' : ''}`}
+                  ? 'Nenhuma aplicação neste dia'
+                  : `${dayInjections.length} aplicação${dayInjections.length > 1 ? 'ões' : ''}`}
               </Text>
             </View>
           </View>
@@ -1227,9 +1227,9 @@ export default function DosePlannerScreen() {
                         style={styles.iconButton}
                             hitSlop={4}
                         accessibilityRole="button"
-                        accessibilityLabel="Excluir injeção agendada"
+                        accessibilityLabel="Excluir aplicação agendada"
                         onPress={() =>
-                          AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
+                          AppAlert.alert('Excluir', 'Remover esta aplicação agendada?', [
                             { text: 'Cancelar', style: 'cancel' },
                             {
                               text: 'Excluir',

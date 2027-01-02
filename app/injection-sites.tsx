@@ -178,7 +178,7 @@ export default function InjectionSitesScreen() {
         <View style={styles.recommendStats}>
           <View style={styles.recommendStat}>
             <Text style={styles.recommendStatValue}>{recommendedStats?.count ?? 0}</Text>
-            <Text style={styles.recommendStatLabel}>Aplicações</Text>
+            <Text style={styles.recommendStatLabel}>aplicações</Text>
           </View>
           <View style={styles.recommendStat}>
             <Text style={styles.recommendStatValue} numberOfLines={1}>
@@ -276,7 +276,7 @@ export default function InjectionSitesScreen() {
           </View>
           <Card padding={12} tone="pressure">
             {(selectedStats?.injections.length ?? 0) === 0 ? (
-              <Text style={styles.noHistory}>Nenhuma injeção registrada neste local ainda.</Text>
+              <Text style={styles.noHistory}>Nenhuma aplicação registrada neste local ainda.</Text>
             ) : (
               <ScrollView style={{ maxHeight: 300 }} nestedScrollEnabled>
                 {selectedStats!.injections.map((inj) => {

@@ -294,7 +294,7 @@ export default function SettingsScreen() {
             } else {
               await cancelInjectionReminder();
               if (!cancelled) {
-                setReminderState('Sem próxima injeção agendada para avisar');
+                setReminderState('Sem próxima aplicação agendada para avisar');
               }
               return;
             }
@@ -539,7 +539,7 @@ export default function SettingsScreen() {
   const confirmDeleteTreatment = (med: UserMedicationWithInfo) => {
     AppAlert.alert(
       'Excluir tratamento',
-      `Remover "${med.name}" e todo o histórico dele (injeções, efeitos e lembretes)?\n\nEssa ação não pode ser desfeita.`,
+      `Remover "${med.name}" e todo o histórico dele (aplicações, efeitos e lembretes)?\n\nEssa ação não pode ser desfeita.`,
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -2263,7 +2263,7 @@ export default function SettingsScreen() {
                       <View style={styles.flex1}>
                         <Text style={[styles.switchTitle, { color: colors.text }]}>Adiar lembrete</Text>
                         <Text style={[styles.switchDesc, { color: colors.textMuted }]}>
-                          Tempo do botão “Adiar” nas notificações de injeção, remédio, água e pressão. O botão
+                          Tempo do botão “Adiar” nas notificações de aplicação, remédio, água e pressão. O botão
                           aparece até 2 vezes por lembrete.
                         </Text>
                       </View>
@@ -3095,7 +3095,7 @@ export default function SettingsScreen() {
               </View>
               <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
                 <Text style={[styles.settingDesc, { color: colors.textMuted }]}>
-                  Isso apaga TODOS os dados (medicamentos, injeções, efeitos, pesos, diário, estoque e vitais). Um
+                  Isso apaga TODOS os dados (medicamentos, aplicações, efeitos, pesos, diário, estoque e vitais). Um
                   backup JSON será baixado automaticamente antes de apagar.
                 </Text>
                 <Input

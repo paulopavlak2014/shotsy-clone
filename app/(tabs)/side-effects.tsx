@@ -444,17 +444,17 @@ export default function SideEffectsScreen() {
                 <IconTile icon="calendar" tone="effect" size={30} iconSize={21} />
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>Quando aparecem</Text>
               </View>
-              <Text style={[styles.sectionHint, { color: colors.textMuted }]}>Dias após a última injeção</Text>
+              <Text style={[styles.sectionHint, { color: colors.textMuted }]}>Dias após a última aplicação</Text>
             </View>
             <Card padding={16} style={{ gap: 10 }}>
               <Text style={[styles.chartHint, { color: colors.textBody }]}>
-                Efeitos registrados por dias após a última injeção aplicada
+                Efeitos registrados por dias após a última aplicação aplicada
               </Text>
               <BarChart
                 data={timingBuckets}
                 height={84}
                 color={category.effect}
-                accessibilityLabel="Distribuição dos efeitos por dias após a injeção"
+                accessibilityLabel="Distribuição dos efeitos por dias após a aplicação"
               />
             </Card>
           </View>
@@ -509,8 +509,8 @@ export default function SideEffectsScreen() {
                       {days != null ? (
                         <Text style={[styles.afterDose, { color: ink }]}>
                           {days === 0
-                            ? 'No dia da última injeção'
-                            : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
+                            ? 'No dia da última aplicação'
+                            : `${days} dia${days === 1 ? '' : 's'} após a última aplicação`}
                         </Text>
                       ) : null}
                       {se.notes ? (
@@ -609,8 +609,8 @@ export default function SideEffectsScreen() {
                                 {days != null ? (
                                   <Text style={[styles.afterDose, { color: isDark ? colors.primaryDark : colors.infoDark }]}>
                                     {days === 0
-                                      ? 'No dia da última injeção'
-                                      : `${days} dia${days === 1 ? '' : 's'} após a última injeção`}
+                                      ? 'No dia da última aplicação'
+                                      : `${days} dia${days === 1 ? '' : 's'} após a última aplicação`}
                                   </Text>
                                 ) : null}
                                 <Text style={[styles.resolvedMeta, { color: colors.textMuted }]}>

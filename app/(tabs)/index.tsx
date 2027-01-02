@@ -361,7 +361,7 @@ export default function Dashboard() {
           key: `inj-${i.id}`,
           at: i.administeredAt ?? i.scheduledAt,
           icon: 'water',
-          title: i.status === 'administered' ? 'Injeção registrada' : 'Injeção pulada',
+          title: i.status === 'administered' ? 'Aplicação registrada' : 'Aplicação pulada',
           detail: `${formatDose(i.dose, i.doseUnit)}${i.site ? ` • ${i.site.replace('_', ' ')}` : ''}`,
         })),
       ...sideEffects
@@ -900,7 +900,7 @@ export default function Dashboard() {
                       ]}
                       onPress={() => router.push('/injections')}
                       accessibilityRole="button"
-                      accessibilityLabel="Ver histórico de injeções"
+                      accessibilityLabel="Ver histórico de aplicações"
                     >
                       <Ionicons name="time-outline" size={19} color={toneInk('dose', isDark, colors)} />
                     </TouchableOpacity>
@@ -932,7 +932,7 @@ export default function Dashboard() {
                         <View style={styles.eyebrowRow}>
                           <FlatIcon name="syringe" size={15} />
                           <Text style={[styles.eyebrow, { color: isOverdue ? colors.dangerDark : linkInk }]}>
-                            {isOverdue ? 'Injeção atrasada' : 'Próxima aplicação'}
+                            {isOverdue ? 'Aplicação atrasada' : 'Próxima aplicação'}
                           </Text>
                         </View>
                         <Text
@@ -1009,7 +1009,7 @@ export default function Dashboard() {
                         { backgroundColor: isDark ? colors.cardAlt : colors.card, borderColor: colors.border },
                       ]}
                     >
-                      <Text style={[styles.noInjText, { color: colors.textBody }]}>Nenhuma injeção agendada</Text>
+                      <Text style={[styles.noInjText, { color: colors.textBody }]}>Nenhuma aplicação agendada</Text>
                       <Button variant="outline" size="small" onPress={() => router.push('/dose-planner')}>
                         Planejar doses
                       </Button>

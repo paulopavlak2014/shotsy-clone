@@ -325,7 +325,7 @@ export default function InjectionsScreen() {
       AppAlert.alert('Dose inválida', 'Digite um número, por exemplo 2,5.');
       return;
     }
-    // A data/horário escolhidos permitem registrar uma aplicação atrasada na
+    // A data/horário escolhidos permitem registrar uma injeção atrasada na
     // data em que ela realmente aconteceu (inclusive dias anteriores).
     const { timestamp: administeredAt, isFuture } = buildApplicationTimestamp(
       formData.administeredAt,
@@ -771,7 +771,7 @@ export default function InjectionsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Excluir agendamento"
           onPress={() =>
-            AppAlert.alert('Excluir', 'Remover esta injeção agendada?', [
+            AppAlert.alert('Excluir', 'Remover esta aplicação agendada?', [
               { text: 'Cancelar', style: 'cancel' },
               { text: 'Excluir', style: 'destructive', onPress: handleDelete },
             ])
@@ -1077,7 +1077,7 @@ export default function InjectionsScreen() {
                       <View style={styles.successCopy}>
                         <Text style={[styles.successTitle, { color: successInk }]}>Registrada com sucesso!</Text>
                         <Text style={[styles.successText, { color: colors.textBody }]}>
-                          Aplicação de hoje registrada às{' '}
+                          aplicação de hoje registrada às{' '}
                           {timeLabel(administeredToday.administeredAt ?? administeredToday.scheduledAt)}
                           {administeredToday.dose ? ` · ${formatDose(administeredToday.dose, administeredToday.doseUnit)}` : ''}.
                         </Text>
@@ -1308,7 +1308,7 @@ export default function InjectionsScreen() {
               ) : pendingInjections.length === 0 ? (
                 <Card padding={22} style={[styles.emptyCard, { borderWidth: 1, borderColor: colors.border }]}>
                   <IconTile icon="calendar" tone="calendar" size={48} iconSize={32} />
-                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Nenhuma injeção agendada</Text>
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Nenhuma aplicação agendada</Text>
                   <Text style={[styles.emptyDesc, { color: colors.textMuted }]}>
                     {'Use "Agendar dose" ou a aba Planejar.'}
                   </Text>
@@ -1376,7 +1376,7 @@ export default function InjectionsScreen() {
                               hitSlop={4}
                               accessibilityRole="button"
                               accessibilityState={{ selected: isSelected }}
-                              accessibilityLabel={`${key}${hasDoses ? ', com injeção agendada' : ''}${
+                              accessibilityLabel={`${key}${hasDoses ? ', com aplicação agendada' : ''}${
                                 isToday ? ', hoje' : ''
                               }`}
                             >
@@ -1414,8 +1414,8 @@ export default function InjectionsScreen() {
                         <Text style={[styles.dayCardTitle, { color: colors.text }]}>{dayTitle(selectedDay)}</Text>
                         <Text style={[styles.dayCardHint, { color: colors.textMuted }]}>
                           {dayInjections.length === 0
-                            ? 'Nenhuma injeção neste dia'
-                            : `${dayInjections.length} injeção${dayInjections.length > 1 ? 'ões' : ''}`}
+                            ? 'Nenhuma aplicação neste dia'
+                            : `${dayInjections.length} aplicação${dayInjections.length > 1 ? 'ões' : ''}`}
                         </Text>
                       </View>
                     </View>
@@ -1732,7 +1732,7 @@ export default function InjectionsScreen() {
               {pastInjections.length === 0 ? (
                 <Card padding={22} style={[styles.emptyCard, { borderWidth: 1, borderColor: colors.border }]}>
                   <IconTile icon="trophy" tone="dose" size={44} iconSize={30} />
-                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Nenhuma injeção realizada ainda</Text>
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Nenhuma aplicação realizada ainda</Text>
                 </Card>
               ) : (
                 <>
@@ -1832,7 +1832,7 @@ export default function InjectionsScreen() {
         </View>
       </ScrollView>
 
-      {/* Modal Administrar Injeção */}
+      {/* Modal Administrar aplicação */}
       <Modal
         visible={showModal}
         animationType="slide"
@@ -1897,7 +1897,7 @@ export default function InjectionsScreen() {
               </Text>
 
               <View style={{ gap: 8 }}>
-                <Text style={[styles.modalSectionTitle, { color: colors.text }]}>Local da Injeção</Text>
+                <Text style={[styles.modalSectionTitle, { color: colors.text }]}>Local da Aplicação</Text>
                 <View style={styles.sitesGrid}>
                   {INJECTION_SITES.map((site) => {
                     const selected = formData.site === site.id;
@@ -1983,7 +1983,7 @@ export default function InjectionsScreen() {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowScheduleModal(false)} accessibilityLabel="Fechar" />
           <View style={[styles.modalContent, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Agendar Injeções</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Agendar Aplicações</Text>
               <TouchableOpacity
                 style={[styles.modalClose, { backgroundColor: isDark ? colors.cardAlt : colors.card }]}
                 onPress={() => setShowScheduleModal(false)}

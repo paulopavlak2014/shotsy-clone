@@ -584,13 +584,13 @@ export default function VitalsScreen() {
             return (
               <TouchableOpacity
                 key={days}
-                style={[styles.periodChip, active && styles.periodChipActive]}
+                style={[styles.periodChip, { backgroundColor: colors.cardAlt }, active && { backgroundColor: colors.primarySoft }]}
                 onPress={() => setPeriod(days)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={days === 0 ? 'Ver todo o período' : `Ver últimos ${days} dias`}
               >
-                <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>
+                <Text style={[styles.periodChipText, { color: colors.textMuted }, active && { color: colors.primary }]}>
                   {days === 0 ? 'Tudo' : `${days}d`}
                 </Text>
               </TouchableOpacity>
@@ -691,7 +691,7 @@ export default function VitalsScreen() {
           </View>
           <Text style={[styles.medHint, { color: colors.textBody }]}>
             Cadastre os remédios que você toma para pressão ou glicemia e os horários. No celular, o VITRACK
-            envia um lembrete diário em cada horário, como o da injeção. No navegador o alerta do sistema não dispara.
+            envia um lembrete diário em cada horário, como o da aplicação. No navegador o alerta do sistema não dispara.
           </Text>
           <View style={styles.reminderStateRow}>
             <Ionicons
@@ -1260,7 +1260,7 @@ export default function VitalsScreen() {
               <View style={styles.medSwitchRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.medSwitchLabel}>Ativar lembretes no celular</Text>
-                  <Text style={styles.medSwitchHint}>Um aviso diário em cada horário, como o da injeção.</Text>
+                  <Text style={styles.medSwitchHint}>Um aviso diário em cada horário, como o da aplicação.</Text>
                 </View>
                 <Switch value={medEnabled} onValueChange={setMedEnabled} />
               </View>

@@ -610,7 +610,7 @@ export default function FoodScreen() {
               <View style={styles.modeRow}>
                 {([
                   ['week', 'Últimos 7 dias'],
-                  ['after', 'Por dia após injeção'],
+                  ['after', 'Por dia após aplicação'],
                 ] as const).map(([mode, label]) => {
                   const active = weekMode === mode;
                   return (
@@ -647,10 +647,10 @@ export default function FoodScreen() {
                     data={afterSeries.map((point) => ({ label: point.label, value: point.value }))}
                     height={100}
                     color={category.stock}
-                    accessibilityLabel="Proteína média por dia após a injeção"
+                    accessibilityLabel="Proteína média por dia após a aplicação"
                   />
                   <Text style={styles.weekHint}>
-                    Média de proteína do diário por dia após a última aplicação (D0 = dia da injeção). Apenas descritivo, sem interpretação clínica.
+                    Média de proteína do diário por dia após a última aplicação (D0 = dia da aplicação). Apenas descritivo, sem interpretação clínica.
                   </Text>
                 </>
               )}

@@ -437,12 +437,12 @@ export default function MeasurementsScreen() {
             ] as const).map(([id, label]) => (
               <TouchableOpacity
                 key={id}
-                style={[styles.tab, tab === id && styles.tabActive]}
+                style={[styles.tab, { backgroundColor: colors.cardAlt }, tab === id && styles.tabActive]}
                 onPress={() => setTab(id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: tab === id }}
               >
-                <Text style={[styles.tabText, tab === id && styles.tabTextActive]}>{label}</Text>
+                <Text style={[styles.tabText, { color: colors.textMuted }, tab === id && styles.tabTextActive]}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -463,12 +463,12 @@ export default function MeasurementsScreen() {
             return (
               <TouchableOpacity
                 key={days}
-                style={[styles.periodChip, active && styles.periodChipActive]}
+                style={[styles.periodChip, { backgroundColor: colors.cardAlt }, active && { backgroundColor: colors.primarySoft }]}
                 onPress={() => setPeriod(days)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>{label}</Text>
+                <Text style={[styles.periodChipText, { color: colors.textMuted }, active && { color: colors.primary }]}>{label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -686,7 +686,7 @@ export default function MeasurementsScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
                     >
-                      <Text style={[styles.chipText, active && { color: '#0369a1', fontWeight: '700' }]}>
+                      <Text style={[styles.chipText, active && { color: colors.primary, fontWeight: '700' }]}>
                         {device === 'all' ? 'Todos os aparelhos' : device}
                       </Text>
                     </TouchableOpacity>
@@ -744,7 +744,7 @@ export default function MeasurementsScreen() {
                               style={[styles.chip, active && { backgroundColor: '#e0f2fe', borderColor: '#0284c7' }]}
                               onPress={() => setCompareFromId(entry.id ?? '')}
                             >
-                              <Text style={[styles.chipText, active && { color: '#0369a1', fontWeight: '700' }]}>{formatDateOnly(entry.measuredAt).slice(0, 5)}</Text>
+                              <Text style={[styles.chipText, active && { color: colors.primary, fontWeight: '700' }]}>{formatDateOnly(entry.measuredAt).slice(0, 5)}</Text>
                             </TouchableOpacity>
                           );
                         })}
@@ -892,7 +892,7 @@ export default function MeasurementsScreen() {
                       const active = photoA?.id === photo.id;
                       return (
                         <TouchableOpacity key={`a-${photo.id}`} style={[styles.chip, active && { backgroundColor: '#e0f2fe', borderColor: '#0284c7' }]} onPress={() => setComparePhotoA(photo.id)}>
-                          <Text style={[styles.chipText, active && { color: '#0369a1', fontWeight: '700' }]}>{formatDateOnly(photo.takenAt).slice(0, 5)}</Text>
+                          <Text style={[styles.chipText, active && { color: colors.primary, fontWeight: '700' }]}>{formatDateOnly(photo.takenAt).slice(0, 5)}</Text>
                         </TouchableOpacity>
                       );
                     })}

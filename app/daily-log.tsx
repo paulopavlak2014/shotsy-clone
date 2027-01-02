@@ -552,7 +552,7 @@ export default function DailyLogScreen() {
             <View style={{ flex: 1 }}>
               <View style={styles.titleRow}>
                 <ToneIcon name="happy" tone="goal" />
-                <Text style={[styles.formTitle, { color: categoryInk.goal }]}>Como você está</Text>
+                <Text style={[styles.formTitle, { color: isDark ? '#c4b5fd' : categoryInk.goal }]}>Como você está</Text>
               </View>
               <Text style={styles.formSubtitle}>1 = pouco · 5 = muito</Text>
             </View>
@@ -724,7 +724,7 @@ export default function DailyLogScreen() {
         <View style={styles.weeklyChips}>
           {([
             ['week', 'Últimos 7 dias'],
-            ['after', 'Por dia após injeção'],
+            ['after', 'Por dia após aplicação'],
           ] as const).map(([mode, label]) => {
             const active = weeklyMode === mode;
             return (
@@ -756,7 +756,7 @@ export default function DailyLogScreen() {
         <Text style={styles.weeklyHint}>
           {weeklyMode === 'week'
             ? 'Cada barra é um dos últimos 7 dias (escala 1–5).'
-            : 'Média por dia após a última injeção aplicada (D0 = dia da aplicação). Apenas descritivo, sem interpretação clínica.'}
+            : 'Média por dia após a última aplicação aplicada (D0 = dia da aplicação). Apenas descritivo, sem interpretação clínica.'}
         </Text>
       </Card>
 
